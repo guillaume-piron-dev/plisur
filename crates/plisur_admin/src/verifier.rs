@@ -292,6 +292,10 @@ pub enum Attendu {
     Compte(u32, u32),
     /// Boîte d'un compte (sortie, entrée, accusés) : à lui et au groupe du facteur (UID, GID), 2770.
     Boite(u32, u32),
+    /// Dossier du journal, journal : au facteur (UID), fermé aux autres comptes.
+    Facteur(u32),
+    /// Clé privée des accusés : au facteur (UID), illisible de tout autre.
+    ClePrivee(u32),
 }
 
 /// Contrôle 3, pour un chemin : `lien` vrai si c'est un lien symbolique (refusé partout).
@@ -306,6 +310,18 @@ pub fn evaluer_droit(chemin: &str, lien: bool, uid: u32, gid: u32, mode: u32, at
             constat(Niveau::Critique, "droits", format!("{chemin} modifiable par d'autres ({m:04o})"))
         }
         Attendu::Root => constat(Niveau::Ok, "droits", format!("{chemin} root {m:04o}")),
+        Attendu::Facteur(u) | Attendu::ClePrivee(u) if uid != u => {
+            constat(Niveau::Critique, "droits", format!("{chemin} appartient à l'UID {uid}, pas à {FACTEUR} ({u})"))
+        }
+        Attendu::ClePrivee(_) if m & 0o077 != 0 => {
+            constat(Niveau::Critique, "droits", format!("{chemin} lisible par d'autres que {FACTEUR} ({m:04o})"))
+        }
+        Attendu::Facteur(_) if m & 0o027 != 0 => {
+            constat(Niveau::Critique, "droits", format!("{chemin} ouvert à d'autres que {FACTEUR} ({m:04o})"))
+        }
+        Attendu::Facteur(_) | Attendu::ClePrivee(_) => {
+            constat(Niveau::Ok, "droits", format!("{chemin} {FACTEUR} {m:04o}"))
+        }
         Attendu::Compte(u, _) | Attendu::Boite(u, _) if uid != u => {
             constat(Niveau::Critique, "droits", format!("{chemin} appartient à l'UID {uid}, pas au compte ({u})"))
         }
@@ -382,7 +398,7 @@ fn controler_journal(r: &Racines) -> (Vec<Constat>, facteur::BilanJournal) {
         } else {
             String::new()
         };
-        let c = vec![constat(
+        let mut c = vec![constat(
             Niveau::Ok,
             "journal",
             format!(
@@ -390,6 +406,15 @@ fn controler_journal(r: &Racines) -> (Vec<Constat>, facteur::BilanJournal) {
                 b.maillons, b.accuses
             ),
         )];
+        if b.ligne_coupee {
+            c.push(constat(
+                Niveau::Avertissement,
+                "journal",
+                "dernière ligne coupée en pleine écriture (disque plein ?) : la prochaine tournée du facteur la retire ; \
+                 vérifiez la place libre"
+                    .to_owned(),
+            ));
+        }
         return (c, b);
     }
     let mut c: Vec<Constat> =
@@ -589,6 +614,14 @@ pub fn chronyc_utilisable(selinux: bool, status: &str) -> bool {
 fn controler_droits(r: &Racines, comptes: &[String], passwd: &str, groupes: &str) -> Vec<Constat> {
     let mut c = Vec::new();
     let mut racines: Vec<PathBuf> = vec![r.config.clone()];
+    // `facteur/` et `anciennes/` : une clé publique remplacée ferait passer de faux accusés pour vrais (relecture du
+    // 23/12, B7). Ils manquent tant que le facteur n'est pas préparé ou qu'aucune rotation n'a eu lieu.
+    let anciennes = facteur::dossier_anciennes(r);
+    let facultatifs = [r.config.join("facteur"), facteur::fichier_cle_publique(r), anciennes.clone()];
+    racines.extend(facultatifs.into_iter().filter(|p| std::fs::symlink_metadata(p).is_ok()));
+    if let Ok(entrees) = std::fs::read_dir(&anciennes) {
+        racines.extend(entrees.flatten().map(|e| e.path()));
+    }
     for sous in ["cles", "comptes", "destinataires", "relations"] {
         let d = r.config.join(sous);
         racines.push(d.clone());
@@ -598,7 +631,7 @@ fn controler_droits(r: &Racines, comptes: &[String], passwd: &str, groupes: &str
             racines.extend(fichiers);
         }
     }
-    for f in ["revoques.txt", "fermeture.txt"] {
+    for f in ["revoques.txt", "fermeture.txt", "conservation.txt", "derogation.txt"] {
         let p = r.config.join(f);
         if std::fs::symlink_metadata(&p).is_ok() {
             racines.push(p);
@@ -622,6 +655,22 @@ fn controler_droits(r: &Racines, comptes: &[String], passwd: &str, groupes: &str
         if k.niveau != Niveau::Ok {
             ecarts = ecarts.saturating_add(1);
             c.push(k);
+        }
+    }
+    let mut du_facteur = 0usize;
+    if let Some(uid) = identifiant(passwd, FACTEUR) {
+        let journal = Path::new(facteur::JOURNAL);
+        let mut chemins = vec![(facteur::fichier_cle(r), Attendu::ClePrivee(uid))];
+        chemins.extend(journal.parent().map(|d| (d.to_path_buf(), Attendu::Facteur(uid))));
+        chemins.push((journal.to_path_buf(), Attendu::Facteur(uid)));
+        // Absents tant que le facteur n'est pas préparé : dit par les contrôles de la clé et du journal.
+        for (p, attendu) in chemins.iter().filter(|(p, _)| std::fs::symlink_metadata(p).is_ok()) {
+            du_facteur = du_facteur.saturating_add(1);
+            let k = droit(p, *attendu);
+            if k.niveau != Niveau::Ok {
+                ecarts = ecarts.saturating_add(1);
+                c.push(k);
+            }
         }
     }
     let facteur = identifiant(groupes, FACTEUR);
@@ -656,7 +705,7 @@ fn controler_droits(r: &Racines, comptes: &[String], passwd: &str, groupes: &str
         c.push(constat(
             Niveau::Ok,
             "droits",
-            format!("{} chemins conformes", racines.len().saturating_add(comptes_vus)),
+            format!("{} chemins conformes", racines.len().saturating_add(comptes_vus).saturating_add(du_facteur)),
         ));
     }
     c
@@ -1233,8 +1282,25 @@ pub fn activer_autocontrole() -> Result<String, Erreur> {
     }
 }
 
+/// Coupe les sessions ouvertes de ces comptes (`pkill`) : une session en cours ne repasse pas par OpenSSH, elle
+/// survivrait à une révocation ou à une fermeture. `true` s'il y en avait.
+pub fn couper_sessions(compte: &str) -> Result<bool, Erreur> {
+    let sortie = std::process::Command::new("pkill")
+        .args(["-TERM", "-u", compte])
+        .env_clear()
+        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
+        .output();
+    match sortie.map(|s| s.status.code()) {
+        Ok(Some(0)) => Ok(true),
+        Ok(Some(1)) => Ok(false),
+        Ok(code) => Err(Erreur::new(format!("sessions ouvertes de {compte} non coupées (pkill : {code:?})"))),
+        Err(e) => Err(Erreur::new(format!("sessions ouvertes de {compte} non coupées : {e}"))),
+    }
+}
+
 /// Ferme le service au groupe Plisur : raisons et date dans `fermeture.txt`, configuration trouvée gardée,
-/// configuration fermée installée. N'efface ni ne répare rien d'autre.
+/// configuration fermée installée. N'efface ni ne répare rien d'autre. Si les raisons ne peuvent pas être écrites (disque
+/// plein), le service est fermé quand même, et le bilan le dit.
 pub fn fermer(r: &Racines, critiques: &[&Constat]) -> Result<Vec<String>, Erreur> {
     let date = commande("date", &["-u", "+%Y-%m-%dT%H:%M:%SZ"]).map(|(_, s)| s.trim().to_owned()).unwrap_or_default();
     let mut texte = format!("# Service Plisur fermé par plisur-admin verifier le {date}\n");
@@ -1242,8 +1308,12 @@ pub fn fermer(r: &Racines, critiques: &[&Constat]) -> Result<Vec<String>, Erreur
         texte.push_str(&format!("{c}\n"));
     }
     let fermeture = r.config.join("fermeture.txt");
-    crate::systeme::ecrire_remplacer(&fermeture, &texte, 0o600)?;
-    let mut fait = vec![format!("raisons écrites dans {}", fermeture.display())];
+    let mut fait = vec![match crate::systeme::ecrire_remplacer(&fermeture, &texte, 0o600) {
+        Ok(()) => format!("raisons écrites dans {}", fermeture.display()),
+        Err(e) => {
+            format!("raisons NON écrites ({e}) : elles sont dans la sortie de verifier ; service fermé quand même")
+        }
+    }];
     if let Ok(trouvee) = std::fs::read_to_string(SSHD_CONFIG) {
         let copie = r.config.join(format!("sshd_config.au_{}", date.replace(':', "-")));
         if ecrire_nouveau(&copie, &trouvee, 0o600).is_ok() {
@@ -1252,7 +1322,16 @@ pub fn fermer(r: &Racines, critiques: &[&Constat]) -> Result<Vec<String>, Erreur
     }
     let mut reglages = reglages_actuels(r)?;
     reglages.ferme = true;
-    fait.extend(installer_tout(r, &reglages)?);
+    let installation = installer_tout(r, &reglages);
+    // Les sessions déjà ouvertes continueraient à déposer et à lire : coupées, même si l'installation a échoué.
+    for (compte, _) in crate::compte::lister(r).unwrap_or_default() {
+        match couper_sessions(&compte) {
+            Ok(true) => fait.push(format!("sessions ouvertes de {compte} coupées")),
+            Ok(false) => {}
+            Err(e) => fait.push(e.to_string()),
+        }
+    }
+    fait.extend(installation?);
     Ok(fait)
 }
 
@@ -1505,5 +1584,14 @@ authenticationmethods publickey\ndisableforwarding yes\npermittty no\npermituser
         assert_eq!(boite(998, 0o40770), Niveau::Avertissement, "sans setgid, les dépôts échapperaient au facteur");
         assert_eq!(boite(998, 0o42777), Niveau::Critique);
         assert_eq!(boite(999, 0o42770), Niveau::Critique);
+        let cle = |uid, mode| evaluer_droit("cle_accuses", false, uid, 998, mode, Attendu::ClePrivee(998)).niveau;
+        assert_eq!(cle(998, 0o100400), Niveau::Ok);
+        assert_eq!(cle(998, 0o100440), Niveau::Critique, "le groupe du facteur ne lit pas la clé");
+        assert_eq!(cle(1001, 0o100400), Niveau::Critique);
+        let journal = |uid, mode| evaluer_droit("journal", false, uid, 998, mode, Attendu::Facteur(998)).niveau;
+        assert_eq!(journal(998, 0o40750), Niveau::Ok);
+        assert_eq!(journal(998, 0o100640), Niveau::Ok);
+        assert_eq!(journal(998, 0o100644), Niveau::Critique, "qui écrit à qui n'est pas public");
+        assert_eq!(journal(1001, 0o40750), Niveau::Critique);
     }
 }

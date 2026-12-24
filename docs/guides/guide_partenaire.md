@@ -106,6 +106,10 @@ puis « Connexion ». Ouvrez `/envoyer`, puis le dossier du destinataire, et gli
 Déposez des **fichiers**, pas des dossiers : un dossier est refusé (zippez-le). Si WinSCP propose de « reprendre » un
 transfert interrompu, refusez : un dépôt se recommence depuis le début.
 
+**Un envoi annulé.** WinSCP dépose sous un nom temporaire (`.filepart`) : un envoi interrompu n'est jamais remis. Avec
+`sftp` d'OpenSSH, un envoi arrêté par Ctrl-C laisse un morceau sous le nom final, que le serveur ne peut pas
+distinguer d'un fichier complet : effacez-le (`rm <nom>`) **avant** de quitter, sinon il part.
+
 **WinSCP, en script** (`WinSCP.com`, Windows) :
 
 ```bat

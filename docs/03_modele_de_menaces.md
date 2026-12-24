@@ -59,6 +59,11 @@ Les menaces `M-xx` renvoient aux exigences `EXG-xx` du doc 06.
 - En mode « dépôt aveugle », un attaquant qui contrôle le serveur **pendant** un dépôt peut lire ce dépôt-là
   (pas les précédents). Seul le mode « plisur » protège aussi ce cas.
 - Les métadonnées de base restent visibles du serveur : quel compte se connecte, quand, quel volume.
+- Les relations (qui peut écrire à qui) et la liste des comptes sont lisibles par tout utilisateur local du serveur et
+  par le processus de chaque session : un compte ne les voit pas par SFTP, mais une session `plisur-sftp` détournée
+  les lirait. Le contenu des fichiers n'est pas concerné. Raison dans `docs/decisions.md` (24/12/2026).
+- Un `sftp` d'OpenSSH interrompu par Ctrl-C referme son fichier comme un envoi complet : le morceau est remis si le
+  déposant ne l'efface pas avant de quitter (doc 17).
 - La disponibilité ne peut pas être garantie face à une attaque réseau massive ; on la rend coûteuse, pas impossible.
 - Une session `plisur-sftp` détournée garde, dans le seul espace de son compte, le droit d'effacer des fichiers et de
   changer leurs droits : elle peut effacer ses propres accusés ou retirer le bit setgid d'une boîte (Landlock ne règle

@@ -139,7 +139,7 @@ Ce qui était prévu (22/12, 9 h 43) :
 | Fedora 43 | `.rpm` (`paquet/rpm/`) | **fait** : essayé le 22/12 ; 17 vérifications le 24/12 |
 | AlmaLinux et RHEL 9 et 10, Debian 12, Ubuntu 24.04, openSUSE 15.6 (OpenSSH 9.x) | image de conteneur : D1 reste à 10.0 (§ 1) | fait |
 | Alpine, Arch | archive statique | 26/12, 7 h 43 |
-| Tout autre Linux, un NAS avec Docker | image de conteneur (`conteneur/`) : essai de bout en bout 22/22 (dont l'identité née réseau coupé, la conservation et la mise à jour de l'image : conteneur neuf sur les mêmes volumes, constat C20), client statique compris ; Podman sur une Fedora 44 réelle, SELinux strict, 14/14 (23/12) | **fait** le 22/12 |
+| Tout autre Linux, un NAS avec Docker | image de conteneur (`conteneur/`) : essai de bout en bout 23/23 (dont l'identité née réseau coupé, la conservation et la mise à jour de l'image : conteneur neuf sur les mêmes volumes, constat C20), client statique compris ; Podman sur une Fedora 44 réelle, SELinux strict, 14/14 (23/12) | **fait** le 22/12 |
 | Windows ou macOS comme serveur | pas de serveur natif (Landlock et seccomp n'existent que sous Linux) : machine virtuelle Linux, WSL2 ou conteneur | dit tel quel |
 
 Une commande le prouve : `cargo xtask paquets` construit le `.deb` et le `.rpm` à partir des mêmes programmes, puis

@@ -36,7 +36,7 @@ impl Banc {
         let config = dossier.path().join("config");
         std::fs::create_dir_all(config.join("relations")).unwrap();
         std::fs::create_dir_all(config.join("destinataires")).unwrap();
-        std::fs::create_dir_all(&comptes).unwrap();
+        std::fs::create_dir_all(comptes.join("dupont/sortie/cabinet")).unwrap();
         std::fs::write(config.join("relations/dupont.txt"), "# relations de dupont\ncabinet\n").unwrap();
         let identite = age::pq::Identity::generate();
         std::fs::write(config.join("destinataires/cabinet.txt"), format!("{}\n", identite.to_public())).unwrap();
@@ -207,6 +207,17 @@ fn depot_tenu_par_la_session_porte_un_verrou() {
     assert!(banc.fichiers_sortie().iter().all(|n| !n.ends_with(".partiel")), "{:?}", banc.fichiers_sortie());
 }
 
+/// Relecture par IA du 23/12, B2 : une boîte créée par la session, sans le groupe du facteur, garderait le dépôt pour
+/// toujours alors que le client a lu « OK ».
+#[test]
+fn sans_boite_de_relation_le_depot_est_refuse() {
+    let banc = Banc::new();
+    std::fs::remove_dir(banc.sortie()).unwrap();
+    let mut s = banc.stockage();
+    assert!(s.ouvrir_depot(Zone::Envoyer, "cabinet").is_err());
+    assert!(!banc.sortie().exists(), "la session n'en crée pas");
+}
+
 #[test]
 fn taille_incoherente_refusee() {
     let banc = Banc::new();
@@ -222,6 +233,10 @@ fn destinataire_sans_cle_ou_avec_cle_classique_refuse() {
     let banc = Banc::new();
     let mut s = banc.stockage();
     assert!(s.ouvrir_depot(Zone::Envoyer, "inconnu").is_err());
+    // Boîtes présentes : seul le fichier de clé peut faire refuser.
+    for nom in ["classique", "vide"] {
+        std::fs::create_dir(banc.comptes.join("dupont/sortie").join(nom)).unwrap();
+    }
     std::fs::write(
         banc.config.join("destinataires/classique.txt"),
         "age1ql3z7hjy54pw3hyww5ayyfg7zqgvc7w3j2elw8zmrj2kg5sfn9aqmcac8p\n",

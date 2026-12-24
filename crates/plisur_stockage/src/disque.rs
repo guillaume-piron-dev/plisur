@@ -88,17 +88,6 @@ fn creer_exclusif(chemin: &Path) -> Result<File, ErreurStockage> {
     options.open(chemin).map_err(|_| ecriture_impossible())
 }
 
-fn creer_dossier(chemin: &Path) -> Result<(), ErreurStockage> {
-    let mut b = std::fs::DirBuilder::new();
-    b.recursive(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::DirBuilderExt;
-        b.mode(0o700);
-    }
-    b.create(chemin).map_err(|_| ecriture_impossible())
-}
-
 /// Rend durable un renommage (Linux : il faut synchroniser le dossier lui-même).
 fn synchroniser_dossier(chemin: &Path) -> Result<(), ErreurStockage> {
     #[cfg(unix)]
@@ -234,9 +223,8 @@ impl Stockage for StockageDisque {
         let destinataire = valider_composant(destinataire).map_err(|_| echec("destinataire invalide"))?;
         let cles = self.config.destinataires(destinataire)?;
         let dossier = self.dossier_compte.join("sortie").join(destinataire);
-        // Sous l'enfermement de plisur-sftp, la boîte existe déjà (posée par « plisur-admin relation ajouter ») :
-        // Landlock refuse d'en créer une (relecture du 23/12, M2). Ailleurs (essais), elle est créée au besoin.
-        creer_dossier(&dossier)?;
+        // La boîte est posée par « plisur-admin relation ajouter », avec les droits que le facteur attend. Sans elle, le
+        // dépôt est refusé : créée ici, le facteur ne pourrait pas la lire (relecture du 23/12, B2).
         let base = dossier.join(identifiant()?);
         let partiel = chemin_avec(&base, ".age.partiel");
         let fichier = creer_exclusif(&partiel)?;

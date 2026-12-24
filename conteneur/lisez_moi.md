@@ -34,6 +34,11 @@ docker exec plisur plisur-admin compte creer …
   dépôts ; `plisur-admin relation ajouter` le détecte et refuse en le disant.
 - **Dans le conteneur** : OpenSSH, le facteur chaque minute sous son propre UID, `verifier` chaque heure, les durées
   de conservation (`/etc/plisur/conservation.txt`) au premier tour puis chaque jour, sous l'UID du facteur.
+- **Surveiller depuis l'hôte** : le conteneur n'a pas de journal système, tout sort par `docker logs`. Chaque remise
+  y est une ligne JSON (`"evenement":"remise"`, sans nom ni empreinte de fichier) : faites-les suivre vers une autre
+  machine par le pilote de journaux de Docker ou votre collecteur, c'est la copie du journal hors du serveur. Une
+  ligne qui commence par `ALERTE` demande une action : autocontrôle critique, tournée du facteur ou conservation en
+  échec. Après un arrêt brutal, une remise peut sortir deux fois, avec le même numéro.
 - **Dérogation D9** (accès sans post-quantique, compte par compte, désactivée par défaut) : publier aussi son port au
   lancement (`-p 2222:2222`), puis `docker exec plisur plisur-admin derogation activer --port 2222` et
   `docker restart plisur` (la seconde instance démarre avec le conteneur dès que la dérogation est déclarée) ;
@@ -42,7 +47,7 @@ docker exec plisur plisur-admin compte creer …
   deux serveurs, crée des comptes, dépose un fichier depuis un autre conteneur, attend la remise du facteur, déchiffre,
   vérifie que les durées de conservation sont appliquées, relance le serveur et vérifie que ses clés n'ont pas
   changé, puis le remplace par un conteneur neuf sur les mêmes volumes, comme une mise à jour de l'image : mêmes
-  comptes, mêmes UID, mêmes clés, dépôt accepté (22 vérifications).
+  comptes, mêmes UID, mêmes clés, dépôt accepté (23 vérifications).
 - **Mise à jour de l'image** : retirer l'ancien conteneur, relancer la même commande sur les mêmes volumes. Le
   nouveau conteneur n'a pas les utilisateurs des comptes (`/etc/passwd` est dans l'image) : au démarrage,
   `plisur-admin migrer` les recrée avec l'UID que garde chaque espace, et son bilan est dans `docker logs`. Les

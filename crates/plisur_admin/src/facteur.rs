@@ -132,7 +132,7 @@ fn rotation_avec(
         Err(e) => return Err(Erreur::new(format!("{} : {e}", journal.display()))),
     };
     // Le dernier maillon inscrit, même retiré depuis par la conservation : l'ancre en garde le numéro.
-    let dernier = journal::lire(&texte)
+    let dernier = journal::lire(journal::separer_ligne_coupee(&texte).0)
         .map_err(|e| {
             Erreur::new(format!(
                 "journal altéré, {e} : rien changé ; examinez-le d'abord (plisur-admin journal verifier)"
@@ -142,6 +142,17 @@ fn rotation_avec(
         .0;
     let mut fait = Vec::new();
 
+    let f_nouvelle = f_cle.with_file_name("cle_accuses.nouvelle");
+    match std::fs::remove_file(&f_nouvelle) {
+        Ok(()) => {}
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
+        Err(e) => return Err(Erreur::new(format!("{} : {e}", f_nouvelle.display()))),
+    }
+    let nouvelle = cle::creer(&f_nouvelle).map_err(|e| erreur_facteur(&e))?;
+    sys.donner(&f_nouvelle, uid, gid)?;
+
+    // L'ancienne clé publique juste avant l'échange : si la suite échoue, elle n'est pas déclarée retirée alors qu'elle
+    // signe encore.
     let d_anciennes = dossier_anciennes(r);
     dossier(&d_anciennes, 0o755)?;
     let f_ancienne = d_anciennes.join(format!("retiree_{maintenant}.pub"));
@@ -151,16 +162,10 @@ fn rotation_avec(
         0o644,
     )?;
     fait.push(format!("ancienne clé publique gardée : {} (valable jusqu'au maillon {dernier})", f_ancienne.display()));
-
-    let f_nouvelle = f_cle.with_file_name("cle_accuses.nouvelle");
-    match std::fs::remove_file(&f_nouvelle) {
-        Ok(()) => {}
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => {}
-        Err(e) => return Err(Erreur::new(format!("{} : {e}", f_nouvelle.display()))),
-    }
-    let nouvelle = cle::creer(&f_nouvelle).map_err(|e| erreur_facteur(&e))?;
-    sys.donner(&f_nouvelle, uid, gid)?;
-    std::fs::rename(&f_nouvelle, &f_cle).map_err(|e| Erreur::new(format!("{} : {e}", f_cle.display())))?;
+    std::fs::rename(&f_nouvelle, &f_cle).map_err(|e| {
+        let _ = std::fs::remove_file(&f_ancienne);
+        Erreur::new(format!("{} : {e} : rien changé", f_cle.display()))
+    })?;
     fait.push(format!(
         "nouvelle clé Ed25519 + ML-DSA-65 : {} (à {FACTEUR}, 0400) ; l'ancienne partie privée est effacée",
         f_cle.display()
@@ -219,7 +224,9 @@ fn lire_ancienne(fichier: &Path) -> Result<CleConnue, Erreur> {
         )?;
     Ok(CleConnue { publique, retiree_apres: Some(retiree_apres) })
 }
-/// La clé publique actuelle et les anciennes (`anciennes/*.pub`).
+
+/// La clé publique actuelle et les anciennes (`anciennes/*.pub`). Une même clé notée deux fois (rotation interrompue puis
+/// relancée) compte une fois, avec la limite la plus haute : sinon, ses derniers vrais accusés passeraient pour faux.
 pub fn lire_cles(r: &Racines) -> Cles {
     let mut c = Cles::default();
     let f = fichier_cle_publique(r);
@@ -241,7 +248,13 @@ pub fn lire_cles(r: &Racines) -> Cles {
     fichiers.sort();
     for f in fichiers {
         match lire_ancienne(&f) {
-            Ok(k) => c.connues.push(k),
+            Ok(k) => match c.connues.iter_mut().find(|deja| deja.publique == k.publique) {
+                Some(deja) => {
+                    // La clé actuelle (`None`) n'a pas de limite, même notée retirée par une rotation interrompue.
+                    deja.retiree_apres = deja.retiree_apres.map(|a| a.max(k.retiree_apres.unwrap_or(a)));
+                }
+                None => c.connues.push(k),
+            },
             Err(e) => c.illisibles.push(e.to_string()),
         }
     }
@@ -268,6 +281,8 @@ pub struct BilanJournal {
     /// Reculs de l'heure entre deux maillons consécutifs : (numéro du maillon, recul en secondes). Pas une faute : la
     /// chaîne garantit l'ordre, l'heure n'est qu'une indication.
     pub reculs: Vec<(u64, u64)>,
+    /// Dernière ligne coupée en pleine écriture : pas une faute, la tournée suivante la retire.
+    pub ligne_coupee: bool,
 }
 
 /// Rapproche un accusé de son maillon. La conservation retire chaque accusé avec son maillon (les accusés d'abord) :
@@ -338,7 +353,9 @@ pub fn verifier_journal(journal: &Path, comptes: &Path, cles: &Cles) -> BilanJou
             return b;
         }
     };
-    let lu = match journal::lire(&texte) {
+    let (entier, coupee) = journal::separer_ligne_coupee(&texte);
+    b.ligne_coupee = !coupee.is_empty();
+    let lu = match journal::lire(entier) {
         Ok(l) => l,
         Err(e) => {
             b.fautes.push(format!("journal altéré, {e}"));
@@ -514,6 +531,45 @@ mod tests {
         assert_eq!(b.dernier, Some((3, 1_798_000_600)));
         assert_eq!(b.reculs, [(3, 31_535_400)]);
         assert!(b.fautes.iter().all(|f| !f.contains("journal")), "{:?}", b.fautes);
+    }
+
+    /// Relecture du 24/12 : une rotation interrompue puis relancée note deux fois la même clé, avec deux limites ; ses
+    /// derniers vrais accusés passaient pour faux, et `verifier` fermait le service.
+    #[test]
+    fn cle_notee_deux_fois_par_une_rotation_interrompue() {
+        let d = tempfile::tempdir().unwrap();
+        let (r, journal) = serveur(d.path());
+        let ancienne = cle::lire(&fichier_cle(&r)).unwrap();
+        let mut j = Journal::ouvrir(&journal).unwrap();
+        ranger(&r.comptes, &ancienne, &j.ajouter(remise(1), T).unwrap());
+        // Rotation coupée après avoir noté l'ancienne clé : elle signe encore le maillon 2.
+        let anciennes = dossier_anciennes(&r);
+        std::fs::create_dir_all(&anciennes).unwrap();
+        let note = format!("{}\n{RETIREE_APRES}1\n{RETIREE_LE}{T}\n", ancienne.publique().texte());
+        std::fs::write(anciennes.join(format!("retiree_{T}.pub")), note).unwrap();
+        ranger(&r.comptes, &ancienne, &j.ajouter(remise(2), T + 60).unwrap());
+        assert!(verifier_journal(&journal, &r.comptes, &lire_cles(&r)).fautes.is_empty());
+        rotation_avec(&r, &journal, &Faux, T + 120, Duration::from_secs(1)).unwrap();
+        let cles = lire_cles(&r);
+        assert_eq!(cles.connues.len(), 2);
+        assert_eq!(cles.connues[1].retiree_apres, Some(2));
+        let b = verifier_journal(&journal, &r.comptes, &cles);
+        assert!(b.fautes.is_empty() && b.accuses == 2, "{:?}", b.fautes);
+    }
+
+    /// Une ligne coupée n'est pas une altération : signalée, sans fermer le service.
+    #[test]
+    fn ligne_coupee_signalee_sans_faute() {
+        let d = tempfile::tempdir().unwrap();
+        let cle = cle_essai(3);
+        let (journal, comptes) = monter(d.path(), &cle);
+        let texte = std::fs::read_to_string(&journal).unwrap();
+        std::fs::write(&journal, format!("{texte}4 remise")).unwrap();
+        let b = verifier_journal(&journal, &comptes, &Cles::actuelle(cle.publique()));
+        assert!(b.fautes.is_empty() && b.ligne_coupee, "{:?}", b.fautes);
+        // Le dernier saut de ligne d'un maillon cité, retiré par quelqu'un : l'accusé le trahit.
+        std::fs::write(&journal, texte.trim_end()).unwrap();
+        assert!(!verifier_journal(&journal, &comptes, &Cles::actuelle(cle.publique())).fautes.is_empty());
     }
 
     #[test]

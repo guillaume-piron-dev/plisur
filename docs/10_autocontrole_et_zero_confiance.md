@@ -36,7 +36,7 @@ Chaque étape refuse en cas de doute (**échec fermé**) ; aucune ne suppose que
 | 6 | Démarrage de `plisur-sftp` : pas root, Landlock disponible et appliqué, seccomp appliqué (**fait le 21/12**, lot 1.3) | `plisur-sftp` | refus de démarrer |
 | 7 | Chaque requête : chemin valide (doc 06, EXG-06), relation autorisée, quota, taille | `plisur-sftp` | erreur SFTP, journalisée |
 | 8 | Mode B : fichier déjà chiffré, destinataires uniquement post-quantiques | `plisur-sftp` | refus du dépôt |
-| 9 | Fin du dépôt : écriture synchronisée, empreinte du chiffré, manifeste chiffré | `plisur-sftp` | dépôt annulé, rien de partiel ne reste |
+| 9 | Fin du dépôt : écriture synchronisée, empreinte du chiffré, manifeste chiffré ; jamais sous un nom temporaire (`.filepart`, `.partial`) | `plisur-sftp` | dépôt annulé, rien de partiel ne reste |
 | 10 | Remise : nouvelle vérification de l'en-tête, accusé signé, journal chaîné | `plisur-facteur` | dépôt mis de côté, alerte |
 | 11 | Réception : accusé ou signature de l'expéditeur, empreinte du contenu, marquage Mark-of-the-Web | client du destinataire | fichier non écrit, alerte |
 

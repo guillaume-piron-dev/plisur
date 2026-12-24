@@ -47,11 +47,15 @@ Ce que la vue de Plisur a accepté sans réglage particulier :
 - l'horodatage demandé après l'envoi par WinSCP (`SETSTAT`), qui va dans le manifeste ;
 - la vérification de taille de rclone.
 
-Un point à connaître, documenté en tête de `crates/plisur_sftp/src/session.rs` : chaque ouverture de fichier remet
-d'abord les dépôts terminés de la session. Un client qui ouvre le fichier suivant avant d'avoir renommé le fichier
-temporaire du précédent (`.filepart` chez WinSCP) le fait donc remettre sous ce nom temporaire. Si un partenaire voit
-arriver des noms en `.filepart`, lui faire déposer un fichier à la fois, ou désactiver chez lui le transfert par nom
-temporaire (WinSCP : Préférences, Transfert, Endurance).
+Deux points à connaître, documentés en tête de `crates/plisur_sftp/src/session.rs` :
+
+- **Noms temporaires.** Un fichier en `.filepart` (WinSCP) ou `.partial` (rclone) n'est remis qu'après son renommage.
+  S'il ne l'est jamais (transfert interrompu), il est abandonné à la fin de la session. Un fichier dont le vrai nom
+  finit ainsi ne peut donc pas être envoyé tel quel : le renommer avant.
+- **`sftp` d'OpenSSH écrit directement sous le nom final.** Interrompu par Ctrl-C, il referme le fichier comme s'il
+  était complet : le serveur ne peut pas faire la différence, et le morceau part. Effacer le fichier (`rm`) avant de
+  quitter la session, ou déposer sous un nom en `.partial` puis le renommer (`put a.pdf a.pdf.partial`, puis
+  `rename a.pdf.partial a.pdf`).
 
 ## Ce qu'on conseille aux clients
 

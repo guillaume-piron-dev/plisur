@@ -278,25 +278,52 @@ pub fn ecrire_nouveau(chemin: &Path, contenu: &str, mode: u32) -> Result<(), Err
     #[cfg(not(unix))]
     let _ = mode;
     let mut f = options.open(chemin).map_err(|e| erreur_io(chemin, &e))?;
-    f.write_all(contenu.as_bytes()).and_then(|()| f.sync_all()).map_err(|e| erreur_io(chemin, &e))?;
+    let ecrit = f.write_all(contenu.as_bytes()).and_then(|()| f.sync_all());
     // Le masque de création (umask) a pu retirer des droits : on pose exactement ceux voulus, sur le fichier ouvert.
     #[cfg(unix)]
-    {
+    let ecrit = ecrit.and_then(|()| {
         use std::os::unix::fs::PermissionsExt as _;
-        f.set_permissions(std::fs::Permissions::from_mode(mode)).map_err(|e| erreur_io(chemin, &e))?;
-    }
+        f.set_permissions(std::fs::Permissions::from_mode(mode))
+    });
+    ecrit.map_err(|e| {
+        // Ce fichier vient d'être créé ici : à moitié écrit, il ne ferait que gêner la tentative suivante.
+        let _ = std::fs::remove_file(chemin);
+        erreur_io(chemin, &e)
+    })
+}
+
+/// Met un dossier sur le disque : un fichier créé ou renommé dedans survit alors à une coupure. Sans effet hors Unix.
+pub fn synchroniser_dossier(chemin: &Path) -> Result<(), Erreur> {
+    #[cfg(unix)]
+    std::fs::File::open(chemin).and_then(|d| d.sync_all()).map_err(|e| erreur_io(chemin, &e))?;
+    #[cfg(not(unix))]
+    let _ = chemin;
     Ok(())
 }
 
-/// Remplace un fichier d'un coup : écriture d'un fichier voisin, puis renommage (jamais de fichier à moitié écrit).
+/// Remplace un fichier d'un coup : écriture d'un fichier voisin, puis renommage (jamais de fichier à moitié écrit). Un
+/// voisin laissé par une coupure est effacé d'abord : il bloquerait toutes les écritures suivantes, fermeture du service
+/// et révocations comprises.
 pub fn ecrire_remplacer(chemin: &Path, contenu: &str, mode: u32) -> Result<(), Erreur> {
     let nom = chemin.file_name().ok_or_else(|| Erreur::new(format!("{} : pas un fichier", chemin.display())))?;
     let mut voisin = std::ffi::OsString::from(".");
     voisin.push(nom);
     voisin.push(".nouveau");
     let temporaire = chemin.with_file_name(voisin);
+    match std::fs::remove_file(&temporaire) {
+        Ok(()) => {}
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(e) => return Err(erreur_io(&temporaire, &e)),
+    }
     ecrire_nouveau(&temporaire, contenu, mode)?;
-    std::fs::rename(&temporaire, chemin).map_err(|e| erreur_io(chemin, &e))
+    std::fs::rename(&temporaire, chemin).map_err(|e| {
+        let _ = std::fs::remove_file(&temporaire);
+        erreur_io(chemin, &e)
+    })?;
+    match chemin.parent().filter(|p| !p.as_os_str().is_empty()) {
+        Some(dossier) => synchroniser_dossier(dossier),
+        None => Ok(()),
+    }
 }
 
 /// Crée un dossier s'il manque, avec ces droits ; refuse un lien symbolique ou un fichier à sa place.
@@ -389,6 +416,22 @@ mod tests {
 
     fn mode(p: &Path) -> u32 {
         std::fs::symlink_metadata(p).unwrap().permissions().mode() & 0o7777
+    }
+
+    /// Relecture du 24/12 : un voisin laissé par une coupure bloquait toute écriture suivante (fermeture, révocation).
+    #[test]
+    fn voisin_laisse_par_une_coupure_ne_bloque_rien() {
+        let d = tempfile::tempdir().unwrap();
+        let f = d.path().join("revoques.txt");
+        std::fs::write(d.path().join(".revoques.txt.nouveau"), b"dup").unwrap();
+        ecrire_remplacer(&f, "dupont\n", 0o644).unwrap();
+        assert_eq!(std::fs::read_to_string(&f).unwrap(), "dupont\n");
+        assert_eq!(std::fs::read_dir(d.path()).unwrap().count(), 1, "aucun reste");
+        // Un renommage impossible ne laisse rien non plus.
+        let dossier = d.path().join("occupe");
+        std::fs::create_dir_all(dossier.join("x")).unwrap();
+        assert!(ecrire_remplacer(&dossier, "x", 0o644).is_err());
+        assert!(!d.path().join(".occupe.nouveau").exists());
     }
 
     /// Un lien posé par un compte : à son UID quand l'essai tourne en root (dans le conteneur de construction).

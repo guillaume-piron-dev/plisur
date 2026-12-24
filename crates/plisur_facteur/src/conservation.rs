@@ -128,13 +128,56 @@ pub struct Bilan {
     pub ancre: Option<(u64, String)>,
     /// Ce qui n'a pas pu être fait.
     pub erreurs: Vec<String>,
+    /// Ligne coupée retirée du journal à l'ouverture, s'il y en avait une.
+    pub journal_repare: Option<String>,
+}
+
+/// Heure de la dernière passe, à côté du journal : seconde depuis 1970, une ligne.
+const FICHIER_PASSE: &str = "conservation.passe";
+/// Écart le plus long accepté entre deux passes (la minuterie est quotidienne).
+const SAUT_MAX: u64 = 7 * JOUR;
+/// Recul toléré de l'heure (rattrapage d'une horloge un peu en avance), comme `plisur-admin verifier`.
+const MARGE_RECUL: u64 = 120;
+
+/// L'heure peut-elle commander un effacement ? Une horloge fausse au démarrage (hyperviseur, pile à plat) ferait effacer
+/// d'un coup tout ce qui attend, le journal et les accusés. Rend la raison d'attendre, sinon rien :
+///
+/// - l'heure est antérieure à la dernière remise inscrite ou à la passe précédente ;
+/// - plus de sept jours séparent les deux passes (saut d'horloge, ou serveur resté éteint) : la passe suivante, le
+///   lendemain, effacera si l'heure a suivi son cours normal entre-temps.
+///
+/// L'heure de cette passe est notée dans tous les cas. L'appelant tient le verrou du journal.
+pub fn heure_douteuse(chemins: &Chemins, maintenant: u64) -> Result<Option<String>, Erreur> {
+    let dossier = chemins.journal.parent().ok_or_else(|| Erreur::new("chemin du journal sans dossier"))?;
+    let fichier = dossier.join(FICHIER_PASSE);
+    let precedente = match std::fs::read_to_string(&fichier) {
+        Ok(t) => t.trim_end().parse::<u64>().ok(),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(e) => return Err(Erreur::new(format!("{} : {e}", fichier.display()))),
+    };
+    let derniere_remise = Journal::ouvrir(&chemins.journal)?.maillons().last().map(|m| m.horodatage);
+    crate::journal::remplacer(&fichier, &format!("{maintenant}\n"))?;
+    let limite = maintenant.saturating_add(MARGE_RECUL);
+    Ok(if derniere_remise.is_some_and(|h| h > limite) {
+        Some("l'heure du serveur est antérieure à la dernière remise du journal".to_owned())
+    } else if precedente.is_some_and(|p| p > limite) {
+        Some("l'heure du serveur a reculé depuis la passe précédente".to_owned())
+    } else {
+        let ecart = precedente.map(|p| maintenant.saturating_sub(p)).filter(|e| *e > SAUT_MAX);
+        ecart.and_then(|e| e.checked_div(JOUR)).map(|jours| {
+            format!(
+                "{jours} jours depuis la passe précédente (heure fausse, ou serveur resté éteint) ; la passe de demain \
+                 effacera si l'heure est restée juste"
+            )
+        })
+    })
 }
 
 /// Applique les réglages à l'heure `maintenant`. L'appelant tient le verrou du journal. Un journal altéré arrête
 /// tout avant le moindre effacement.
 pub fn appliquer(chemins: &Chemins, r: Reglages, maintenant: u64) -> Result<Bilan, Erreur> {
     let mut journal = Journal::ouvrir(&chemins.journal)?;
-    let mut bilan = Bilan::default();
+    let mut bilan = Bilan { journal_repare: journal.reparation().map(str::to_owned), ..Bilan::default() };
     if r.fichiers > 0 {
         let limite = u64::from(r.fichiers).saturating_mul(JOUR);
         effacer_fichiers(&chemins.comptes, limite, maintenant, &mut bilan)?;
@@ -348,6 +391,26 @@ mod tests {
             sha256_manifeste: "b".repeat(64),
             classique: false,
         }
+    }
+
+    /// Relecture du 24/12 : une horloge fausse au démarrage effaçait tout. Un saut attend une passe de plus.
+    #[test]
+    fn heure_fausse_rien_efface() {
+        let b = Banc::nouveau();
+        let douteuse = |t: u64| heure_douteuse(&b.chemins, t).unwrap();
+        assert_eq!(douteuse(MAINTENANT), None, "première passe");
+        assert_eq!(douteuse(MAINTENANT + JOUR), None);
+        // Quarante jours d'avance au démarrage, puis l'heure corrigée, puis le cours normal.
+        assert!(douteuse(MAINTENANT + 41 * JOUR).unwrap().contains("40 jours"));
+        assert!(douteuse(MAINTENANT + 2 * JOUR).unwrap().contains("reculé"));
+        assert_eq!(douteuse(MAINTENANT + 3 * JOUR), None);
+        // Serveur vraiment éteint quarante jours : la passe du lendemain efface.
+        assert!(douteuse(MAINTENANT + 43 * JOUR).is_some());
+        assert_eq!(douteuse(MAINTENANT + 44 * JOUR), None);
+        // Une heure antérieure à la dernière remise.
+        let mut j = Journal::ouvrir(&b.chemins.journal).unwrap();
+        j.ajouter(remise(1), MAINTENANT + 50 * JOUR).unwrap();
+        assert!(douteuse(MAINTENANT + 45 * JOUR).unwrap().contains("dernière remise"));
     }
 
     #[test]

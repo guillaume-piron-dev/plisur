@@ -103,7 +103,7 @@ fn deposer(base: &Path, clair: &[u8]) -> Result<(), String> {
     for d in ["comptes", "relations", "destinataires"] {
         std::fs::create_dir_all(config.join(d)).map_err(|e| format!("{} : {e}", config.display()))?;
     }
-    std::fs::create_dir_all(comptes.join(DEPOSANT).join("sortie"))
+    std::fs::create_dir_all(comptes.join(DEPOSANT).join("sortie").join(DESTINATAIRE))
         .map_err(|e| format!("{} : {e}", comptes.display()))?;
     let identite = age::pq::Identity::generate();
     let ecrire = |chemin: PathBuf, texte: String| {

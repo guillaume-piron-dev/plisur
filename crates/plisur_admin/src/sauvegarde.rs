@@ -142,6 +142,8 @@ pub fn sauvegarder(e: &Emplacements, dossier: &Path) -> Result<Vec<String>, Erre
     let d = donnees.to_str().ok_or_else(|| Erreur::new("chemin de sauvegarde illisible"))?;
     let s = secrets.to_str().ok_or_else(|| Erreur::new("chemin de sauvegarde illisible"))?;
     let exclusion = format!("--exclude={CLE_ACCUSES}");
+    // Reste d'une rotation interrompue : une clé privée, elle aussi (relecture du 23/12, B6).
+    let exclusion_nouvelle = format!("--exclude={CLE_ACCUSES}.nouvelle");
     // Les dépôts en cours (`.partiel`) et les fichiers à moitié remplacés (`.nouveau`) ne se restaurent pas.
     let mut args = vec![
         "--create",
@@ -151,6 +153,7 @@ pub fn sauvegarder(e: &Emplacements, dossier: &Path) -> Result<Vec<String>, Erre
         racine,
         "--anchored",
         exclusion.as_str(),
+        exclusion_nouvelle.as_str(),
         "--exclude=*.partiel",
         "--exclude=*/.*.nouveau",
     ];
@@ -173,6 +176,10 @@ pub fn sauvegarder(e: &Emplacements, dossier: &Path) -> Result<Vec<String>, Erre
     membres(&donnees, &PARTIES)
         .and_then(|_| membres(&secrets, &[CLE_ACCUSES, SSH]))
         .map_err(|x| Erreur::new(format!("sauvegarde inutilisable, elle ne se restaurerait pas : {x}")))?;
+    // Sur le disque avant d'annoncer quoi que ce soit : le support peut être retiré dès le « OK ».
+    for f in [&donnees, &secrets] {
+        std::fs::File::open(f).and_then(|f| f.sync_all()).map_err(|x| erreur_io(f, &x))?;
+    }
     let (h_d, h_s) = (sha256(&donnees)?, sha256(&secrets)?);
     let texte = format!("{ENTETE}\n{h_d}  {DONNEES}\n{h_s}  {SECRETS}\n");
     let f_empreintes = dossier.join(EMPREINTES);
@@ -182,6 +189,7 @@ pub fn sauvegarder(e: &Emplacements, dossier: &Path) -> Result<Vec<String>, Erre
         .open(&f_empreintes)
         .and_then(|mut f| f.write_all(texte.as_bytes()).and_then(|()| f.sync_all()))
         .map_err(|x| erreur_io(&f_empreintes, &x))?;
+    crate::systeme::synchroniser_dossier(dossier)?;
     Ok(vec![
         format!("données : {} ({})", donnees.display(), parties.join(", ")),
         format!(
@@ -382,7 +390,8 @@ fn noter_restauration(racine: &Path) -> Result<Option<String>, Erreur> {
         Err(x) if x.kind() == std::io::ErrorKind::NotFound => return Ok(None),
         Err(x) => return Err(erreur_io(&chemin, &x)),
     };
-    let lu = plisur_facteur::journal::lire(&texte).map_err(|x| Erreur::new(format!("journal restauré altéré, {x}")))?;
+    let (entier, _) = plisur_facteur::journal::separer_ligne_coupee(&texte);
+    let lu = plisur_facteur::journal::lire(entier).map_err(|x| Erreur::new(format!("journal restauré altéré, {x}")))?;
     let (tete, empreinte) = lu.tete();
     let heure = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let marque = crate::copie_journal::Marque { tete, empreinte: empreinte.to_owned(), restauration: heure };
@@ -478,6 +487,7 @@ mod tests {
             ("etc/plisur/comptes/cabinet.txt", "reception = oui\n"),
             ("etc/plisur/cles/dupont", "ssh-ed25519 AAAA plisur:dupont\n"),
             ("etc/plisur/facteur/cle_accuses", "CLE PRIVEE DES ACCUSES\n"),
+            ("etc/plisur/facteur/cle_accuses.nouvelle", "CLE PRIVEE D'UNE ROTATION INTERROMPUE\n"),
             ("etc/plisur/facteur/cle_accuses.pub", "plisur-accuses-hybride:public\n"),
             (depot, "chiffré"),
             ("var/lib/plisur/journal/journal.txt", "maillon 1\n"),
@@ -500,6 +510,7 @@ mod tests {
         }
         let donnees = tar(&["--list", "--file", sauv.join(DONNEES).to_str().unwrap()]).unwrap();
         assert!(donnees.contains(depot) && donnees.contains("etc/plisur/facteur/cle_accuses.pub"));
+        assert!(!donnees.contains("cle_accuses.nouvelle"), "clé d'une rotation interrompue : {donnees}");
         assert!(!donnees.lines().any(|l| l == CLE_ACCUSES) && !donnees.contains("ssh_host"), "{donnees}");
         let secrets = tar(&["--list", "--file", sauv.join(SECRETS).to_str().unwrap()]).unwrap();
         assert_eq!(
