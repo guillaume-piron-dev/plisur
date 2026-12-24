@@ -73,6 +73,8 @@ pub struct Vue {
     pub empreinte: String,
     /// Serveur choisi, en clair.
     pub serveur: String,
+    /// Le même, champ par champ, pour l'onglet Serveur.
+    pub serveur_choisi: Option<Serveur>,
     /// Contacts vérifiés (les seuls destinataires possibles).
     pub verifies: Vec<String>,
     /// Contacts encore à vérifier (ou dont la clé a changé).
@@ -107,6 +109,8 @@ pub struct Vue {
     pub accuses_illisibles: String,
     /// La clé publique du facteur est connue (sans elle, aucun accusé n'est cru).
     pub cle_accuses: bool,
+    /// Les clés du facteur connues, par identifiant, avec la limite des anciennes.
+    pub cles_facteur: Vec<String>,
     /// Tous les contacts, par nom.
     pub contacts: Vec<ContactVu>,
 }
@@ -137,10 +141,10 @@ pub fn vue(dossier: &Path) -> Result<Vue, Erreur> {
     let carte = identite.carte()?;
     v.empreinte = carte.chiffres();
     v.kit_verifie_le = plisur_client::kit::copie_verifiee_le(dossier, &plisur_client::envoi::hex(&carte.empreinte()));
-    v.serveur = match Serveur::lire(dossier) {
-        Ok(s) => format!("{}:{}, compte {}", s.hote, s.port, s.compte),
-        Err(_) => String::new(),
-    };
+    v.serveur_choisi = Serveur::lire(dossier).ok();
+    if let Some(s) = &v.serveur_choisi {
+        v.serveur = format!("{}:{}, compte {}", s.hote, s.port, s.compte);
+    }
     for c in Carnet::ouvrir(dossier)?.lister()? {
         let verifie = matches!(c.etat, Etat::Verifie { .. });
         if verifie {
@@ -172,7 +176,10 @@ pub fn vue(dossier: &Path) -> Result<Vue, Erreur> {
     let kit = dossier.join(plisur_client::kit::FICHIER);
     v.kit_sur_le_poste = std::fs::symlink_metadata(&kit).is_ok().then_some(kit);
     match plisur_client::accuses::cles(dossier) {
-        Ok(cles) => v.cle_accuses = !cles.is_empty(),
+        Ok(cles) => {
+            v.cle_accuses = !cles.is_empty();
+            v.cles_facteur = cles.iter().map(plisur_client::accuses::CleFacteur::nommee).collect();
+        }
         Err(e) => v.accuses_illisibles = e.to_string(),
     }
     let noms: BTreeMap<String, String> = v.envois.iter().map(|e| (e.id.clone(), e.nom.clone())).collect();
@@ -710,6 +717,46 @@ fn connecter(dossier: &Path, identite: &Identite) -> Result<Connexion, Erreur> {
     Connexion::connecter(&serveur, &cle)
 }
 
+/// Écrit dans `vers` les deux fichiers à remettre à l'administrateur (`plisur_client::cles_publiques`).
+pub fn enregistrer_cles(dossier: &Path, vers: &Path) -> Result<String, Erreur> {
+    let c = plisur_client::cles_publiques::enregistrer(dossier, vers)?;
+    let nom = |p: &Path| p.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(format!(
+        "Deux fichiers écrits dans {} : {} et {}. Remettez-les à l'administrateur ; ils ne contiennent que des clés \
+         publiques.",
+        vers.display(),
+        nom(&c.reception),
+        nom(&c.ssh)
+    ))
+}
+
+/// Ajoute la clé publique du facteur lue dans `fichier` : l'actuelle, ou une ancienne avec sa limite.
+pub fn ajouter_cle_accuses(dossier: &Path, fichier: &Path) -> Result<String, Erreur> {
+    let (cle, deja) = plisur_client::accuses::ajouter_cle(dossier, &plisur_client::dossier::lire(fichier)?)?;
+    Ok(cle.message(deja))
+}
+
+/// Enregistre le serveur tapé ou collé dans l'onglet Serveur. Aucune connexion : l'empreinte vient de l'administrateur,
+/// et chaque connexion la vérifie.
+pub fn choisir_serveur(dossier: &Path, s: &Serveur) -> Result<String, Erreur> {
+    s.enregistrer(dossier)?;
+    Ok(format!(
+        "Serveur enregistré : {}:{}, compte « {} ». Un serveur qui présente une autre empreinte sera refusé.",
+        s.hote, s.port, s.compte
+    ))
+}
+
+/// Essaie la connexion à `s`, sans rien enregistrer.
+pub fn essayer_serveur(dossier: &Path, s: &Serveur) -> Result<String, Erreur> {
+    let mesure = plisur_client::diagnostic::reseau_mesure(s.essayer(dossier)?);
+    let enregistre = Serveur::lire(dossier).is_ok_and(|e| e == *s);
+    Ok(format!(
+        "{} Le serveur accepte votre compte et votre clé.{}",
+        phrase(&mesure.texte),
+        if enregistre { "" } else { " Enregistrez ce serveur pour vous en servir." }
+    ))
+}
+
 /// Envoie `fichier` au contact `contact` (vérifié), pour son compte `compte` sur le serveur choisi. En cas de coupure,
 /// l'erreur dit comment reprendre ; l'envoi reste en cours sur le poste.
 pub fn envoyer(dossier: &Path, contact: &str, compte: &str, fichier: &Path, maintenant: u64) -> Result<String, Erreur> {
@@ -776,11 +823,20 @@ pub fn abandonner(dossier: &Path, id: &str) -> Result<String, Erreur> {
 /// Relève ce qui attend sur le serveur : télécharge, vérifie, ouvre dans `vers`, puis efface sur le serveur ce qui est
 /// ouvert (confirmation de réception).
 pub fn relever_recus(dossier: &Path, vers: &Path) -> Result<String, Erreur> {
+    relever_recus_avec_kit(dossier, vers, None)
+}
+
+/// Comme [`relever_recus`], avec en plus le fichier d'un kit de récupération : sur un poste neuf, il rouvre ce qui
+/// était envoyé à l'identité de l'ancien.
+pub fn relever_recus_avec_kit(dossier: &Path, vers: &Path, kit: Option<&Path>) -> Result<String, Erreur> {
+    // Lu avant toute connexion : un mauvais fichier se dit tout de suite.
+    let kit = kit.map(plisur_client::kit::Kit::lire).transpose()?;
     let identite = Identite::lire(dossier)?;
     let carnet = Carnet::ouvrir(dossier)?;
     plisur_client::dossier::preparer(vers)?;
     let mut connexion = connecter(dossier, &identite)?;
-    let r = plisur_client::ssh::recevoir_et_ouvrir(&mut connexion, &identite, &carnet, dossier, vers, false, None);
+    let r =
+        plisur_client::ssh::recevoir_et_ouvrir(&mut connexion, &identite, &carnet, dossier, vers, false, kit.as_ref());
     connexion.fermer();
     let r = r?;
     let o = &r.ouverture;
@@ -861,9 +917,8 @@ pub fn verifier_contact(dossier: &Path, nom: &str, saisi: &str, maintenant: u64)
 /// Écrit sa propre carte dans `vers` (un dossier), pour la donner à ses correspondants ; rend le chemin écrit.
 pub fn enregistrer_ma_carte(dossier: &Path, vers: &Path) -> Result<PathBuf, Erreur> {
     let identite = Identite::lire(dossier)?;
-    let nom: String = identite.nom().chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '_' }).collect();
     plisur_client::dossier::preparer(vers)?;
-    let f = vers.join(format!("carte_plisur_{nom}.txt"));
+    let f = vers.join(format!("carte_plisur_{}.txt", identite.nom_de_fichier()));
     plisur_client::dossier::ecrire_prive(&f, identite.carte()?.texte().as_bytes(), false)?;
     Ok(f)
 }
@@ -878,6 +933,13 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
     f.set_nom(v.nom.clone().unwrap_or_default().into());
     f.set_empreinte(v.empreinte.clone().into());
     f.set_serveur(v.serveur.clone().into());
+    // Les champs reprennent le serveur enregistré, sans toucher à une saisie en cours.
+    if let Some(s) = v.serveur_choisi.as_ref().filter(|_| f.get_serveur_adresse().is_empty()) {
+        f.set_serveur_adresse(s.hote.as_str().into());
+        f.set_serveur_port(s.port.to_string().into());
+        f.set_serveur_compte(s.compte.as_str().into());
+        f.set_serveur_empreinte(s.empreinte.as_str().into());
+    }
     f.set_contacts_verifies(modele(v.verifies.iter().map(|n| n.as_str().into()).collect()));
     f.set_contacts_a_verifier(i32::try_from(v.a_verifier).unwrap_or(i32::MAX));
     let coupe = v.envois.iter().position(|e| !e.termine).and_then(|i| i32::try_from(i).ok());
@@ -899,7 +961,10 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
         f.set_destination(documents.clone());
     }
     if f.get_export_vers().is_empty() {
-        f.set_export_vers(documents);
+        f.set_export_vers(documents.clone());
+    }
+    if f.get_cles_vers().is_empty() {
+        f.set_cles_vers(documents);
     }
     let par_envoi: BTreeMap<&str, &AccuseVu> = v.accuses.iter().map(|a| (a.envoi.as_str(), a)).collect();
     f.set_envois(modele(v.envois.iter().map(|e| ligne_envoi(e, &par_envoi, v.cle_accuses)).collect()));
@@ -910,6 +975,7 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
     f.set_kit_verifie(v.kit_verifie_le.map(date).unwrap_or_default().into());
     f.set_accuses(modele(v.accuses.iter().map(ligne_accuse).collect()));
     f.set_cle_accuses_presente(v.cle_accuses);
+    f.set_cles_facteur(modele(v.cles_facteur.iter().map(|c| c.as_str().into()).collect()));
     f.set_accuses_illisibles(v.accuses_illisibles.as_str().into());
     f.set_contacts(modele(v.contacts.iter().map(ligne_contact).collect()));
 }
@@ -997,15 +1063,19 @@ fn dossier_de(chemin: &Path) -> slint::SharedString {
 }
 
 /// Un fichier glissé sur la fenêtre : sur l'onglet Contacts, une carte à ajouter ; sur Clé et récupération, la copie du
-/// kit à vérifier ; sur Reçus (champ de copie ouvert) et Accusés (champ d'export ouvert), le dossier où écrire (celui
-/// du fichier si c'est un fichier) ; ailleurs, le fichier à envoyer (l'onglet Envoyer s'affiche). Rien n'est lu ni
-/// envoyé tant que l'utilisateur n'a pas cliqué.
+/// kit à vérifier ; sur Reçus (champ du kit ouvert), le kit ; sur Reçus (champ de copie ouvert) et Accusés (champ
+/// d'export ouvert), le dossier où écrire (celui du fichier si c'est un fichier) ; sur Serveur, la clé des accusés, ou
+/// le dossier où écrire vos clés publiques ; ailleurs, le fichier à envoyer (l'onglet Envoyer s'affiche). Rien n'est lu
+/// ni envoyé tant que l'utilisateur n'a pas cliqué.
 pub fn fichier_depose(f: &FenetrePlisur, chemin: &Path) {
     let texte: slint::SharedString = chemin.display().to_string().into();
     match f.get_onglet() {
         4 => f.set_carte_a_ajouter(texte),
         5 => f.set_kit_a_verifier(texte),
+        1 if f.get_reception_kit_ouverte() => f.set_kit_de_reception(texte),
         1 if f.get_enregistrement_ouvert() => f.set_destination(dossier_de(chemin)),
+        6 if chemin.is_dir() => f.set_cles_vers(texte),
+        6 => f.set_cle_accuses_a_ajouter(texte),
         3 if f.get_export_ouvert() => f.set_export_vers(dossier_de(chemin)),
         _ => {
             f.set_onglet(0);
@@ -1015,7 +1085,7 @@ pub fn fichier_depose(f: &FenetrePlisur, chemin: &Path) {
 }
 
 /// Nombre d'onglets de la fenêtre (`ui/plisur.slint`).
-const ONGLETS: usize = 6;
+const ONGLETS: usize = 7;
 
 /// Début (`dernier` faux) ou Fin (vrai) dans la barre d'onglets : autant de flèches qu'il en faut pour aller au bout,
 /// où la barre s'arrête d'elle-même. Le `TabWidget` de Slint garde pour lui l'onglet visé ; passer par ses flèches
@@ -1028,6 +1098,16 @@ fn viser_onglet_du_bout(f: &FenetrePlisur, dernier: bool) {
         // Une erreur ici ne coûte que le déplacement : rien à annoncer.
         let _ = f.window().dispatch_event_with_result(WindowEvent::KeyPressed { text: fleche.clone() });
     }
+}
+
+/// Le serveur tel qu'il est saisi dans l'onglet Serveur.
+fn serveur_saisi(f: &FenetrePlisur) -> Result<Serveur, Erreur> {
+    Serveur::depuis_saisie(
+        &f.get_serveur_adresse(),
+        &f.get_serveur_port(),
+        &f.get_serveur_compte(),
+        &f.get_serveur_empreinte(),
+    )
 }
 
 /// Branche les actions de la fenêtre sur la bibliothèque, pour le dossier du client `dossier`.
@@ -1043,11 +1123,48 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     f.on_creer_identite(move || {
         let Some(f) = faible.upgrade() else { return };
         let r = Identite::creer(&d, f.get_nom_nouvelle_identite().trim()).map(|_| {
-            "Identité créée. Enregistrez maintenant une copie de votre kit de récupération sur une clé USB, onglet \
-             Clé et récupération : c'est le seul moyen de rouvrir vos fichiers si ce poste est perdu."
+            "Identité créée. Enregistrez maintenant une copie de votre kit de récupération sur une clé USB : c'est le \
+             seul moyen de rouvrir vos fichiers si ce poste est perdu."
                 .to_owned()
         });
+        let creee = r.is_ok();
         sur_le_poste(&f, &d, r);
+        if creee {
+            f.invoke_etape_suivante();
+        }
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_enregistrer_cles(move || {
+        let Some(f) = faible.upgrade() else { return };
+        let r = enregistrer_cles(&d, Path::new(f.get_cles_vers().trim()));
+        sur_le_poste(&f, &d, r);
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_ajouter_cle_accuses(move || {
+        let Some(f) = faible.upgrade() else { return };
+        let r = ajouter_cle_accuses(&d, Path::new(f.get_cle_accuses_a_ajouter().trim()));
+        if r.is_ok() {
+            f.set_cle_accuses_a_ajouter("".into());
+        }
+        sur_le_poste(&f, &d, r);
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_choisir_serveur(move || {
+        let Some(f) = faible.upgrade() else { return };
+        let r = serveur_saisi(&f).and_then(|s| choisir_serveur(&d, &s));
+        sur_le_poste(&f, &d, r);
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_essayer_serveur(move || {
+        let Some(f) = faible.upgrade() else { return };
+        match serveur_saisi(&f) {
+            Ok(s) => en_arriere_plan(&f, d.clone(), move |d| essayer_serveur(d, &s)),
+            Err(e) => dire(&f, Err(e)),
+        }
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
@@ -1086,6 +1203,18 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
         let Some(f) = faible.upgrade() else { return };
         let vers = dossier_recus(&d);
         en_arriere_plan(&f, d.clone(), move |d| relever_recus(d, &vers));
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_relever_avec_kit(move || {
+        let Some(f) = faible.upgrade() else { return };
+        let (vers, kit) = (dossier_recus(&d), PathBuf::from(f.get_kit_de_reception().trim()));
+        en_arriere_plan_puis(
+            &f,
+            d.clone(),
+            move |d| relever_recus_avec_kit(d, &vers, Some(&kit)),
+            |f| f.set_reception_kit_ouverte(false),
+        );
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();

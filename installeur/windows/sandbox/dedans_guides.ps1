@@ -71,6 +71,15 @@ $ascii = $octets.Count -gt 0 -and -not ($octets | Where-Object { $_ -gt 127 })
 $meme = ((Get-Content "$E\cabinet_ssh.pub") -join ' ') -eq ((Get-Content "$S\cle_ssh.out" -Encoding UTF8) -join ' ')
 $lignes = @(Get-Content "$E\cabinet_age.pub").Count
 Note "VERIF cles_du_guide_ascii $(if ($ascii -and $meme -and $lignes -eq 2) { 'OK' } else { 'ECHEC' }) ; cle-ssh $($octets.Count) octets, la même que plisur : $meme ; $lignes ligne(s) age/recuperation"
+# Le guide du destinataire (§ 3) : les deux mêmes fichiers, écrits par le client.
+New-Item -ItemType Directory -Force C:\cles_exportees | Out-Null
+$null = Lancer $cli "identite exporter C:\cles_exportees" "identite_exporter"
+$memes = $true
+foreach ($n in @("age", "ssh")) {
+  $exporte = Get-ChildItem "C:\cles_exportees\*_$n.pub" | Select-Object -First 1
+  if (-not $exporte -or ((Get-Content $exporte.FullName) -join "|") -ne ((Get-Content "$E\cabinet_$n.pub") -join "|")) { $memes = $false }
+}
+Note "VERIF cles_exportees_identiques $(if ($memes) { 'OK' } else { 'ECHEC' })"
 Note "clés du destinataire remises : $((Get-Content "$E\cabinet_age.pub").Count) ligne(s) age/recuperation"
 if ($kit) { $null = Lancer $cli "kit verifier `"$kit`"" "kit_verifier" }
 

@@ -62,9 +62,23 @@ impl CleFacteur {
     }
 
     /// Son identifiant, et sa limite si elle en a une.
-    fn nommee(&self) -> String {
+    pub fn nommee(&self) -> String {
         let id = self.publique.identifiant();
         self.dernier_maillon.map(|m| format!("{id}, retirée après le maillon {m}")).unwrap_or(id)
+    }
+
+    /// Ce qu'il faut dire à l'utilisateur qui vient de la donner ([`ajouter_cle`]).
+    pub fn message(&self, deja: bool) -> String {
+        let limite = self.dernier_maillon.map(|m| {
+            format!("\nClé retirée du serveur : un accusé à son nom au-delà du maillon {m} du journal est refusé.")
+        });
+        format!(
+            "Clé du facteur {} : {}\nComparez cet identifiant, de vive voix, avec celui que l'administrateur lit sur \
+             le serveur (sudo plisur-admin facteur preparer, ligne « identifiant »).{}",
+            if deja { "déjà connue" } else { "ajoutée" },
+            self.publique.identifiant(),
+            limite.unwrap_or_default()
+        )
     }
 
     fn depuis_ligne(ligne: &str) -> Result<CleFacteur, Erreur> {

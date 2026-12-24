@@ -70,7 +70,8 @@ pub struct Serveur {
 }
 
 impl Serveur {
-    /// Vérifie les champs (hôte sans espace, compte au format des comptes Plisur, empreinte `SHA256:`).
+    /// Vérifie les champs (hôte sans espace, compte au format des comptes Plisur, empreinte `SHA256:`) ; un refus dit
+    /// lequel et pourquoi.
     pub fn nouveau(hote: &str, port: u16, compte: &str, empreinte: &str) -> Result<Serveur, Erreur> {
         let hote_ok =
             !hote.is_empty() && hote.len() <= 253 && !hote.chars().any(|c| c.is_whitespace() || c.is_control());
@@ -78,13 +79,44 @@ impl Serveur {
         let empreinte_ok = empreinte
             .strip_prefix("SHA256:")
             .is_some_and(|e| e.len() == 43 && e.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'+' || b == b'/'));
-        if !hote_ok || port == 0 || !compte_ok || !empreinte_ok {
-            return Err(Erreur::new(
-                "serveur refusé : hôte, port, compte (minuscules, chiffres, - et _) et empreinte SHA256:… de la clé \
-                 d'hôte (donnée par l'administrateur : ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub)",
-            ));
-        }
-        Ok(Serveur { hote: hote.to_owned(), port, compte: compte.to_owned(), empreinte: empreinte.to_owned() })
+        let faute = if !hote_ok {
+            "l'adresse est un nom ou une adresse IP, sans espace"
+        } else if port == 0 {
+            "le port va de 1 à 65535 (22 d'habitude)"
+        } else if !compte_ok {
+            "votre compte s'écrit en minuscules, chiffres, - et _, de 2 à 32 caractères, une lettre d'abord"
+        } else if !empreinte_ok {
+            "l'empreinte est « SHA256: » suivi de 43 caractères ; l'administrateur la donne (ssh-keygen -lf \
+             /etc/ssh/ssh_host_ed25519_key.pub)"
+        } else {
+            return Ok(Serveur {
+                hote: hote.to_owned(),
+                port,
+                compte: compte.to_owned(),
+                empreinte: empreinte.to_owned(),
+            });
+        };
+        Err(Erreur::new(format!("serveur refusé : {faute}")))
+    }
+
+    /// Lit ce que l'utilisateur a tapé ou collé, espaces autour tolérés. L'empreinte peut être la ligne entière de
+    /// `ssh-keygen -lf` : elle doit n'en contenir qu'une.
+    pub fn depuis_saisie(hote: &str, port: &str, compte: &str, empreinte: &str) -> Result<Serveur, Erreur> {
+        let mut empreintes = empreinte.split_whitespace().filter(|m| m.starts_with("SHA256:"));
+        let empreinte = match (empreintes.next(), empreintes.next()) {
+            (Some(une), None) => une,
+            _ => empreinte.trim(),
+        };
+        Serveur::nouveau(hote.trim(), port.trim().parse().unwrap_or(0), compte.trim(), empreinte)
+    }
+
+    /// Se connecte avec la clé SSH de `dossier_client`, puis raccroche : la bonne clé d'hôte, l'échange post-quantique
+    /// et un compte qui accepte notre clé. Rien n'est enregistré, ni accepté « à la première vue ».
+    pub fn essayer(&self, dossier_client: &Path) -> Result<Duration, Erreur> {
+        let identite = crate::identite::Identite::lire(dossier_client)?;
+        let debut = std::time::Instant::now();
+        Connexion::connecter(self, &cle_ssh(dossier_client, identite.nom())?)?.fermer();
+        Ok(debut.elapsed())
     }
 
     pub(crate) fn texte(&self) -> String {
@@ -105,7 +137,8 @@ impl Serveur {
         let f = dossier_client.join(FICHIER_SERVEUR);
         if std::fs::symlink_metadata(&f).is_err() {
             return Err(Erreur::new(
-                "aucun serveur choisi : plisur serveur choisir <hôte> <port> <compte> <empreinte SHA256:…>",
+                "aucun serveur choisi : onglet Serveur de la fenêtre, ou plisur serveur choisir <hôte> <port> <compte> \
+                 <empreinte SHA256:…>",
             ));
         }
         Serveur::depuis_texte(&dossier::lire(&f)?)
@@ -191,7 +224,7 @@ fn traduire(e: &russh::Error, serveur: &Serveur, vue: &Mutex<Option<String>>) ->
             Erreur::new(format!(
                 "CLÉ D'HÔTE INATTENDUE sur {ou} : le serveur présente {vue}, l'empreinte épinglée est {}. Connexion \
                  arrêtée avant toute authentification, rien n'a été envoyé. Serveur réinstallé ou interception : \
-                 demandez l'empreinte à l'administrateur par un autre canal (téléphone), puis plisur serveur choisir",
+                 demandez l'empreinte à l'administrateur par un autre canal (téléphone), puis choisissez de nouveau le serveur",
                 serveur.empreinte
             ))
         }
@@ -286,7 +319,7 @@ impl Connexion {
             if !auth.success() {
                 return Err(Erreur::new(format!(
                     "le serveur refuse le compte « {} » avec votre clé SSH : l'administrateur doit l'enregistrer \
-                     (plisur identite cle-ssh l'affiche)",
+                     (onglet Serveur de la fenêtre, ou plisur identite exporter <dossier>)",
                     serveur.compte
                 )));
             }

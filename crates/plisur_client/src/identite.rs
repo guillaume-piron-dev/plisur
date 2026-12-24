@@ -138,6 +138,11 @@ impl Identite {
         &self.nom
     }
 
+    /// Son nom, pour nommer un fichier à donner : lettres, chiffres et tirets, le reste en « _ ».
+    pub fn nom_de_fichier(&self) -> String {
+        self.nom().chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '_' }).collect()
+    }
+
     /// La carte de contact, à donner à ses correspondants.
     pub fn carte(&self) -> Result<Carte, Erreur> {
         Carte::nouvelle(&self.nom, &self.age.to_public().to_string(), &self.recuperation, self.signature.publique())

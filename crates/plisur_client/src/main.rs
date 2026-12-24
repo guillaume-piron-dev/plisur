@@ -4,6 +4,7 @@
 //! plisur [--dossier <d>] identite creer --nom <nom>
 //! plisur [--dossier <d>] identite carte
 //! plisur [--dossier <d>] identite cle-ssh
+//! plisur [--dossier <d>] identite exporter <dossier>
 //! plisur [--dossier <d>] serveur choisir <hôte> <port> <compte> <empreinte SHA256:…>
 //! plisur [--dossier <d>] serveur voir
 //! plisur [--dossier <d>] serveur audit
@@ -51,6 +52,7 @@ const AIDE: &str = "usage :
   plisur [--dossier <d>] identite creer --nom <nom>   crée votre identité, sur ce poste et nulle part ailleurs
   plisur [--dossier <d>] identite carte               votre carte de contact, à donner à vos correspondants
   plisur [--dossier <d>] identite cle-ssh             votre clé SSH publique, à donner à l'administrateur du serveur
+  plisur [--dossier <d>] identite exporter <dossier>  écrit les deux fichiers de clés publiques à lui remettre
   plisur [--dossier <d>] serveur choisir <hôte> <port> <compte> <empreinte SHA256:…>
                                                       votre serveur Plisur et l'empreinte de sa clé d'hôte, donnée
                                                       par l'administrateur (jamais acceptée « à la première vue »)
@@ -167,6 +169,14 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             let cle = plisur_client::ssh::cle_ssh(&dossier, i.nom())?;
             ecrire(&format!("{}\n", plisur_client::ssh::cle_ssh_publique(&cle)?))
         }
+        ["identite", "exporter", vers] => {
+            let c = plisur_client::cles_publiques::enregistrer(&dossier, std::path::Path::new(vers))?;
+            ecrire(&format!(
+                "À remettre à l'administrateur (clés publiques seulement) :\n{}\n{}\n",
+                c.reception.display(),
+                c.ssh.display()
+            ))
+        }
         ["serveur", "choisir", hote, port, compte, empreinte] => {
             let port = port.parse().map_err(|_| Erreur::new("port illisible"))?;
             let s = Serveur::nouveau(hote, port, compte, empreinte)?;
@@ -180,18 +190,7 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
         ["serveur", "cle-accuses", fichier] => {
             let texte = plisur_client::dossier::lire(std::path::Path::new(fichier))?;
             let (cle, deja) = plisur_client::accuses::ajouter_cle(&dossier, &texte)?;
-            ecrire(&format!(
-                "Clé du facteur {} : {}\nComparez cet identifiant, de vive voix, avec celui que l'administrateur lit \
-                 sur le serveur (sudo plisur-admin facteur preparer, ligne « identifiant »).\n",
-                if deja { "déjà connue" } else { "ajoutée" },
-                cle.publique.identifiant()
-            ))?;
-            match cle.dernier_maillon {
-                None => Ok(()),
-                Some(m) => ecrire(&format!(
-                    "Clé retirée du serveur : un accusé à son nom au-delà du maillon {m} du journal est refusé.\n"
-                )),
-            }
+            ecrire(&format!("{}\n", cle.message(deja)))
         }
         ["accuses", "exporter", vers] => {
             let noms = Envoi::noms(&dossier);

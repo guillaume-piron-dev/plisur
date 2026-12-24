@@ -45,6 +45,12 @@ slint-build = "1.19.1"
 winresource = "0.1"
 
 [dev-dependencies]
+# Le serveur SFTP d'essai de plisur_client (`tests/parcours.rs`) : les mêmes crates et fonctions que lui, déjà dans
+# l'arbre par lui ; rien de plus n'est livré.
+russh = { version = "0.66.2", default-features = false, features = ["aws-lc-rs", "kex-mlkem", "cipher-aes-gcm"] }
+russh-sftp = "4.0.0"
+sha2 = "0.11"
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "io-util"] }
 i-slint-backend-testing = "1.19.1"
 tempfile = "3"
 # Images des écrans sans affichage (`examples/rendu_ecrans.rs`) ; déjà dans l'arbre par Slint.

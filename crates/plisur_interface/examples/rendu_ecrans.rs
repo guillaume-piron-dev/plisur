@@ -34,7 +34,7 @@ impl Platform for Plateforme {
     }
 }
 
-const ONGLETS: [&str; 6] = ["envoyer", "recus", "envoyes", "accuses", "contacts", "cle"];
+const ONGLETS: [&str; 7] = ["envoyer", "recus", "envoyes", "accuses", "contacts", "cle", "serveur"];
 
 /// Un poste de démonstration : des reçus nouveaux et ouverts, un reçu sans protection post-quantique, un programme
 /// reçu, des envois dans chaque état, des accusés, des contacts, le kit encore sur le poste.
@@ -64,6 +64,13 @@ fn demonstration() -> Vue {
         nom: Some("Cabinet Martin".into()),
         empreinte: "40213 77810 19254 66032 81147 50998".into(),
         serveur: "sftp.transports-martin.example:22, compte comptabilite".into(),
+        serveur_choisi: plisur_client::ssh::Serveur::nouveau(
+            "sftp.transports-martin.example",
+            22,
+            "comptabilite",
+            "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+        )
+        .ok(),
         verifies: vec!["Atelier Dupont".into(), "Cabinet Morel".into()],
         a_verifier: 1,
         contacts: vec![

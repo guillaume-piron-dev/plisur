@@ -7,6 +7,22 @@
 Plisur est un logiciel libre sous AGPL-3.0-or-later, sans version commerciale. Les contributions sont
 ouvertes. Une faille de sécurité ne se signale jamais dans un ticket public : voir [SECURITY.md](SECURITY.md).
 
+### Ce que nous traitons, et comment
+
+Plisur est un projet bénévole, tenu par une petite entreprise. Tout se passe par écrit : rien ne se demande ni ne
+se décide au téléphone.
+
+| Votre demande | Notre réponse |
+|---|---|
+| Une faille de sécurité | traitée gratuitement, toujours, par la voie privée de [SECURITY.md](SECURITY.md) |
+| Un défaut qui touche tout le monde | un ticket ; corrigé dès que possible, sans délai promis |
+| Une correction ou une fonction proposée | relue si elle sert à tous les utilisateurs ; sinon fermée, avec la raison |
+| Un besoin propre à votre organisation (adaptation, installation, suivi) | une prestation : écrire à untelec.pro@gmail.com ; devis écrit, accepté avant le début du travail |
+
+La licence vous laisse utiliser et modifier Plisur chez vous sans rien demander. Si vous le redistribuez, ou si vous
+en ouvrez une version modifiée à des utilisateurs par le réseau, elle vous oblige à garder les mentions d'auteur et à
+donner le code source.
+
 ### En cinq minutes
 
 1. Installer un compilateur C (`sudo apt install gcc` sous Debian et Ubuntu, `sudo dnf install gcc` sous Fedora,
@@ -44,7 +60,7 @@ déchiffre un fichier de 10 Gio par défaut : en local seulement (disque et dur�
 Les crates du serveur reposent sur Landlock, seccomp et les comptes Unix : elles n'existent que sous Linux. Ailleurs,
 elles se compilent vides et leurs programmes s'arrêtent en le disant.
 
-Mesuré le 24/12/2026 : sous Linux, 401 tests ; sous Windows 11, 194 tests sur la machine, les 401 dans le conteneur et
+Mesuré le 24/12/2026 : sous Linux, 409 tests ; sous Windows 11, 194 tests sur la machine, les 409 dans le conteneur et
 le banc à 214 sur 214 ; pour macOS, l'intégration continue lance formatage, clippy et tests sur un vrai Mac (machine
 de GitHub), verte le 22/12 avec le client. Depuis Linux, la vérification de macOS n'est plus possible : AWS-LC (ML-DSA, du C) demande le SDK
 d'Apple. Il faut un compilateur C : gcc ou clang sous Linux et macOS, MSVC sous Windows (celui de Rust).
@@ -118,6 +134,18 @@ compiler.
 Plisur is free software under AGPL-3.0-or-later, with no commercial edition. Contributions are
 welcome. Never report a security issue in a public ticket: see [SECURITY.md](SECURITY.md).
 
+### What we handle, and how
+
+Plisur is a volunteer project run by a small company. Everything happens in writing; nothing is asked or decided over
+the phone. Security issues are always handled free of charge, through the private channel in [SECURITY.md](SECURITY.md).
+Bugs that affect everyone go in a ticket and are fixed when possible, with no promised date. Proposed changes are
+reviewed if they serve all users; otherwise they are closed, with the reason. Needs specific to your organisation
+(adaptation, installation, follow-up) are paid work: write to
+untelec.pro@gmail.com; a written quote is accepted before work starts.
+
+The license lets you use and modify Plisur in-house without asking. If you redistribute it, or offer a modified version
+to users over a network, you must keep the author notices and provide the source code.
+
 ### Five minutes
 
 1. Install Rust with [rustup](https://rustup.rs) (1.95 or newer, for the desktop client; tested with 1.99), then
@@ -143,8 +171,8 @@ server against.
 
 On Linux, everything builds and runs natively. On Windows and macOS, the portable crates build and run natively;
 the server crates (Landlock, seccomp, Unix accounts: Linux only) compile empty there, and `cargo xtask` builds and
-tests them inside `rust:1.99-slim-trixie`, then runs the bench. Measured on 2026-12-24: Linux, 401 tests; Windows 11,
-194 native tests, 401 in the container, bench 214/214; macOS: on 2026-12-22 the CI ran formatting,
+tests them inside `rust:1.99-slim-trixie`, then runs the bench. Measured on 2026-12-24: Linux, 409 tests; Windows 11,
+194 native tests, 409 in the container, bench 214/214; macOS: on 2026-12-22 the CI ran formatting,
 clippy and tests on a real macOS machine (GitHub): green. A C compiler is needed for AWS-LC (ML-DSA): gcc or
 clang on Linux and macOS, MSVC on Windows (the one Rust uses). macOS can no longer be checked from Linux (Apple SDK).
 

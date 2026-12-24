@@ -19,7 +19,8 @@ essai : Windows 11 neuf, parcours des guides]
   d'administrateur. Tant que les versions ne sont pas signées, Windows SmartScreen affiche un avertissement
   ([doc 18](../18_parcours_de_bout_en_bout.md) § 5) : vérifiez d'abord la somme de contrôle publiée avec la version.
   Deux programmes sont installés : `plisur-interface` (la fenêtre : Envoyer, Reçus, Envoyés, Accusés, Contacts, Clé
-  et récupération) et `plisur` (la ligne de commande de ce guide).
+  et récupération, Serveur) et `plisur` (la ligne de commande). Tout ce qui va jusqu'à votre premier fichier (§ 2 à 5) se
+  fait dans la fenêtre ; ce guide donne ensuite la même chose au terminal.
 - **Linux** : les programmes `plisur` et `plisur-interface` des versions publiées (compilés pour glibc 2.28 et plus).
 - **macOS** : le client se compile et passe ses tests sur un vrai Mac (celui de l'intégration continue), mais personne
   dans le projet ne l'a encore essayé à la main ([#18](../../../../issues/18)). Aucun paquet : `cargo build --release -p
@@ -32,24 +33,31 @@ Le client range ses données dans le dossier de données de votre compte ; `--do
 
 ## 2. Créer votre identité et garder votre kit
 
+Au premier lancement, la fenêtre vous guide : un bandeau « Mise en route » dit l'étape (votre identité, la copie de
+votre kit, votre serveur), et « Y aller » mène au bon champ. « Plus tard » le cache jusqu'au prochain lancement.
+[test d'écran : `mise_en_route_guidee_au_clavier`]
+
+1. **Votre identité** : tapez votre nom, puis « Créer mon identité ». Elle naît sur ce poste : une clé de réception `age`
+   post-quantique et une clé de signature (Ed25519 et ML-DSA-65). Sous Windows, ces clés sont protégées par DPAPI. Rien
+   n'est créé sur le serveur. Un **kit de récupération** naît avec elle.
+2. **La copie du kit** : indiquez un dossier hors de ce poste (une clé USB ; le dossier se glisse aussi sur la fenêtre),
+   puis « Enregistrer une copie ». Imprimez-la ou recopiez-la si vous préférez le papier.
+3. **Vérifiez-la** : « Vérifier ce kit » ; le chemin de la copie est déjà rempli.
+4. Rangez-la loin de ce poste : elle est en clair, qui la lit peut ouvrir vos fichiers. Puis « Effacer le kit d'ici »,
+   possible une fois une copie vérifiée.
+
+Au terminal :
+
 ```sh
 plisur identite creer --nom cabinet
+plisur kit enregistrer <dossier>
+plisur kit verifier <fichier de la copie>
+plisur kit effacer
 ```
 
-Le client crée sur ce poste votre identité : une clé de réception `age` post-quantique et une clé de signature
-(Ed25519 et ML-DSA-65) ; votre clé SSH (Ed25519) est créée sur le poste la première fois que vous la demandez (§ 3).
-Sous Windows, ces clés sont protégées par DPAPI. Rien n'est créé sur le serveur. Il écrit aussi un **kit de récupération** et vous dit où :
-
-1. enregistrez-en une copie lisible sur une clé USB : `plisur kit enregistrer <dossier>` ; imprimez-la ou recopiez-la si
-   vous préférez le papier ;
-2. vérifiez votre copie : `plisur kit verifier <fichier>` ;
-3. rangez-la loin de ce poste : elle est en clair, qui la lit peut ouvrir vos fichiers ;
-4. retirez ensuite le kit du poste : `plisur kit effacer` (refusé tant qu'aucune copie n'est vérifiée).
-
 Sur le poste, le kit est protégé comme vos clés (DPAPI sous Windows ; fichier réservé à votre compte ailleurs). Celui
-qu'une version d'avant avait laissé en clair est protégé à la première ouverture. Tout se fait aussi à l'écran, onglet
-**Clé et récupération**. [tests : `copie_lisible_ailleurs_puis_original_efface`,
-`kit_copie_verifie_puis_efface_de_l_ecran`]
+qu'une version d'avant avait laissé en clair est protégé à la première ouverture. [tests :
+`copie_lisible_ailleurs_puis_original_efface`, `kit_copie_verifie_puis_efface_de_l_ecran`]
 
 Vérifiez bien la copie, pas le fichier d'origine : le client note la date de la dernière copie vérifiée, et
 `plisur diagnostic` comme l'onglet **Clé et récupération** avertissent tant qu'il n'y en a aucune. Après une mise à jour,
@@ -60,22 +68,18 @@ C'est le seul moyen de rouvrir vos fichiers si ce poste est perdu. [banc : clien
 ## 3. Ce que vous remettez à l'administrateur
 
 Deux fichiers, qui ne contiennent que des clés publiques : vos deux clés de réception (celle de votre identité et
-celle de votre kit) et votre clé SSH.
+celle de votre kit) et votre clé SSH, créée sur le poste à ce moment-là.
 
-Linux :
+Dans la fenêtre, onglet **Serveur** : choisissez un dossier, puis « Enregistrer mes clés ». Vous y trouvez
+`<votre nom>_age.pub` et `<votre nom>_ssh.pub` ; un fichier du même nom n'est jamais remplacé. Au terminal :
 
 ```sh
-plisur identite carte | grep -E '^(age|recuperation): ' | cut -d' ' -f2 > cabinet_age.pub
-plisur identite cle-ssh > cabinet_ssh.pub
+plisur identite exporter <dossier>
 ```
 
-Windows (PowerShell ; le `>` de Windows PowerShell écrirait de l'UTF-16, que le serveur refuse) :
-
-```powershell
-plisur identite carte | Where-Object { $_ -match '^(age|recuperation): ' } |
-  ForEach-Object { ($_ -split ' ', 2)[1] } | Set-Content -Encoding ascii cabinet_age.pub
-plisur identite cle-ssh | Set-Content -Encoding ascii cabinet_ssh.pub
-```
+Rien n'y est secret, mais remettez-les vous-même : l'administrateur doit être sûr qu'elles viennent de vous. Qui les
+remplacerait par les siennes recevrait vos fichiers. [tests : `deux_fichiers_de_cles_publiques_sans_rien_ecraser`,
+`cles_pour_l_administrateur_enregistrees_de_la_fenetre`]
 
 L'administrateur crée votre compte avec ces deux fichiers ([guide de l'administrateur](guide_administrateur.md) § 6).
 Si vous voulez aussi **envoyer** des fichiers chiffrés depuis votre poste (§ 6), dites-le-lui : votre compte doit être
@@ -84,25 +88,34 @@ créé avec `--plisur`.
 ## 4. Choisir votre serveur
 
 L'administrateur vous donne l'adresse, le port, votre nom de compte et l'**empreinte** de la clé du serveur
-(`SHA256:…`), par un autre chemin que le courriel qui annonce le serveur (de vive voix, au téléphone, sur papier) :
+(`SHA256:…`), par un autre chemin que le courriel qui annonce le serveur (de vive voix, au téléphone, sur papier).
+
+Dans la fenêtre, onglet **Serveur** : remplissez les quatre champs, puis « Essayer la connexion » (rien n'est enregistré)
+et « Enregistrer ce serveur ». L'essai dit si l'empreinte est la bonne et si votre compte accepte votre clé ; tant que
+l'administrateur n'a pas enregistré vos clés (§ 3), il le dit aussi. Au terminal :
 
 ```sh
 plisur serveur choisir sftp.example.fr 22 cabinet SHA256:…
 plisur serveur voir
+plisur diagnostic --reseau
 ```
 
-Le client n'accepte jamais une clé de serveur « à la première vue » : une empreinte fausse est refusée.
-[banc : client, `empreinte_fausse_refusee`]
+Le client n'accepte jamais une clé de serveur « à la première vue » : une empreinte fausse est refusée, avant toute
+authentification. Le message montre alors l'empreinte que ce serveur présente : ne la recopiez pas, demandez la bonne à
+l'administrateur. [banc : client, `empreinte_fausse_refusee` ; tests : `serveur_choisi_de_la_fenetre`,
+`de_l_installation_au_premier_fichier_sans_terminal`]
 
 ## 5. Recevoir et ouvrir
+
+Dans la fenêtre, onglet **Reçus** : « Relever maintenant ». Le client télécharge ce qui vous attend sur le serveur, le
+vérifie, l'ouvre dans `Documents/Plisur - reçus`, puis l'efface sur le serveur. Au terminal, vous choisissez le dossier :
 
 ```sh
 plisur recevoir --vers <dossier>
 ```
 
-Le client télécharge ce qui vous attend sur le serveur, le vérifie, l'ouvre dans `<dossier>`, puis l'efface sur le
-serveur. Avec `--garder`, il l'y laisse. Une seconde réception ne crée pas de doublon. Dans la fenêtre, c'est l'onglet
-**Reçus**. [banc : client, `recevoir_verifie_ouvre_et_efface`, `seconde_reception_sans_doublon`]
+Avec `--garder`, il laisse les fichiers sur le serveur. Une seconde réception ne crée pas de doublon.
+[banc : client, `recevoir_verifie_ouvre_et_efface`, `seconde_reception_sans_doublon`]
 
 L'onglet **Reçus** montre un tableau (fichier, expéditeur, heure de réception à l'heure de votre poste, état) : un
 fichier est « Nouveau » tant que vous ne l'avez pas ouvert, affiché ou enregistré depuis la fenêtre, puis « Ouvert » ;
@@ -145,14 +158,16 @@ encore que les clés de l'ancien poste. Dans l'ordre :
 4. choisissez votre serveur, avec la même empreinte qu'avant (§ 4) ;
 5. ajoutez et vérifiez de nouveau vos contacts (§ 6) : un envoi signé ne s'ouvre que si son expéditeur est vérifié sur ce
    poste ; donnez-leur votre nouvelle carte, car votre clé a changé pour eux aussi ;
-6. rouvrez ce qui vous attend avec votre **ancien** kit, en ligne de commande :
+6. rouvrez ce qui vous attend avec votre **ancien** kit : onglet **Reçus**, « Relever avec un kit… », le fichier du kit,
+   puis « Relever ». Plisur n'en garde pas de copie. Au terminal :
 
 ```sh
 plisur recevoir --vers <dossier> --kit <fichier de l'ancien kit>
 ```
 
 Le même kit rouvre aussi une copie chiffrée gardée ailleurs : `plisur ouvrir --depuis <dossier> --vers <dossier> --kit
-<fichier de l'ancien kit>`. [tests : `kit_rouvre_sur_un_poste_neuf`, `poste_perdu_dit_dans_le_bon_ordre`]
+<fichier de l'ancien kit>`. [tests : `kit_rouvre_sur_un_poste_neuf`, `poste_perdu_dit_dans_le_bon_ordre`,
+`de_l_installation_au_premier_fichier_sans_terminal`]
 
 ## 6. Envoyer à votre tour (mode B)
 
@@ -189,7 +204,9 @@ les morceaux déjà partis ; choisissez-le pour le reprendre ou l'abandonner), �
 ## 7. Les accusés de réception
 
 L'administrateur vous donne la clé publique du facteur ; avec elle, le client vérifie les accusés signés de vos envois
-(remis, à qui, quand) :
+(remis, à qui, quand). Dans la fenêtre : onglet **Serveur**, « Clé des accusés », le fichier (tapé ou glissé), « Ajouter
+la clé » ; comparez de vive voix l'identifiant affiché avec celui de l'administrateur. Puis onglet **Accusés**,
+« Relever les accusés ». [test d'écran : `cle_des_accuses_ajoutee_de_la_fenetre`] Au terminal :
 
 ```sh
 plisur serveur cle-accuses <fichier>
@@ -197,8 +214,8 @@ plisur accuses
 plisur accuses ranger <jours>           # retire du poste les accusés remis depuis plus de <jours> jours
 ```
 
-Quand l'administrateur change la clé, il vous donne la nouvelle et le fichier de l'ancienne : passez les deux à
-`cle-accuses`. Vos accusés d'avant restent vérifiables ; un accusé plus récent au nom de l'ancienne clé est refusé.
+Quand l'administrateur change la clé, il vous donne la nouvelle et le fichier de l'ancienne : ajoutez les deux, de
+la même façon. Vos accusés d'avant restent vérifiables ; un accusé plus récent au nom de l'ancienne clé est refusé.
 [test : `ancienne_cle_du_facteur_bornee_a_son_dernier_maillon`]
 
 `REMIS` : chaque dépôt de l'envoi, manifeste compris, a son accusé signé. `ATTENTE` : tout est parti, des accusés

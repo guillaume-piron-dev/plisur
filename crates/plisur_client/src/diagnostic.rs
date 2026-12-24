@@ -172,18 +172,10 @@ pub fn diagnostiquer(dossier: &Path, reseau: bool) -> Vec<Ligne> {
     if reseau {
         l.push(match serveur {
             Err(_) => ligne(Niveau::Echec, "réseau", "rien à essayer : aucun serveur choisi"),
-            Ok(s) => {
-                let debut = std::time::Instant::now();
-                match crate::ssh::cle_ssh(dossier, identite.nom())
-                    .and_then(|cle| crate::ssh::Connexion::connecter(&s, &cle))
-                {
-                    Ok(c) => {
-                        c.fermer();
-                        reseau_mesure(debut.elapsed())
-                    }
-                    Err(e) => ligne(Niveau::Echec, "réseau", e.to_string()),
-                }
-            }
+            Ok(s) => match s.essayer(dossier) {
+                Ok(duree) => reseau_mesure(duree),
+                Err(e) => ligne(Niveau::Echec, "réseau", e.to_string()),
+            },
         });
     }
     l

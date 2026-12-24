@@ -5,6 +5,7 @@
 //!   envois), doc 05 révisé le 22/12.
 //! - [`carte`] : la carte de contact qu'on donne à ses correspondants (parties publiques seulement), son empreinte et
 //!   le numéro de sécurité à comparer de vive voix, comme les « numéros de sécurité » de Signal.
+//! - [`cles_publiques`] : les deux fichiers à remettre à l'administrateur pour qu'il crée le compte.
 //! - [`kit`] : le kit de récupération, une seconde identité imprimée pour rouvrir ses fichiers sur un poste neuf.
 //! - [`classement`] : le classement des fichiers reçus par une IA locale (`plisur-agent --classer`), désactivé
 //!   par défaut, jamais un service en ligne.
@@ -32,6 +33,7 @@ mod borne;
 pub mod carnet;
 pub mod carte;
 pub mod classement;
+pub mod cles_publiques;
 pub mod date;
 pub mod debit;
 mod deja_ouverts;

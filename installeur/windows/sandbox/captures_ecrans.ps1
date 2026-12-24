@@ -1,5 +1,5 @@
 ﻿# Images des écrans de Plisur à 100, 150 et 200 %, en clair et en sombre, onglet par onglet (choisis par UI Automation,
-# comme un lecteur d'écran) : 6 onglets × 3 échelles × 2 thèmes = 36 images.
+# comme un lecteur d'écran) : 7 onglets × 3 échelles × 2 thèmes = 42 images.
 # Usage : captures_ecrans.ps1 -Exe <plisur-interface.exe> -Dossier <dossier de démonstration> -Sortie <dossier>
 #         [-ParCapture 60] [-Limite 1200]
 # Chaque capture a au plus -ParCapture secondes, l'ensemble -Limite secondes : une capture bloquée est arrêtée, notée
@@ -10,8 +10,8 @@ New-Item -ItemType Directory -Force $Sortie | Out-Null
 $script = Join-Path $PSScriptRoot "capture_onglet.ps1"
 # Les onglets dans l'ordre de l'écran ; la ligne choisie : Carole (à vérifier) dans Contacts, pour montrer la saisie du
 # numéro. Les autres listes de la démonstration sont vides (aucun serveur dans la Sandbox).
-$noms = @("envoyer", "recus", "envoyes", "accuses", "contacts", "cle")
-$lignes = @(-1, -1, -1, -1, 1, -1)
+$noms = @("envoyer", "recus", "envoyes", "accuses", "contacts", "cle", "serveur")
+$lignes = @(-1, -1, -1, -1, 1, -1, -1)
 $debut = Get-Date
 $faites = 0; $bloquees = 0; $sautees = 0
 foreach ($theme in @("clair", "sombre")) {

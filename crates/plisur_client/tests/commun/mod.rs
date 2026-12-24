@@ -51,6 +51,8 @@ pub struct Scenario {
     pub refus_d_effacer: Option<String>,
     /// La liste d'un dossier ne finit jamais.
     pub liste_sans_fin: bool,
+    /// La seule clé SSH acceptée (ligne `ssh-ed25519 …` que l'administrateur a reçue) ; sans elle, toutes le sont.
+    pub cle_autorisee: Mutex<Option<String>>,
     /// Chemins effacés.
     pub effaces: Mutex<Vec<String>>,
 }
@@ -66,8 +68,13 @@ struct Ssh {
 impl russh::server::Handler for Ssh {
     type Error = russh::Error;
 
-    async fn auth_publickey(&mut self, _: &str, _: VerifiedPublicKey<'_>) -> Result<Auth, Self::Error> {
-        Ok(Auth::Accept)
+    async fn auth_publickey(&mut self, _: &str, cle: VerifiedPublicKey<'_>) -> Result<Auth, Self::Error> {
+        let autorisee = self.scenario.cle_autorisee.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        let sienne = |ligne: String| {
+            let attendue = ssh_key::PublicKey::from_openssh(&ligne).unwrap();
+            attendue.key_data() == cle.public_key.key_data()
+        };
+        Ok(if autorisee.is_none_or(sienne) { Auth::Accept } else { Auth::reject() })
     }
 
     async fn channel_open_session(
