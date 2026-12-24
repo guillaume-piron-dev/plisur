@@ -36,3 +36,5 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=pl
 
 FROM scratch
 COPY --from=construction /sortie/ /
+# Image jamais lancée (seulement exportée par -o type=local) ; un utilisateur sans droits quand même (trivy DS-0002).
+USER 65534:65534

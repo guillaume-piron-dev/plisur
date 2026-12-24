@@ -32,6 +32,9 @@ jobs:
       - uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # La version du poste : la 8.24.3 que l'action prend d'elle-même n'applique pas les [[allowlists]] de
+          # .gitleaks.toml (deux identifiants CVE signalés comme clés, essayé le 24/12/2026 ; la 8.30.1 n'en signale aucun).
+          GITLEAKS_VERSION: 8.30.1
 
   sast:
     name: Analyse statique (semgrep)
