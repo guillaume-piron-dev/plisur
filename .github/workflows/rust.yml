@@ -6,7 +6,7 @@
 name: Rust
 on:
   push:
-    branches: [main]
+    branches: [main, macos]
   pull_request:
   workflow_dispatch:
     inputs:
@@ -45,7 +45,13 @@ jobs:
 
   autres_systemes:
     name: ${{ matrix.os }} — formatage, clippy strict, tests
-    if: github.event_name == 'workflow_dispatch' && inputs.autres_systemes && github.repository == 'guillaume-piron-dev/plisur'
+    # À la demande, et sur la branche macos (ses PR et ses poussées) : personne dans le projet n'a de Mac, ces machines
+    # sont le seul essai de macOS avant qu'un contributeur l'essaie à la main.
+    if: >-
+      github.repository == 'guillaume-piron-dev/plisur' && (
+      (github.event_name == 'workflow_dispatch' && inputs.autres_systemes) ||
+      (github.event_name == 'pull_request' && github.base_ref == 'macos') ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/macos'))
     strategy:
       fail-fast: false
       matrix:
