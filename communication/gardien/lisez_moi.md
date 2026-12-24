@@ -1,11 +1,12 @@
 # La série « Gardien »
 
 Le gardien de Plisur : une silhouette encapuchonnée dans une serrure de lumière, sous la lune et une constellation.
-Les illustrations de la série « Gardien » sont de Guillaume, générées avec Meta AI et retouchées par lui. Seule l'illustration retenue est ici, avec ce qui en est tiré ; rien d'autre n'a été copié
-dans le dépôt.
+Les illustrations de la série « Gardien » viennent d'un tableau de Guillaume, retravaillé avec une IA (Meta AI) puis
+retouché par lui. Seule l'illustration retenue est ici, avec ce qui en est tiré ; rien d'autre n'a été copié dans le
+dépôt.
 
-**Droits.** Ces images ne sont pas sous la licence du code (AGPL) : elles restent à Guillaume. Avant tout usage public
-(site, réseaux, version), vérifier les conditions d'utilisation de Meta AI pour les images générées.
+**Droits.** Ces images ne sont pas sous la licence du code (AGPL) : elles restent à Guillaume, auteur du tableau
+d'origine. Pour les reprendre ailleurs que dans ce dépôt, lui demander.
 
 ## Le choix (23/12/2026)
 
