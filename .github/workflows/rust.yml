@@ -1,7 +1,7 @@
 # Contrôles Rust (doc 06, EXG-16, EXG-20, EXG-21) par la commande des contributeurs, `cargo xtask verifier` : ce que
 # l'intégration continue passe est exactement ce qu'un contributeur lance chez lui (CONTRIBUTING.md). Aucune action
 # tierce : rustup, déjà présent sur les machines GitHub, et cargo. Actions épinglées par SHA complet.
-# Linux à chaque modification ; Windows et macOS seulement à la demande (« Run workflow ») : ce sont les machines les
+# Linux à chaque modification ; Windows et macOS à la demande (« Run workflow ») et sur la branche macos : ce sont les machines les
 # plus lentes à obtenir, et le poste les essaie déjà. Le banc (Docker) a son propre workflow.
 name: Rust
 on:

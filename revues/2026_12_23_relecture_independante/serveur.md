@@ -1,4 +1,4 @@
-# Relecture de sécurité indépendante — partie serveur de Coffre
+# Relecture de sécurité par un agent d'IA séparé : partie serveur de Coffre
 
 Relecture du 23/12/2026, faite sans avoir vu le travail, sur un extrait en lecture seule de
 l'état `cbf770c` du dépôt. Périmètre : `coffre_sftp`, `coffre_serveur` (enfermement), `coffre_protocole`,

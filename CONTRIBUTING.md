@@ -156,6 +156,6 @@ rustfmt, Docker for the bench) in VS Code ("Reopen in Container"), GitHub Codesp
 No `unsafe` (two named exceptions: `plisur_dpapi`, the only crate calling Windows, three justified blocks;
 `plisur_interface` set to `deny` for Slint's generated code); clippy denies `unwrap`, `expect`, direct indexing, `panic!` and overflowing arithmetic. Every new
 dependency is justified in `docs/dependances.md`. Nothing heavy on GitHub Actions: no automatic fuzzing (the "Fuzzing" workflow only runs
-by hand); long sessions run locally. Commits are
-signed (`-S`) and carry `Signed-off-by` (`-s`, [Developer Certificate of Origin](https://developercertificate.org/)).
+by hand); long sessions run locally. Every commit
+carries `Signed-off-by` (`-s`, required, [Developer Certificate of Origin](https://developercertificate.org/)); also sign with `-S` if you have a key.
 The code, messages and design documents are in French; the map of the code is in the French section above.

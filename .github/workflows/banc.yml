@@ -6,13 +6,14 @@ name: Banc
 on:
   push:
     branches: [main]
-    paths-ignore: ["**.md", "docs/**", "site/**", "communication/**", "marque/**", "revues/**"]
-  # Une modification de texte seul (documentation, site, communication) ne relance pas dix minutes de banc.
+    paths: ["**", "!**.md", "!docs/**", "!site/**", "!communication/**", "!marque/**", "!revues/**", "!.github/ISSUE_TEMPLATE/**", "docs/versions_essayees.md"]
+  # Une modification de texte seul (documentation, site, communication) ne relance pas dix minutes de banc,
+  # sauf docs/versions_essayees.md, compilé dans plisur-admin.
   pull_request:
-    paths-ignore: ["**.md", "docs/**", "site/**", "communication/**", "marque/**", "revues/**"]
+    paths: ["**", "!**.md", "!docs/**", "!site/**", "!communication/**", "!marque/**", "!revues/**", "!.github/ISSUE_TEMPLATE/**", "docs/versions_essayees.md"]
   workflow_dispatch:
 
-# Une PR poussée de nouveau annule son banc en cours ; main n'est jamais annulé.
+# Une PR poussée de nouveau annule son banc en cours ; sur main, un banc commencé va au bout.
 concurrency:
   group: banc-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}

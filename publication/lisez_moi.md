@@ -23,7 +23,8 @@ sauvegardes à faire à la main : la clé secrète sur un support hors ligne, le
    la provenance de chaque fichier et crée la version en **brouillon** : `.deb` et `.rpm` (essayés sur Debian 13,
    Ubuntu 26.04 et Fedora 43), image du serveur (essayée avec des clients OpenSSH 9.2 à 10), clients Linux compilés
    sur AlmaLinux 8 (`client_graphique.Dockerfile` : glibc 2.28 suffit), client statique (musl), MSI, clients macOS,
-   nomenclature SPDX. Tant que le dépôt est privé, le workflow ne tourne pas.
+   nomenclature SPDX. `publication.yml` n'est pas encore dans
+   `.github/workflows` : il y sera ajouté avant la première version (phase 6).
 2. Sur le poste, une commande (PowerShell, depuis le dépôt) :
 
    ```powershell
