@@ -1,6 +1,6 @@
 [package]
 name = "plisur_serveur"
-version = "0.1.0"
+version = "0.9.0-rc1"
 description = "Programme plisur-sftp : shell de connexion des comptes Plisur, sous-système SFTP branché sur le stockage chiffré"
 edition.workspace = true
 rust-version.workspace = true

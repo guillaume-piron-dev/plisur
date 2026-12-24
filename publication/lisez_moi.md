@@ -19,12 +19,13 @@ sauvegardes à faire à la main : la clé secrète sur un support hors ligne, le
 
 ## À chaque version
 
-1. Pousser l'étiquette (`git tag v0.1.0`, puis `git push origin v0.1.0`) : `publication.yml` construit tout, atteste
+1. Mettre la même version dans les crates (`crates/*/Cargo.toml`, `Cargo.lock`) et dans `CHANGELOG.md`, puis pousser
+   l'étiquette (`git tag v0.1.0`, puis `git push origin v0.1.0` ; une version candidate finit par `-rc1`) : `publication.yml` construit tout, atteste
    la provenance de chaque fichier et crée la version en **brouillon** : `.deb` et `.rpm` (essayés sur Debian 13,
    Ubuntu 26.04 et Fedora 43), image du serveur (essayée avec des clients OpenSSH 9.2 à 10), clients Linux compilés
-   sur AlmaLinux 8 (`client_graphique.Dockerfile` : glibc 2.28 suffit), client statique (musl), MSI, clients macOS,
-   nomenclature SPDX. `publication.yml` n'est pas encore dans
-   `.github/workflows` : il y sera ajouté avant la première version (phase 6).
+   sur AlmaLinux 8 (`client_graphique.Dockerfile` : glibc 2.28 suffit), client statique (musl), MSI, nomenclature SPDX.
+   Pas de client macOS tant que personne ne l'a essayé sur un vrai Mac. Lancé à la main, sans étiquette, le workflow
+   construit et contrôle tout sans rien publier : c'est la répétition générale.
 2. Sur le poste, une commande (PowerShell, depuis le dépôt) :
 
    ```powershell

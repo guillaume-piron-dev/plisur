@@ -68,9 +68,8 @@ Le destinataire sans compte (un cabinet, par exemple) passe par les étapes 1, 2
 1. Pousser le code : il ne contient aucune clé (§ 0).
 2. Créer la clé de signature des versions sur son poste : une commande, `sh publication/creer_cle.sh` sous WSL
    (préparée le 23/12 ; une dizaine de minutes, phrase de passe et sauvegardes comprises).
-3. Pousser l'étiquette `v<version>` : `publication.yml` (à ajouter dans `.github/workflows` avant la première
-   version, phase 6) construit le `.deb`, le `.rpm`, l'image du serveur, les clients des trois systèmes et la
-   nomenclature, en essayant paquets et image de bout en bout au passage, atteste la provenance de chaque fichier et
+3. Pousser l'étiquette `v<version>` : `publication.yml` construit le `.deb`, le `.rpm`, l'image du serveur,
+   les clients Windows et Linux et la nomenclature, en essayant paquets et image de bout en bout au passage, atteste la provenance de chaque fichier et
    crée un brouillon de version. Les clients Linux sont compilés sur AlmaLinux 8
    (`publication/client_graphique.Dockerfile`) : glibc 2.28 suffit, essayé sur AlmaLinux 8, Ubuntu 20.04 et
    Debian 12 le 23/12 ; sa fenêtre s'ouvre sous Wayland et crée l'identité au clavier (Fedora 44, 8 sur 8). Répété sur

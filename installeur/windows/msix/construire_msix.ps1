@@ -18,7 +18,7 @@ New-Item -ItemType Directory -Force (Join-Path $travail "Images"), $Sortie | Out
 foreach ($p in "plisur-interface.exe", "plisur.exe", "plisur-agent.exe", "plisur-mcp.exe") { Copy-Item (Join-Path $cible "release\$p") $travail }
 Copy-Item (Join-Path $racine "LICENSE") (Join-Path $travail "LICENCE_AGPL-3.0.txt")
 Copy-Item (Join-Path $PSScriptRoot "Images\*.png") (Join-Path $travail "Images")
-(Get-Content (Join-Path $PSScriptRoot "AppxManifest.xml") -Raw).Replace('$VERSION$', $Version) |
+(Get-Content (Join-Path $PSScriptRoot "AppxManifest.xml") -Raw).Replace('$VERSION$', ($Version -split '-')[0]) |
   Set-Content -Encoding utf8 (Join-Path $travail "AppxManifest.xml")
 $msix = Join-Path $Sortie "Plisur-$Version-x64.msix"
 & $makeappx.FullName pack /o /d $travail /p $msix

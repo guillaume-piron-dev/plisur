@@ -70,7 +70,8 @@ examiner() {
         { tr -c '[:print:]' ' ' < "$f" | grep -o -E -e "$CLES"; strings -a -el -n 8 "$f" | tr '\n' ' ' | grep -o -E -e "$CLES"; } \
             | cut -c1-40 | sort | uniq -c > "$T/k"
         { grep -a -o -w -F -f "$T/noms" "$f"; strings -a -el -n 6 "$f" | grep -o -w -F -f "$T/noms"; } | sort | uniq -c > "$T/n"
-        { grep -a -o -F -f "$T/chemins" "$f"; strings -a -el -n 6 "$f" | grep -o -F -f "$T/chemins"; } | sort | uniq -c > "$T/c"
+        # « /org/a11y/atspi/accessible/root » : une adresse de l'accessibilité de Linux (AT-SPI), pas un dossier personnel.
+        { LC_ALL=C sed 's#/org/a11y/atspi/accessible/root##g' "$f" | grep -a -o -F -f "$T/chemins"; strings -a -el -n 6 "$f" | grep -o -F -f "$T/chemins"; } | sort | uniq -c > "$T/c"
         rel=${f#"$d"/}
         [ -s "$T/k" ] && printf 'ECART    %s : %s : clé privée : %s\n' "$nom" "$rel" "$(tr -s ' ' < "$T/k" | tr '\n' ';')"
         [ -s "$T/n" ] && printf 'ECART    %s : %s : nom d'"'"'essai : %s\n' "$nom" "$rel" "$(tr -s ' ' < "$T/n" | tr '\n' ';' | cut -c1-400)"

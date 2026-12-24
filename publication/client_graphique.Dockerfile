@@ -23,6 +23,10 @@ WORKDIR /src
 COPY . .
 # Quatre tâches par défaut (machines de GitHub) ; sur le poste : --build-arg CARGO_BUILD_JOBS=12 (CLAUDE.md).
 ARG CARGO_BUILD_JOBS=4
+# Construction reproductible (REPRODUCTIBLE dans xtask/src/main.rs) : les chemins de ce conteneur restent hors des
+# programmes livrés. RUSTFLAGS remplace les rustflags de .cargo/config.toml : le moteur série y est repris.
+ENV RUSTFLAGS="--cfg curve25519_dalek_backend=\"serial\" --remap-path-prefix=/src=/plisur --remap-path-prefix=/usr/local/cargo=/cargo" \
+    CFLAGS="-ffile-prefix-map=/src=/plisur -ffile-prefix-map=/usr/local/cargo=/cargo"
 # Cache de compilation à part : celui de conteneur/Dockerfile (même chemin /cible) a été compilé pour une glibc plus
 # récente, et ses scripts de construction ne tournent pas ici.
 RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,id=plisur-clients-alma8,target=/cible \

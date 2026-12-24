@@ -52,7 +52,7 @@ apres=$(dpkg-query -W -f '${Version}' plisur 2> /dev/null)
 c=$(systemctl is-enabled plisur-conservation.timer)/$(systemctl is-active plisur-conservation.timer)
 f=$(systemctl is-active plisur-facteur.timer)
 v=$(systemctl is-enabled plisur-verifier.timer)
-[ "$r" = 0 ] && [ "$apres" = 0.1.0 ] && [ "$c" = enabled/active ] && [ "$f" = active ] && [ "$v" = enabled ]
+[ "$r" = 0 ] && [ "$apres" = "$(dpkg-deb -f "$NOUVEAU" Version)" ] && [ "$c" = enabled/active ] && [ "$f" = active ] && [ "$v" = enabled ]
 verif mise_a_jour_du_paquet $? "$avant → $apres ; conservation $c, facteur $f, autocontrôle $v"
 [ "$r" = 0 ] || tail -n 5 "$T/apt_nouveau.out"
 

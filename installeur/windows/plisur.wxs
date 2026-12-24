@@ -17,7 +17,7 @@
            Language="1036"
            Compressed="yes">
     <SummaryInformation Description="Plisur : transfert de fichiers chiffré de bout en bout, post-quantique" />
-    <MajorUpgrade DowngradeErrorMessage="Une version plus récente de Plisur est déjà installée." />
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="Une version plus récente de Plisur est déjà installée." />
     <MediaTemplate EmbedCab="yes" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/guillaume-piron-dev/plisur" />
     <Property Id="ARPNOMODIFY" Value="1" />
