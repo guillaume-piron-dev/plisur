@@ -232,6 +232,25 @@ fn relation_retiree_le_depot_est_retenu() {
     assert_eq!(banc.tournee().remis.len(), 1);
 }
 
+/// EXG-16 : la boîte d'entrée a un plafond ; ce qui dépasse attend chez le déposant et part quand la place revient.
+#[test]
+fn boite_d_entree_pleine_le_depot_attend_puis_part() {
+    let banc = Banc::new();
+    let profil = "reception = oui\nplisur = oui\ntaille_max_depot = 1\nquota = 6000\n";
+    std::fs::write(banc.chemins.config.join("comptes/cabinet.txt"), profil).unwrap();
+    banc.deposer(b"un", "un.txt");
+    banc.deposer(b"deux", "deux.txt");
+    let bilan = banc.tournee();
+    assert_eq!((bilan.remis.len(), bilan.retenus.len()), (1, 1), "{bilan:?}");
+    assert!(bilan.retenus[0].1.contains("pleine"));
+    assert_eq!(banc.tournee().retenus.len(), 1, "toujours pleine");
+    for n in noms(&banc.entree()) {
+        std::fs::remove_file(banc.entree().join(n)).unwrap();
+    }
+    assert_eq!(banc.tournee().remis.len(), 1);
+    assert!(noms(&banc.sortie()).is_empty());
+}
+
 #[test]
 fn reprise_apres_une_coupure_a_chaque_etape() {
     // Coupure après la copie, avant le journal : la copie déjà faite est reconnue, pas refaite.

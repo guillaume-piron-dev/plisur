@@ -216,7 +216,7 @@ def li_preuve():
     im, d, y = page_li(7, "Ne nous croyez pas : vérifiez", 7)
     y = paragraphe(d, (MARGE, y), "Le banc de test dépose un vrai fichier avec un vrai client SSH, puis cherche son contenu "
                    "sur tout le disque du serveur. Il ne le trouve pas.", police(*CORPS_LI), LAVANDE, W - 2 * MARGE) + 70
-    d.text((W // 2, y + 70), "211 sur 211", font=police("InterDisplay-Bold.otf", 120), fill=OR, anchor="mm")
+    d.text((W // 2, y + 70), "214 sur 214", font=police("InterDisplay-Bold.otf", 120), fill=OR, anchor="mm")
     d.text((W // 2, y + 170), "vérifications réussies au banc", font=police(*CORPS_LI), fill=CREME, anchor="mm")
     sous_le_pied(paragraphe(d, (MARGE, y + 280), "Chacun peut le relancer chez soi, sous Linux, Windows ou macOS.",
                             police(*CORPS_LI), LAVANDE, W - 2 * MARGE))

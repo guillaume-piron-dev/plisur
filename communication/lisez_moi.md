@@ -84,7 +84,7 @@ lire, le reprendre et le maintenir. La politique de traitement des failles est p
 délais. Il n'y a pas de support payant ni de garantie contractuelle : c'est un logiciel libre, il faut le dire.
 
 **« C'est certifié ? Audité ? »** Non, et nous ne le prétendons pas. Aucun audit externe n'a encore eu lieu : il est
-prévu après la publication du code. En attendant, le banc (211 vérifications), le fuzzing et les constats des essais
+prévu après la publication du code. En attendant, le banc (214 vérifications), le fuzzing et les constats des essais
 sont publics.
 
 **« Le post-quantique, ce n'est pas prématuré ? »** Un fichier volé aujourd'hui peut être gardé et déchiffré plus
@@ -97,7 +97,7 @@ passent par aucun tiers.
 
 Cinq scènes, 41 s, toutes tirées de l'illustration du gardien (série « Gardien ») : la constellation des partenaires
 s'allume, lien après lien, et des fichiers en partent ; le problème (serveur piraté, fichiers lisibles) ; les fichiers
-entrent dans le fermoir-serrure du gardien et en ressortent chiffrés, en or ; la vraie sortie du banc (211
+entrent dans le fermoir-serrure du gardien et en ressortent chiffrés, en or ; la vraie sortie du banc (214
 vérifications, 24/12/2026) ; le gardien qui se range à gauche, avec le nom, l'accroche, « Post-quantique · Logiciel
 libre (AGPL) · Vérifiable » et la signature. Les titres sont incrustés : elle se comprend sans le
 son, comme la regardent la plupart des gens sur LinkedIn.

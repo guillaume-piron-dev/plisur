@@ -2,7 +2,7 @@
 //!
 //! ```text
 //! plisur-admin compte creer <nom> --cle-ssh <fichier> | --certificat [--reception --destinataires <fichier>] [--plisur]
-//!                                 [--taille-max <octets>]
+//!                                 [--taille-max <octets>] [--quota <octets>]
 //! plisur-admin compte importer <fichier.csv> [--essai]
 //! plisur-admin compte lister
 //! plisur-admin relation ajouter|retirer <de> <vers>
@@ -36,10 +36,11 @@ mod linux {
     use plisur_stockage::Configuration;
 
     const AIDE: &str = "usage :
-  plisur-admin compte creer <nom> --cle-ssh <fichier> [--reception --destinataires <fichier>] [--plisur] [--taille-max <octets>]
+  plisur-admin compte creer <nom> --cle-ssh <fichier> [--reception --destinataires <fichier>] [--plisur] [--taille-max <octets>] [--quota <octets>]
                             (--certificat au lieu de --cle-ssh : certificats de l'autorité seulement)
   plisur-admin compte importer <fichier.csv> [--essai]   (export de l'annuaire : nom;cle_ssh;certificat;reception;destinataires;plisur;taille_max)
   plisur-admin compte lister
+  plisur-admin compte quota <nom> <octets>   (plafond de ce qui attend, à l'envoi et à la réception)
   plisur-admin relation ajouter|retirer <de> <vers>
   plisur-admin relation lister <de>
   plisur-admin ssh generer|installer [--port <n>] [--groupe-admin <groupe>]
@@ -138,6 +139,9 @@ mod linux {
                     Some(t) => t.parse().map_err(|_| Erreur::new("--taille-max : nombre d'octets attendu"))?,
                     None => TAILLE_MAX_PAR_DEFAUT,
                 };
+                let quota = option(&mut a, "--quota")?
+                    .map(|q| q.parse().map_err(|_| Erreur::new("--quota : nombre d'octets attendu")))
+                    .transpose()?;
                 let reception = drapeau(&mut a, "--reception");
                 let mode_plisur = drapeau(&mut a, "--plisur");
                 let nom = match a.as_slice() {
@@ -159,6 +163,7 @@ mod linux {
                     reception,
                     mode_plisur,
                     taille_max_depot: taille,
+                    quota,
                     destinataires: match destinataires {
                         Some(f) => lire(&f)?,
                         None => String::new(),
@@ -185,13 +190,23 @@ mod linux {
             ["compte", "lister"] => {
                 for (nom, p) in compte::lister(&racines)? {
                     let oui = |b: bool| if b { "oui" } else { "non" };
+                    let (sortie, entree) = compte::attente(&racines, &nom);
                     println!(
-                        "{nom:<24} reçoit : {:<3}  mode plisur : {:<3}  dépôt max : {} octets",
+                        "{nom:<24} reçoit : {:<3}  mode plisur : {:<3}  dépôt max : {} octets  plafond : {} octets  \
+                         en attente : {sortie} à l'envoi, {entree} à la réception",
                         oui(p.reception),
                         oui(p.mode_plisur),
-                        p.taille_max_depot
+                        p.taille_max_depot,
+                        p.quota
                     );
                 }
+                Ok(ExitCode::SUCCESS)
+            }
+            ["compte", "quota", nom, octets] => {
+                exiger_root()?;
+                let quota = octets.parse().map_err(|_| Erreur::new("compte quota : nombre d'octets attendu"))?;
+                compte::changer_quota(&racines, nom, quota)?;
+                println!("OK       {nom} : {quota} octets au plus en attente, à l'envoi comme à la réception");
                 Ok(ExitCode::SUCCESS)
             }
             ["relation", "ajouter", de, vers] => {

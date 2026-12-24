@@ -22,12 +22,13 @@
 //! Chaque boîte de sortie est ensuite **balayée** : ce qu'un `plisur-sftp` tué net en plein dépôt a laissé (il n'a pu
 //! rien nettoyer) est effacé une fois resté [`DELAI_INTERROMPU`] sans écriture (voir [`balayer_interrompus`]).
 
+use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use plisur_stockage::{Configuration, EntetePq, MARQUE_CLASSIQUE, SUFFIXE_TRANSPORT, verifier_entete_pq};
+use plisur_stockage::{Configuration, EntetePq, MARQUE_CLASSIQUE, SUFFIXE_TRANSPORT, occupation, verifier_entete_pq};
 use sha2::{Digest as _, Sha256};
 
 use crate::accuse::Accuse;
@@ -84,7 +85,7 @@ enum Issue {
 /// Fait une tournée complète. Un journal altéré arrête tout avant la moindre remise.
 pub fn tournee(chemins: &Chemins, cle: &Cle, maintenant: u64) -> Result<Bilan, Erreur> {
     let mut journal = Journal::ouvrir(&chemins.journal)?;
-    let config = Configuration::new(&chemins.config);
+    let mut recu = BTreeMap::new();
     let mut bilan = Bilan { journal_repare: journal.reparation().map(str::to_owned), ..Bilan::default() };
     for deposant in sous_dossiers(&chemins.comptes)? {
         let sortie = chemins.comptes.join(&deposant).join("sortie");
@@ -106,7 +107,7 @@ pub fn tournee(chemins: &Chemins, cle: &Cle, maintenant: u64) -> Result<Bilan, E
             };
             for id in ids {
                 let vu = Vu { id, deposant: deposant.clone(), destinataire: destinataire.clone() };
-                match remettre(&vu, &boite, chemins, &config, &mut journal, cle, maintenant) {
+                match remettre(&vu, &boite, chemins, &mut journal, &mut recu, cle, maintenant) {
                     Ok(Issue::Remis) => bilan.remis.push(vu),
                     Ok(Issue::Retenu(raison)) => bilan.retenus.push((vu, raison.to_owned())),
                     Err(e) => bilan.erreurs.push((vu, e.to_string())),
@@ -422,20 +423,21 @@ fn remettre(
     vu: &Vu,
     boite: &Path,
     chemins: &Chemins,
-    config: &Configuration,
     journal: &mut Journal,
+    recu: &mut BTreeMap<String, u64>,
     cle: &Cle,
     maintenant: u64,
 ) -> Result<Issue, Erreur> {
+    let config = Configuration::new(&chemins.config);
     let relations = config.relations(&vu.deposant).map_err(|_| Erreur::new("relations du déposant illisibles"))?;
     if !relations.contains(&vu.destinataire) {
         return Ok(Issue::Retenu("relation retirée"));
     }
-    match config.profil(&vu.destinataire) {
-        Ok(p) if p.reception => {}
+    let quota = match config.profil(&vu.destinataire) {
+        Ok(p) if p.reception => p.quota,
         Ok(_) => return Ok(Issue::Retenu("le destinataire ne reçoit plus de fichiers")),
         Err(_) => return Ok(Issue::Retenu("destinataire inconnu")),
-    }
+    };
     let entree = chemins.comptes.join(&vu.destinataire).join("entree");
     let accuses = chemins.comptes.join(&vu.deposant).join("accuses");
     if !est_dossier(&entree) {
@@ -470,6 +472,18 @@ fn remettre(
         {
             return Ok(Issue::Retenu(raison));
         }
+    }
+
+    // Plafond de la boîte d'entrée (EXG-16), pour un dépôt neuf seulement : une remise commencée se finit. Ce qui
+    // attend reste dans la sortie du déposant et part dès que le destinataire a retiré ses fichiers.
+    if deja.is_none() && !existe(&entree.join(&manifeste))? {
+        let taille_de = |nom: &String| std::fs::symlink_metadata(boite.join(nom)).map_or(0, |m| m.len());
+        let taille = taille_de(&contenu).saturating_add(taille_de(&manifeste));
+        let occupe = recu.entry(vu.destinataire.clone()).or_insert_with(|| occupation(&entree).0);
+        if occupe.saturating_add(taille) > quota {
+            return Ok(Issue::Retenu("boîte d'entrée du destinataire pleine (plafond de son compte)"));
+        }
+        *occupe = occupe.saturating_add(taille);
     }
 
     // Manifeste d'abord : le destinataire ne voit jamais un contenu sans son manifeste.

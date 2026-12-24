@@ -18,6 +18,7 @@ mod config;
 mod disque;
 mod entete;
 mod manifeste;
+mod place;
 
 pub use config::{Configuration, DESTINATAIRES_MAX, Profil, destinataires_depuis_texte};
 pub use disque::{
@@ -25,3 +26,4 @@ pub use disque::{
 };
 pub use entete::{EntetePq, verifier_entete_pq};
 pub use manifeste::MANIFESTE_VERSION;
+pub use place::{FICHIERS_MAX, QUOTA_PAR_DEFAUT, occupation};

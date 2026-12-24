@@ -6,6 +6,7 @@
 use crate::config::Configuration;
 use crate::entete::{EntetePq, verifier_entete_pq};
 use crate::manifeste::Contenu;
+use crate::place::{Place, QUOTA_PAR_DEFAUT, Suivi};
 use plisur_protocole::{CodeStatut, valider_composant};
 use plisur_sftp::{Depot, DepotTermine, ErreurStockage, FichierLisible, Lecture, Manifeste, Stockage, Zone};
 use sha2::{Digest, Sha256};
@@ -130,6 +131,7 @@ pub struct StockageDisque {
     dossier_compte: PathBuf,
     config: Configuration,
     transport: Transport,
+    place: Place,
 }
 
 impl StockageDisque {
@@ -137,7 +139,15 @@ impl StockageDisque {
     pub fn new(compte: &str, racine_comptes: &Path, config: Configuration) -> Result<Self, ErreurStockage> {
         let compte = valider_composant(compte).map_err(|_| echec("compte invalide"))?.to_owned();
         let dossier_compte = racine_comptes.join(&compte);
-        Ok(StockageDisque { compte, dossier_compte, config, transport: Transport::PostQuantique })
+        let place = Place::new(dossier_compte.join("sortie"), QUOTA_PAR_DEFAUT);
+        Ok(StockageDisque { compte, dossier_compte, config, transport: Transport::PostQuantique, place })
+    }
+
+    /// Plafond, en octets, de ce que le compte peut avoir en attente de remise (EXG-16).
+    #[must_use]
+    pub fn avec_quota(mut self, quota: u64) -> Self {
+        self.place = Place::new(self.dossier_compte.join("sortie"), quota);
+        self
     }
 
     /// Les dépôts de cette session portent la marque de `transport`.
@@ -175,6 +185,7 @@ pub struct DepotDisque {
     destinataire: String,
     mode: char,
     transport: Transport,
+    suivi: Suivi,
     /// Verrou partagé (`flock`) sur le `.age.partiel`, tenu jusqu'à la remise ou l'abandon : le facteur ne balaie
     /// jamais un dépôt qu'une session tient encore (relecture par IA du 23/12, H3). Sous Linux seulement, où
     /// tournent le serveur et le facteur : sous Windows, un verrou partagé (`LockFileEx`) interdirait aussi d'écrire.
@@ -225,6 +236,7 @@ impl Stockage for StockageDisque {
         let dossier = self.dossier_compte.join("sortie").join(destinataire);
         // La boîte est posée par « plisur-admin relation ajouter », avec les droits que le facteur attend. Sans elle, le
         // dépôt est refusé : créée ici, le facteur ne pourrait pas la lire (relecture du 23/12, B2).
+        let suivi = self.place.ouvrir()?;
         let base = dossier.join(identifiant()?);
         let partiel = chemin_avec(&base, ".age.partiel");
         let fichier = creer_exclusif(&partiel)?;
@@ -259,6 +271,7 @@ impl Stockage for StockageDisque {
             destinataire: destinataire.to_owned(),
             mode,
             transport: self.transport,
+            suivi,
             _garde: garde,
         })
     }
@@ -348,6 +361,7 @@ impl Depot for DepotDisque {
     fn ecrire(&mut self, donnees: &[u8]) -> Result<(), ErreurStockage> {
         let n = u64::try_from(donnees.len()).map_err(|_| ecriture_impossible())?;
         self.taille = self.taille.checked_add(n).ok_or_else(ecriture_impossible)?;
+        self.suivi.avancer(n)?;
         self.hachage.update(donnees);
         match &mut self.flux {
             Flux::Chiffre(w) => w.write_all(donnees).map_err(|_| ecriture_impossible()),
@@ -371,8 +385,20 @@ impl Depot for DepotDisque {
 
     fn terminer(self) -> Result<DepotTermineDisque, ErreurStockage> {
         let partiel = self.partiel();
-        let DepotDisque { flux, hachage, taille, base, dossier, cles, deposant, destinataire, mode, transport, _garde } =
-            self;
+        let DepotDisque {
+            flux,
+            hachage,
+            taille,
+            base,
+            dossier,
+            cles,
+            deposant,
+            destinataire,
+            mode,
+            transport,
+            suivi: _,
+            _garde,
+        } = self;
         let resultat = (|| -> Result<(), ErreurStockage> {
             let tampon = match flux {
                 Flux::Chiffre(w) => w.finish().map_err(|_| ecriture_impossible())?,

@@ -23,7 +23,7 @@ déposer pour qui) et une clé, celle qui signe les accusés de réception.
 | Une console sur la machine (celle de l'hyperviseur ou de l'hébergeur) pendant l'installation | `plisur-admin ssh installer` remplace toute la configuration d'OpenSSH ; si quelque chose cloche, c'est par là qu'on revient |
 | Pour administrer à distance : un client SSH post-quantique et une clé **Ed25519** | le serveur n'accepte que les échanges de clés post-quantiques et les clés Ed25519 (RSA et ECDSA refusées). Linux et macOS : OpenSSH 9.0 ou plus récent. Windows : l'OpenSSH 10 de Microsoft publié sur GitHub (PowerShell/Win32-OpenSSH), PuTTY 0.83 ou plus récent, ou WinSCP 6.5 ou plus récent ; **pas** l'OpenSSH livré avec Windows (9.5, sans post-quantique) [constat C13] |
 | Un port ouvert aux partenaires (22 par défaut) | rien d'autre : pas de portail web, pas d'API |
-| `/srv/plisur` sur une partition à part | pas encore de quota par compte : un déposant peut remplir le disque par dépôts successifs ; `verifier` avertit sous 1 Gio libre |
+| `/srv/plisur` sur une partition à part, d'au moins trois fois votre plus gros fichier | la remise recopie un fichier avant de l'effacer : un dépôt de 10 Gio demande 20 Gio libres. Plisur garde 1 Gio libre (un vingtième d'une petite partition) et refuse un dépôt avant de remplir le disque ; chaque compte a un plafond (§ 6) |
 | Swap chiffrée ou absente, vidages mémoire désactivés (`kernel.core_pattern`, systemd-coredump) | un dépôt simple (mode A) passe en clair dans la mémoire de `plisur-sftp` le temps d'être chiffré : sans cela, un fragment peut finir sur disque |
 
 `plisur-admin environnement` compare la machine aux versions déjà essayées (distribution, OpenSSH, glibc, niveau de
@@ -180,7 +180,11 @@ Un compte, c'est une personne ou un logiciel qui se connecte, avec sa clé SSH E
 
 Options : `--plisur` est **obligatoire** pour un utilisateur du client Plisur qui **envoie** (`plisur envoyer`) : ses
 envois, déjà chiffrés et signés sur son poste, arrivent dans `/plisur/<destinataire>/` (mode B), dossier que seul un
-compte `--plisur` voit ; n'oubliez pas sa relation vers chaque destinataire. `--taille-max <octets>` limite un dépôt
+compte `--plisur` voit ; n'oubliez pas sa relation vers chaque destinataire. `--quota <octets>` (50 Gio par défaut)
+plafonne ce qui attend, à l'envoi comme à la réception ; il se change ensuite par `plisur-admin compte quota <nom>
+<octets>`, et `compte lister` dit où chacun en est. Un destinataire dont la boîte est pleine ne perd rien : les dépôts
+attendent chez le déposant et partent dès qu'il a retiré ses fichiers. Un déposant au plafond est refusé ; WinSCP et le
+client Plisur disent pourquoi, `sftp` d'OpenSSH affiche seulement « Failure ». `verifier` vous avertit à 80 %. `--taille-max <octets>` limite un dépôt
 (10 Gio par défaut).
 
 **Les clés d'un destinataire.** Le fichier `--destinataires` contient ses **deux** clés de réception, une par ligne :

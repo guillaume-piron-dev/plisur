@@ -906,6 +906,25 @@ fn controler_disque(r: &Racines) -> Constat {
     }
 }
 
+/// Contrôle 8 : un compte dont les fichiers en attente dépassent quatre cinquièmes de son plafond (EXG-16) sera bientôt
+/// refusé (à l'envoi) ou ne recevra plus rien (à la réception) : averti avant.
+fn controler_plafonds(r: &Racines) -> Vec<Constat> {
+    let mut c = Vec::new();
+    for (nom, p) in compte::lister(r).unwrap_or_default() {
+        let (sortie, entree) = compte::attente(r, &nom);
+        for (octets, ou) in [(sortie, "à l'envoi"), (entree, "à la réception")] {
+            if octets > (p.quota / 5).saturating_mul(4) {
+                c.push(constat(
+                    Niveau::Avertissement,
+                    "plafond",
+                    format!("{nom} : {octets} octets attendent {ou}, plafond {} (plisur-admin compte quota)", p.quota),
+                ));
+            }
+        }
+    }
+    c
+}
+
 /// Tous les contrôles disponibles à ce lot, dans l'ordre du doc 10 § 4.
 pub fn controler(r: &Racines) -> Vec<Constat> {
     let ferme = r.config.join("fermeture.txt").exists();
@@ -975,6 +994,7 @@ pub fn controler(r: &Racines) -> Vec<Constat> {
         c.extend(evaluer_administrateurs(&g, &passwd, &groupes, &shadow));
     }
     c.push(controler_disque(r));
+    c.extend(controler_plafonds(r));
     // 8 bis. durées de conservation
     c.extend(controler_conservation(r));
     if ferme {

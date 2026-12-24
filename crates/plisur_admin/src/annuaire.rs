@@ -173,6 +173,7 @@ fn compte_de_la_ligne(brute: &str, sep: char, noms: &[String]) -> Result<Nouveau
         reception: oui_non(champ("reception"), "reception")?,
         mode_plisur: oui_non(champ("plisur"), "plisur")?,
         taille_max_depot,
+        quota: None,
         destinataires: champ("destinataires").split_whitespace().collect::<Vec<_>>().join("\n"),
     })
 }

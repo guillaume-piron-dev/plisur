@@ -18,7 +18,8 @@ use plisur_sftp::{Droits, Session};
 pub use plisur_stockage::Transport;
 use plisur_stockage::{Configuration, StockageDisque};
 use std::ffi::OsStr;
-use std::path::PathBuf;
+use std::fs::{File, OpenOptions};
+use std::path::{Path, PathBuf};
 
 /// Commande forcée par `sshd_config` (`ForceCommand`), que sshd passe au shell après `-c`.
 pub const COMMANDE_FORCEE: &str = "/usr/libexec/plisur/plisur-sftp";
@@ -46,6 +47,30 @@ pub enum Refus {
     Enfermement,
     /// `PLISUR_TRANSPORT` porte une valeur inconnue (seul sshd la pose, par `SetEnv` : configuration à examiner).
     Transport,
+    /// Trop de sessions ouvertes en même temps pour ce compte (EXG-16).
+    TropDeSessions,
+}
+
+/// Sessions ouvertes en même temps, au plus, par compte. OpenSSH n'a pas de limite par compte ; un client qui transfère
+/// en parallèle (rclone, WinSCP) en ouvre une dizaine.
+pub const SESSIONS_MAX: usize = 64;
+
+/// Prend une des [`SESSIONS_MAX`] places du compte : un verrou exclusif sur `.session_<n>`, dans son espace, tenu tant
+/// que le fichier rendu reste ouvert et relâché par le noyau à la fin du processus, même tué net.
+pub fn prendre_place(espace: &Path) -> Result<File, Refus> {
+    for n in 0..SESSIONS_MAX {
+        let mut options = OpenOptions::new();
+        options.write(true).create(true).truncate(false);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+        let f = options.open(espace.join(format!(".session_{n:02}"))).map_err(|_| Refus::CompteInconnu)?;
+        match f.try_lock() {
+            Ok(()) => return Ok(f),
+            Err(std::fs::TryLockError::WouldBlock) => {}
+            Err(std::fs::TryLockError::Error(_)) => return Err(Refus::CompteInconnu),
+        }
+    }
+    Err(Refus::TropDeSessions)
 }
 
 impl Refus {
@@ -55,6 +80,9 @@ impl Refus {
         match self {
             Refus::Appel | Refus::PasSftp => {
                 "Ce compte ne donne accès qu'au transfert de fichiers Plisur (SFTP) : pas de shell, pas de commande."
+            }
+            Refus::TropDeSessions => {
+                "Trop de sessions ouvertes en même temps pour ce compte : fermez-en, puis réessayez."
             }
             Refus::Identite | Refus::Root | Refus::CompteInconnu | Refus::Enfermement | Refus::Transport => {
                 "Compte Plisur indisponible : contactez l'administrateur du serveur."
@@ -160,7 +188,8 @@ pub fn ouvrir_session_par(
     let destinataires = config.relations(compte).map_err(|_| Refus::CompteInconnu)?;
     let stockage = StockageDisque::new(compte, &chemins.comptes, config)
         .map_err(|_| Refus::CompteInconnu)?
-        .avec_transport(transport);
+        .avec_transport(transport)
+        .avec_quota(profil.quota);
     let droits = Droits {
         compte: compte.to_owned(),
         destinataires,

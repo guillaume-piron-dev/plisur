@@ -4323,6 +4323,7 @@ dependencies = [
  "plisur_protocole",
  "plisur_sftp",
  "proptest",
+ "rustix 1.1.6",
  "sha2",
  "tempfile",
 ]

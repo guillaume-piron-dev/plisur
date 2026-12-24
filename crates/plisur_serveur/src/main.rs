@@ -4,11 +4,12 @@
 mod linux {
     use plisur_serveur::enfermement::enfermer;
     use plisur_serveur::{
-        Chemins, Refus, compte_depuis_passwd, ouvrir_session_par, transport_depuis_env, uid_depuis_status,
-        verifier_appel,
+        Chemins, Refus, compte_depuis_passwd, ouvrir_session_par, prendre_place, transport_depuis_env,
+        uid_depuis_status, verifier_appel,
     };
     use plisur_sftp::{Session, servir};
     use plisur_stockage::StockageDisque;
+    use std::fs::File;
     use std::io::{BufWriter, Write};
     use std::os::unix::net::UnixDatagram;
     use std::process::ExitCode;
@@ -50,7 +51,7 @@ mod linux {
     }
 
     /// Toutes les vérifications, dans l'ordre, avant de lire quoi que ce soit du client.
-    fn preparer() -> Result<(Session<StockageDisque>, JournalSysteme), Refus> {
+    fn preparer() -> Result<(Session<StockageDisque>, JournalSysteme, File), Refus> {
         let commande_origine = std::env::var_os("SSH_ORIGINAL_COMMAND");
         verifier_appel(std::env::args_os(), commande_origine.as_deref())?;
         let status = std::fs::read_to_string("/proc/self/status").map_err(|_| Refus::Identite)?;
@@ -60,15 +61,16 @@ mod linux {
         let chemins = Chemins::production();
         let transport = transport_depuis_env(std::env::var_os("PLISUR_TRANSPORT").as_deref())?;
         let session = ouvrir_session_par(&compte, &chemins, transport)?;
+        let place = prendre_place(&chemins.comptes.join(&compte))?;
         let journal = JournalSysteme::ouvrir(compte.clone());
         // EXG-05 : enfermé par Landlock avant de lire la première requête du client. Le programme n'a qu'un fil
         // d'exécution : la restriction, qui vaut pour le fil qui la pose et ses descendants, le couvre en entier.
         enfermer(&chemins.comptes.join(&compte), &chemins.config).map_err(|_| Refus::Enfermement)?;
-        Ok((session, journal))
+        Ok((session, journal, place))
     }
 
     pub fn main() -> ExitCode {
-        let (session, journal) = match preparer() {
+        let (session, journal, _place) = match preparer() {
             Ok(prets) => prets,
             Err(refus) => {
                 let _ = writeln!(std::io::stderr(), "{}", refus.message());

@@ -8,6 +8,10 @@ Ce qui change pour qui installe ou utilise Plisur. Le détail de chaque choix es
 Aucune version n'est encore publiée. Le code de `main` se construit et s'essaie depuis le dépôt
 ([CONTRIBUTING](CONTRIBUTING.md)).
 
+### Ajouté
+- Un plafond par compte de ce qui attend, à l'envoi et à la réception (`plisur-admin compte quota`, 50 Gio par défaut),
+  64 sessions en même temps par compte, et une réserve de place sur la partition.
+
 ### Changé
 - Un fichier déposé sous un nom temporaire (`.filepart`, `.partial`) n'est jamais remis sans son renommage.
 - `cargo xtask paquets` copie les paquets essayés et leurs empreintes dans `target/paquets/`.
