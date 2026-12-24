@@ -49,6 +49,13 @@ doc = false
 bench = false
 
 [[bin]]
+name = "enveloppe_age"
+path = "fuzz_targets/enveloppe_age.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
 name = "admin"
 path = "fuzz_targets/admin.rs"
 test = false

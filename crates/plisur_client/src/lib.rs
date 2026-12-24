@@ -47,8 +47,8 @@ pub mod ouverture;
 pub mod ssh;
 mod texte;
 
-/// Points d'entrée des cibles de fuzzing, seulement sous `cargo fuzz` : jamais dans le client livré.
-#[cfg(fuzzing)]
+/// Points d'entrée des cibles de fuzzing, seulement sous `cargo fuzz` et dans les essais : jamais dans le client livré.
+#[cfg(any(fuzzing, test))]
 #[doc(hidden)]
 pub mod pour_le_fuzzing;
 

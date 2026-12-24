@@ -42,7 +42,7 @@ déchiffre un fichier de 10 Gio par défaut : en local seulement (disque et dur�
 Les crates du serveur reposent sur Landlock, seccomp et les comptes Unix : elles n'existent que sous Linux. Ailleurs,
 elles se compilent vides et leurs programmes s'arrêtent en le disant.
 
-Mesuré le 24/12/2026 : sous Linux, 336 tests ; sous Windows 11, 190 tests sur la machine, les 336 dans le conteneur et
+Mesuré le 24/12/2026 : sous Linux, 346 tests ; sous Windows 11, 194 tests sur la machine, les 346 dans le conteneur et
 le banc à 211 sur 211 ; pour macOS, l'intégration continue lance formatage, clippy et tests sur un vrai Mac (machine
 de GitHub), verte le 22/12 avec le client. Depuis Linux, la vérification de macOS n'est plus possible : AWS-LC (ML-DSA, du C) demande le SDK
 d'Apple. Il faut un compilateur C : gcc ou clang sous Linux et macOS, MSVC sous Windows (celui de Rust).
@@ -81,7 +81,7 @@ compiler.
 | `crates/plisur_dpapi` | protection des secrets du client par Windows (DPAPI) |
 | `xtask/` | `cargo xtask` |
 | `banc/` | essais de bout en bout dans Docker (`banc/essais/*.sh` tournent dans les conteneurs) |
-| `fuzz/` | fuzzing, les longues séances en local (résultats : [`fuzz/resultats.md`](fuzz/resultats.md)) : cibles `paquet`, `session`, `lecteurs` et `agent_ia` ; `sh fuzz/graines_lecteurs.sh` puis `sh fuzz/fuzz_long.sh` (chaîne nightly) |
+| `fuzz/` | fuzzing, les longues séances en local (résultats : [`fuzz/resultats.md`](fuzz/resultats.md)) : cibles `paquet`, `session`, `lecteurs`, `agent_ia` et `enveloppe_age` ; `sh fuzz/graines_lecteurs.sh` puis `sh fuzz/fuzz_long.sh` (chaîne nightly) |
 | `paquet/` | paquets `.deb` et `.rpm`, unités systemd |
 | `conteneur/` | image du serveur pour tout Linux avec Docker ou Podman (aucune clé dedans) |
 | `installeur/` | MSI et MSIX de Windows, essai dans Windows Sandbox |
@@ -141,8 +141,8 @@ server against.
 
 On Linux, everything builds and runs natively. On Windows and macOS, the portable crates build and run natively;
 the server crates (Landlock, seccomp, Unix accounts: Linux only) compile empty there, and `cargo xtask` builds and
-tests them inside `rust:1.99-slim-trixie`, then runs the bench. Measured on 2026-12-24: Linux, 336 tests; Windows 11,
-190 native tests, 336 in the container, bench 211/211; macOS: on 2026-12-22 the CI ran formatting,
+tests them inside `rust:1.99-slim-trixie`, then runs the bench. Measured on 2026-12-24: Linux, 346 tests; Windows 11,
+194 native tests, 346 in the container, bench 211/211; macOS: on 2026-12-22 the CI ran formatting,
 clippy and tests on a real macOS machine (GitHub): green. A C compiler is needed for AWS-LC (ML-DSA): gcc or
 clang on Linux and macOS, MSVC on Windows (the one Rust uses). macOS can no longer be checked from Linux (Apple SDK).
 
