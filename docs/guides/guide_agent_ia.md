@@ -110,4 +110,8 @@ agent ; le journal a une ligne par appel ; la sortie standard ne porte que du JS
 ignorées, et des adresses en ligne toutes refusées. L'extraction : quatre tests
 (`crates/plisur_client/src/extraction.rs`), dont un échange complet avec un serveur local factice, un champ non demandé
 et des caractères de contrôle écartés, une réponse qui n'est pas un objet refusée, un PDF sans requête, et le fichier
-des champs écrit à côté sans écraser. Pas encore fait : l'essai avec un vrai modèle sous Ollama, sur le poste.
+des champs écrit à côté sans écraser. Essayé le 24/12/2026
+avec de vrais modèles sous Ollama (`llama3.3:70b`, la référence ; `mistral` et `qwen2.5-coder:7b`, `crates/plisur_client/tests/ia_reelle.rs`) : une
+facture et un bon de commande rangés et lus juste ; un fichier qui donne des ordres au modèle n'obtient ni rangement ni
+champ en dehors de la liste. `llama3.3:70b` n'a rien inventé (88 secondes pour l'essai entier, 44 Go répartis entre la carte
+graphique et la mémoire) ; `mistral` a inventé une date sur le fichier piégé. Un relevé se vérifie avant usage.
