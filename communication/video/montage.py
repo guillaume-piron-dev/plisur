@@ -330,7 +330,7 @@ def scene_un(g):
 
 def scene_deux():
     t1 = bloc([("Depuis 2023, quatre logiciels de transfert très répandus ont été piratés.", TITRE, CREME, 0)], 800)
-    t2 = bloc([("Sur le serveur, les fichiers étaient en clair.", TITRE, ROSE, 0)], 800)
+    t2 = bloc([("Le serveur pouvait lire tous les fichiers.", TITRE, ROSE, 0)], 800)
     y1 = (H - t1.shape[0] - t2.shape[0] - 30) // 2
     y2 = y1 + t1.shape[0] + 30
     # Quatre fichiers aux noms courts : en 58 px, un nom long ne tient pas dans la carte.

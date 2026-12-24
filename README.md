@@ -49,7 +49,8 @@ public. Les contributions sont ouvertes, sous le DCO (`git commit -s`).
 Depuis 2023, MOVEit, GoAnywhere et Cleo ont été vidés en masse par des groupes de rançongiciels, chez des milliers
 d'entreprises, et CrushFTP et Wing FTP ont eu des failles exploitées sans authentification. À chaque fois, la faille
 était dans le code qui entoure le chiffrement (portail web, analyse des requêtes, désérialisation) ; dans les vols en
-masse, les fichiers dormaient **en clair** sur le serveur. Le détail des 17 cas étudiés est dans [`docs/02`](docs/02_failles_des_logiciels_de_transfert.md).
+masse, le serveur piraté **savait lire** les fichiers qu'il gardait, même quand il les chiffrait sur son disque : il en
+avait la clé. Le détail des 17 cas étudiés est dans [`docs/02`](docs/02_failles_des_logiciels_de_transfert.md).
 
 ## La réponse de Plisur
 
