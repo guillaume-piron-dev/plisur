@@ -1,0 +1,16 @@
+#!/bin/sh
+# Après le retrait : rien n'est effacé, même à la purge. Les comptes, leurs clés, la clé des accusés, le journal et les
+# fichiers déposés (chiffrés) restent ; les supprimer est une décision de l'administrateur.
+set -e
+case "$1" in
+remove|purge)
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload > /dev/null 2>&1 || true
+    fi
+    if [ "$1" = purge ]; then
+        echo "Plisur retiré. Gardés : /etc/plisur, /srv/plisur, /var/lib/plisur, l'utilisateur plisur-facteur et les comptes."
+        echo "La configuration d'OpenSSH écrite par plisur-admin est aussi restée en place : à remplacer par la vôtre."
+    fi
+    ;;
+esac
+exit 0

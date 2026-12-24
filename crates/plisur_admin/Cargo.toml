@@ -1,0 +1,35 @@
+[package]
+name = "plisur_admin"
+version = "0.1.0"
+description = "Programme plisur-admin : comptes, relations et configuration d'OpenSSH d'un serveur Plisur, en local"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Administration locale seulement (doc 04 D4) : rien n'écoute sur le réseau.
+[[bin]]
+name = "plisur-admin"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+plisur_serveur = { path = "../plisur_serveur" }
+plisur_stockage = { path = "../plisur_stockage" }
+plisur_facteur = { path = "../plisur_facteur" }
+plisur_sftp = { path = "../plisur_sftp" }
+age = { version = "0.13", default-features = false }
+base64 = "0.23"
+sha2 = "0.11"
+
+# Ouvrir sans suivre aucun lien (openat, O_NOFOLLOW, O_PATH) : relecture du 23/12, M2. Déjà là pour plisur_serveur.
+[target.'cfg(target_os = "linux")'.dependencies]
+rustix = { version = "1.1.6", default-features = false, features = ["std", "fs"] }
+
+[dev-dependencies]
+serde_json = "1"
+age = { version = "0.13", default-features = false }
+tempfile = "3"

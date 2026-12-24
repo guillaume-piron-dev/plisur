@@ -1,0 +1,63 @@
+# Cibles de fuzzing (lot 1.2, docs/08) : outillage seulement, jamais livré. Hors de l'espace de travail principal
+# parce que cargo-fuzz exige une chaîne nightly et l'instrumentation de libFuzzer.
+[package]
+name = "plisur_fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "AGPL-3.0-or-later"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4.13"
+plisur_protocole = { path = "../crates/plisur_protocole" }
+plisur_sftp = { path = "../crates/plisur_sftp" }
+plisur_client = { path = "../crates/plisur_client" }
+plisur_admin = { path = "../crates/plisur_admin" }
+
+[workspace]
+members = ["."]
+
+[[bin]]
+name = "paquet"
+path = "fuzz_targets/paquet.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "session"
+path = "fuzz_targets/session.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "lecteurs"
+path = "fuzz_targets/lecteurs.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "agent_ia"
+path = "fuzz_targets/agent_ia.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "admin"
+path = "fuzz_targets/admin.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "audit"
+path = "fuzz_targets/audit.rs"
+test = false
+doc = false
+bench = false

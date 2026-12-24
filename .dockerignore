@@ -1,0 +1,11 @@
+# Contexte de conteneur/Dockerfile : les sources seulement (liste blanche).
+*
+!Cargo.toml
+!Cargo.lock
+!.cargo
+!crates
+!xtask
+!paquet
+!conteneur
+# Tableau des versions essayées, livré dans plisur-admin (doc 19 § 7).
+!docs/versions_essayees.md

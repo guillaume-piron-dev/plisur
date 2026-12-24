@@ -1,0 +1,28 @@
+<!--meta {"titre": "Aide et questions fréquentes | Plisur", "description": "Questions fréquentes sur Plisur : partenaires, clés, installation, aide par tickets publics, signalement des failles de sécurité.", "menu": "aide", "jsonld": {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Mes partenaires doivent-ils installer quelque chose ?", "acceptedAnswer": {"@type": "Answer", "text": "Le plus souvent, non : un client SFTP à jour suffit, par exemple WinSCP 6.5 ou plus récent, ou OpenSSH 9.0 ou plus récent sous Linux, avec une clé Ed25519."}}, {"@type": "Question", "name": "Le serveur peut-il lire mes fichiers ?", "acceptedAnswer": {"@type": "Answer", "text": "Pas les fichiers stockés : chacun est chiffré pendant sa réception pour la clé du destinataire, qui n'est jamais sur le serveur. Un attaquant qui contrôle déjà le serveur pourrait lire les dépôts simples qui arrivent pendant ce temps ; avec le client Plisur, le fichier part chiffré du poste de l'expéditeur."}}, {"@type": "Question", "name": "Que coûte Plisur ?", "acceptedAnswer": {"@type": "Answer", "text": "Rien. Plisur est un logiciel libre sous licence GNU AGPL-3.0 : il n'y a ni édition payante ni licence à acheter."}}]}}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Aide</p>
+<h1>Aide et questions fréquentes</h1>
+<p class="chapo">Les réponses courtes sont ici ; les guides complets sont dans le dépôt.</p>
+</div>
+</section>
+
+<section class="bloc large faq" aria-labelledby="questions">
+<div class="etroit">
+<h2 id="questions">Questions fréquentes</h2>
+<details open><summary>Mes partenaires doivent-ils installer quelque chose ?</summary>
+<p>Le plus souvent, non : un client SFTP à jour suffit. Essayés sur un vrai serveur Plisur : WinSCP 6.7.2, sans réglage (les versions 6.5 et plus ont l'échange post-quantique) ; OpenSSH 9.2, 9.6 et 10.0 sous Linux ; sous Windows, l'OpenSSH publié par Microsoft sur GitHub, 10.4 (celui livré avec Windows n'a pas d'échange post-quantique) ; lftp ; rclone 1.76. macOS n'est pas encore mesuré. Chaque partenaire a besoin d'une clé Ed25519 : les mots de passe et les clés RSA sont refusés. Un client trop ancien échoue dès la connexion, avec son propre message (« aucun échange de clés commun ») ; le <a href="https://github.com/{depot}/blob/main/docs/guides/guide_partenaire.md">guide du partenaire</a> dit quoi mettre à jour. FileZilla n'est pas encore mesuré. <a href="/post_quantique.html#clients">Le tableau complet</a>.</p></details>
+<details><summary>Le serveur peut-il lire mes fichiers ?</summary>
+<p>Pas les fichiers stockés : chacun est chiffré pendant sa réception pour la clé du destinataire, qui n'est jamais sur le serveur ; un administrateur ou un pirate n'y trouve que des données illisibles. Limite : un attaquant qui contrôle déjà le serveur pourrait lire les dépôts simples (WinSCP, <code>sftp</code>) qui arrivent pendant ce temps, et voit qui dépose, quand et combien. Avec le client Plisur, le fichier part chiffré du poste de l'expéditeur.</p></details>
+<details><summary>Un destinataire a perdu son poste ou sa clé : que faire ?</summary>
+<p>Utilisez le kit de récupération imprimé à la création de son identité. Il rouvre ce qui vous attend encore sur le serveur et les copies chiffrées que vous avez gardées, à condition que l'administrateur ait enregistré vos deux clés (celle de l'identité et celle du kit). Créez ensuite une nouvelle identité et donnez vos nouvelles clés à l'administrateur. Sans kit, les fichiers déjà reçus ne peuvent plus être ouverts : c'est le prix d'un serveur qui ne peut rien lire.</p></details>
+<details><summary>Que coûte Plisur ?</summary>
+<p>Rien. Plisur est un logiciel libre sous licence GNU AGPL-3.0 : il n'y a ni édition payante ni licence à acheter. Si vous modifiez Plisur et le proposez à d'autres par le réseau, la licence vous demande de publier vos modifications.</p></details>
+<details><summary>Où installer Plisur ?</summary>
+<p>Sur un serveur Linux à vous ou chez un hébergeur : Debian 13, Ubuntu 26.04 ou Fedora 43 avec le paquet, ou tout Linux avec Docker ou Podman avec l'image. Plisur ne dépend d'aucun service en ligne.</p></details>
+<details><summary>Comment obtenir de l'aide ?</summary>
+<p>Par les <a href="https://github.com/{depot}/issues">tickets publics du dépôt</a>, où l'on répond au mieux, sans délai garanti. Ils sont publics : n'y mettez jamais de fichier, de clé, ni le nom d'un partenaire. Pour décrire le serveur, joignez le diagnostic, qui ne contient ni clé, ni nom de fichier, ni contenu : <code>sudo plisur-admin diagnostic</code>.</p></details>
+<details><summary>Vous avez trouvé une faille ?</summary>
+<p>Pas de ticket public : utilisez le signalement privé décrit sur la page <a href="/securite.html#signaler">Sécurité</a>.</p></details>
+</div>
+</section>

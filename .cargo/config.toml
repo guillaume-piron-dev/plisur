@@ -1,0 +1,16 @@
+# `cargo xtask verifier` : voir xtask/src/main.rs et CONTRIBUTING.md.
+[alias]
+xtask = "run --quiet --locked --package xtask --"
+
+# Programmes Windows autonomes : le runtime C de Visual C++ (vcruntime140.dll) est lié dans chaque exécutable. Un
+# Windows neuf ne l'a pas (vérifié dans Windows Sandbox le 22/12) : sans cela, Plisur installé ne démarrait pas.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]
+
+# curve25519-dalek sur son moteur série (#16 ; docs/decisions.md, 23/12/2026) : le seul relu
+# (revues/2026_12_23_curve25519_dalek.md), sans les unsafe du moteur vectoriel. Cargo joint les drapeaux de toutes les
+# tables [target.<cfg>] qui correspondent (celle-ci, toujours vraie, et +crt-static de Windows). Une variable
+# RUSTFLAGS les remplace tous : elle doit reprendre ce drapeau (cargo-fuzz garde celle qu'il trouve ; fuzz/fuzz_long.sh
+# et .github/workflows/fuzzing.yml la posent). plisur_signature refuse de compiler sans lui.
+[target.'cfg(all())']
+rustflags = ["--cfg", "curve25519_dalek_backend=\"serial\""]

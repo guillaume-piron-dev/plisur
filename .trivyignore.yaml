@@ -1,0 +1,15 @@
+# Exceptions trivy, une par fichier, chacune justifiée. Format YAML (lu grâce à TRIVY_IGNOREFILE dans la CI).
+misconfigurations:
+  - id: DS-0002
+    paths:
+      - "banc/image/Dockerfile"
+      - "conteneur/Dockerfile"
+    statement: >-
+      sshd doit démarrer en root pour séparer ses privilèges et passer sous l'UID de chaque compte (doc 04, D1, D5).
+      Conteneur de banc limité à 7 capacités, no-new-privileges, écoute sur 127.0.0.1 seulement. Image du serveur
+      (conteneur/) : sshd en root par nécessité, facteur sous son propre UID, capacités conseillées dans son lisez_moi.
+  - id: AVD-DS-0002
+    paths:
+      - "banc/image/Dockerfile"
+      - "conteneur/Dockerfile"
+    statement: même exception, ancien format d'identifiant.

@@ -1,0 +1,43 @@
+# sshd_config du banc Plisur : reprend docs/04 (« 50-plisur.conf ») dans un fichier complet, sans le
+# sshd_config de Debian, pour que rien d'autre n'entre dans la configuration. Généré par demarrage.sh.
+Port 22
+HostKey /etc/ssh/ssh_host_ed25519_key
+
+KexAlgorithms mlkem768x25519-sha256,sntrup761x25519-sha512,sntrup761x25519-sha512@openssh.com
+# Comme ce que pose plisur-admin (ssh::CHIFFREMENTS) : AES-256-GCM seul.
+Ciphers aes256-gcm@openssh.com
+HostKeyAlgorithms ssh-ed25519
+PubkeyAcceptedAlgorithms ssh-ed25519,sk-ssh-ed25519@openssh.com
+
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+PermitRootLogin no
+UsePAM no
+AllowGroups plisur-comptes
+AuthorizedKeysFile none
+PermitUserEnvironment no
+DisableForwarding yes
+PermitTTY no
+PrintMotd no
+MaxAuthTries 3
+LoginGraceTime 30
+LogLevel VERBOSE
+Subsystem sftp internal-sftp
+
+# Révocation immédiate d'un compte (docs/04, D5) : vérifie que RefuseConnection marche dans un Match.
+Match User essai_refus
+    RefuseConnection yes
+
+# Essais du lot 1.1, gardés au banc (client_linux.sh) : un serveur SFTP externe lancé par ForceCommand, comme l'est
+# plisur-sftp, avec un shell normal (essai_bob) et avec nologin (essai_nologin).
+Match User essai_bob,essai_nologin
+    ForceCommand /usr/lib/openssh/sftp-server -l VERBOSE
+    ChrootDirectory none
+
+Match Group plisur-comptes
+    AuthenticationMethods publickey
+    AuthorizedKeysFile /etc/plisur/cles/%u
+    ForceCommand @COMMANDE@
+    @CHROOT@
+    PermitUserRC no
+    PermitTunnel no

@@ -1,0 +1,48 @@
+[package]
+name = "plisur_client"
+version = "0.1.0"
+description = "Client Plisur : identité sur le poste (age post-quantique, signature Ed25519 + ML-DSA-65), contacts vérifiés"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Windows, Linux et macOS (doc 19 § 4) : rien ici ne dépend d'un système.
+[[bin]]
+name = "plisur"
+path = "src/main.rs"
+
+# Réception automatique vers un dossier (EXG-29), pour un logiciel qui lit un dossier.
+[[bin]]
+name = "plisur-agent"
+path = "src/agent.rs"
+
+# Serveur MCP pour un agent IA (#43, doc 16 § 3) : envois confirmés par une personne, contacts vérifiés seulement.
+[[bin]]
+name = "plisur-mcp"
+path = "src/serveur_mcp.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+plisur_dpapi = { path = "../plisur_dpapi" }
+plisur_signature = { path = "../plisur_signature" }
+# Lecture et vérification des accusés du facteur (partie portable du crate).
+plisur_facteur = { path = "../plisur_facteur" }
+# Sans les fonctions « legacy » : seules les identités post-quantiques existent dans le binaire (EXG-14).
+age = { version = "0.13", default-features = false }
+base64 = "0.23"
+sha2 = "0.11"
+zeroize = "1.8"
+# SSH côté client (doc 04, D3) : échange post-quantique mlkem768x25519-sha256 seulement, clé d'hôte épinglée ;
+# indépendant de l'OpenSSH du système. Sans les fonctions par défaut : ni RSA, ni DH, ni ECDH, ni SHA-1.
+russh = { version = "0.66.2", default-features = false, features = ["aws-lc-rs", "kex-mlkem", "cipher-aes-gcm"] }
+russh-sftp = "4.0.0"
+tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "io-util"] }
+# Messages JSON-RPC du serveur MCP (déjà dans l'arbre par plisur_admin).
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

@@ -1,0 +1,87 @@
+# Site public sur GitHub Pages (site/lisez_moi.md) : construit par site/construire.py, avec le dépôt apt signé de la
+# dernière version (depot_apt.tar.gz, ajouté à la version par publication/preparer_version.ps1, refusé s'il n'est pas
+# signé par la clé des versions), puis publié. Aussi chaque mois : security.txt doit expirer moins d'un an après sa
+# date (RFC 9116), il est donc régénéré avant.
+# Les valeurs du site sont des variables du dépôt (Settings → Secrets and variables → Actions → Variables) :
+# PLISUR_DOMAINE, PLISUR_EMPREINTE, PLISUR_EDITEUR, PLISUR_CONTACT. Seulement dans le dépôt public (son nom est vérifié) : aucun coût ailleurs.
+# Actions épinglées par SHA complet.
+name: Site
+on:
+  push:
+    branches: [main]
+    paths: ["site/**", "marque/**", ".github/workflows/pages.yml"]
+  release:
+    types: [published]
+  schedule:
+    - cron: "41 4 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  construire:
+    name: Construire le site
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Pages du site (règles de site/lisez_moi.md contrôlées par le script)
+        env:
+          PLISUR_DEPOT: ${{ github.repository }}
+          PLISUR_DOMAINE: ${{ vars.PLISUR_DOMAINE }}
+          PLISUR_EMPREINTE: ${{ vars.PLISUR_EMPREINTE }}
+          PLISUR_EDITEUR: ${{ vars.PLISUR_EDITEUR }}
+          PLISUR_CONTACT: ${{ vars.PLISUR_CONTACT }}
+        run: |
+          if [ -z "$PLISUR_DOMAINE" ]; then echo "::error::variable du dépôt PLISUR_DOMAINE manquante"; exit 1; fi
+          python3 site/construire.py
+      - name: Dépôt apt de la dernière version, s'il est signé par la clé des versions
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLISUR_EMPREINTE: ${{ vars.PLISUR_EMPREINTE }}
+        run: |
+          mkdir -p /tmp/apt
+          if ! gh release download -R "$GITHUB_REPOSITORY" -p depot_apt.tar.gz -D /tmp/apt; then
+            echo "aucune version publiée avec depot_apt.tar.gz : le site part sans dépôt apt"
+            exit 0
+          fi
+          tar -xzf /tmp/apt/depot_apt.tar.gz -C site/public
+          export GNUPGHOME=/tmp/gnupg
+          mkdir -m 700 "$GNUPGHOME"
+          gpg --batch --quiet --import site/public/depot_apt/plisur.asc
+          etat=$(gpg --batch --status-fd 1 --verify site/public/depot_apt/dists/stable/InRelease 2> /dev/null || true)
+          # Empreinte complète (40 chiffres hexadécimaux), comparée aux champs exacts de VALIDSIG (clé qui signe, clé
+          # principale) : ni empreinte partielle, ni motif.
+          if ! [[ "$PLISUR_EMPREINTE" =~ ^[0-9A-F]{40}$ ]] || \
+             ! awk '$2 == "VALIDSIG" { print $3; print $12 }' <<< "$etat" | grep -qxF "$PLISUR_EMPREINTE"; then
+            echo "::error::InRelease non signé par la clé $PLISUR_EMPREINTE : site non publié"
+            exit 1
+          fi
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site/public
+          # .well-known/security.txt
+          include-hidden-files: true
+
+  publier:
+    name: Publier sur GitHub Pages
+    needs: construire
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploiement.outputs.page_url }}
+    steps:
+      - id: deploiement
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

@@ -1,0 +1,55 @@
+<!--meta {"titre": "Télécharger Plisur et vérifier sa signature | Plisur", "description": "Plisur pour Debian, Ubuntu, Fedora, Docker, Windows et macOS : versions signées, provenance attestée, et comment le vérifier avant d'installer.", "menu": ""}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Télécharger</p>
+<h1>Télécharger Plisur, et le vérifier</h1>
+<p class="chapo">Chaque version sera construite sur GitHub, qui atteste la provenance de chaque fichier, puis signée par son auteur avec une clé qui ne quitte pas son poste. Vérifiez avant d'installer : cela prend une minute.</p>
+<div class="boutons"><a class="btn btn-p" href="https://github.com/{depot}/releases/latest">Dernière version</a><a class="btn" href="https://github.com/{depot}">Code source</a></div>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="statut">
+<div class="avertissement etroit">
+<p><strong>Aucune version n'est encore publiée.</strong> Les paquets signés, le dépôt apt et l'installeur Windows arriveront avec la première version publique ; d'ici là, le code se construit depuis les sources (<code>cargo xtask paquets</code>, <code>cargo xtask conteneur</code>). Cette page décrit comment les vérifier, ce jour-là.</p>
+<p><strong>À savoir avant de vous en servir :</strong> Plisur est jeune et n'a encore été audité par personne d'extérieur. Il est essayé à chaque modification par un banc de bout en bout et passé au fuzzing, mais lisez la <a href="https://github.com/{depot}/blob/main/SECURITY.md">politique de sécurité</a> avant de lui confier de vrais documents.</p>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="serveur">
+<div class="large">
+<h2 id="serveur">Le serveur</h2>
+<div class="cartes">
+<div class="carte"><h3>Debian 13, Ubuntu 26.04</h3><p>Le dépôt apt signé, mis à jour avec le reste du système. Comparez l'empreinte affichée par la deuxième ligne à celle publiée plus bas avant d'aller plus loin :</p><pre class="terminal">sudo curl -fsSL --create-dirs -o /etc/apt/keyrings/plisur.asc https://{domaine}/depot_apt/plisur.asc
+gpg --show-keys /etc/apt/keyrings/plisur.asc
+echo "deb [signed-by=/etc/apt/keyrings/plisur.asc] https://{domaine}/depot_apt stable main" \
+  | sudo tee /etc/apt/sources.list.d/plisur.list
+sudo apt update &amp;&amp; sudo apt install plisur</pre><p>Ou le <code>.deb</code> de la page des versions.</p></div>
+<div class="carte"><h3>Fedora 43</h3><p>Le <code>.rpm</code> de la page des versions, vérifié comme plus bas, puis <code>sudo dnf install ./plisur-*.rpm</code>.</p></div>
+<div class="carte"><h3>Tout Linux avec Docker ou Podman</h3><p>L'image du serveur (<code>plisur-serveur-….tar.gz</code>) : <code>docker load &lt; plisur-serveur-….tar.gz</code>, puis le <a href="https://github.com/{depot}/blob/main/conteneur/lisez_moi.md">guide du conteneur</a>.</p></div>
+</div>
+<p>OpenSSH 10 et un noyau avec Landlock sont exigés : l'installation refuse un système qui ne les a pas, et dit pourquoi (en conteneur, le refus vient à <code>plisur-admin ssh installer</code>).</p>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="poste">
+<h2 id="poste">Le poste du destinataire</h2>
+<div class="cartes">
+<div class="carte"><h3>Windows</h3><p>L'installeur <code>Plisur-…-x64.msi</code>, par utilisateur, sans droits d'administrateur. Il n'est pas encore signé : Windows peut avertir avant de l'ouvrir.</p></div>
+<div class="carte"><h3>Linux</h3><p>L'archive <code>plisur-…-linux-x86_64.tar.gz</code> : l'application et la ligne de commande, pour toute distribution d'une glibc 2.28 ou plus récente. Pour un système plus ancien, la ligne de commande statique <code>plisur-…-linux-x86_64-musl</code>.</p></div>
+<div class="carte"><h3>macOS (Apple Silicon)</h3><p>L'archive <code>plisur-…-macos-arm64.tar.gz</code>. Elle n'est ni signée ni notarisée par Apple : <code>xattr -d com.apple.quarantine</code> sur chaque programme avant de l'ouvrir.</p></div>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="verifier">
+<div class="large etroit">
+<h2 id="verifier">Vérifier avant d'installer</h2>
+<ol class="etapes">
+<li><p><strong>La clé de signature.</strong> Importez <code>cle_publique_versions.asc</code> (page des versions) et comparez son empreinte à celle publiée ici : <code>{empreinte}</code>.</p></li>
+<li><p><strong>La signature des empreintes.</strong> <code>gpg --verify SHA256SUMS.asc SHA256SUMS</code> doit dire « Bonne signature ».</p></li>
+<li><p><strong>Vos fichiers.</strong> <code>sha256sum --check --ignore-missing SHA256SUMS</code> doit répondre « OK » pour chacun. Sous Windows : <code>Get-FileHash .\Plisur-…-x64.msi -Algorithm SHA256</code>, à comparer à sa ligne de <code>SHA256SUMS</code> (et <code>gpg</code> vient de Gpg4win) ; sous macOS : <code>shasum -a 256 -c --ignore-missing SHA256SUMS</code>.</p></li>
+<li><p><strong>Leur provenance</strong> (facultatif) : <code>gh attestation verify &lt;fichier&gt; -R {depot}</code> prouve qu'il a été construit par le dépôt, sur GitHub.</p></li>
+</ol>
+<p>Chaque version publie aussi sa nomenclature logicielle (<code>plisur-….spdx.json</code>) : la liste de tout ce qui la compose.</p>
+<p>Construire soi-même depuis les sources : <a href="https://github.com/{depot}/blob/main/CONTRIBUTING.md">CONTRIBUTING.md</a>.</p>
+</div>
+</section>

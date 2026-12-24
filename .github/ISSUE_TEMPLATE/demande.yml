@@ -1,0 +1,20 @@
+name: Proposer une fonction
+description: Un besoin à couvrir. Toute fonction passe d'abord par le modèle de menaces.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Qui en a besoin, dans quelle situation, et comment il fait aujourd'hui.
+    validations:
+      required: true
+  - type: textarea
+    id: proposition
+    attributes:
+      label: Ce qui est proposé
+  - type: textarea
+    id: risques
+    attributes:
+      label: Ce que cela ouvre
+      description: "Nouvelle entrée réseau, nouveau format lu, nouvelle donnée conservée ? Plisur refuse par défaut : chaque ouverture doit être justifiée (docs/03, docs/06)."

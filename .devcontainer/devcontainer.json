@@ -1,0 +1,39 @@
+// Environnement de développement de Plisur (CONTRIBUTING.md) : Debian 13, Rust 1.99 avec clippy et rustfmt, Docker
+// pour le banc. Dans VS Code : « Reopen in Container » ; ailleurs : devcontainer up --workspace-folder . puis
+// devcontainer exec --workspace-folder . cargo xtask verifier. Essayé avec la CLI devcontainers (22/12).
+{
+  "name": "Plisur",
+  // La Debian 13 du banc, figée par la même empreinte (banc/image/Dockerfile).
+  "image": "debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c",
+  "features": {
+    // Utilisateur vscode (pas root : les fichiers écrits dans le dossier partagé restent à vous).
+    "ghcr.io/devcontainers/features/common-utils:2": {
+      "username": "vscode",
+      "installZsh": false,
+      "installOhMyZsh": false
+    },
+    "ghcr.io/devcontainers/features/rust:1": {
+      "version": "1.99",
+      "profile": "minimal"
+    },
+    // Le banc lance ses propres conteneurs : un Docker à l'intérieur, sans accès à celui de l'hôte.
+    "ghcr.io/devcontainers/features/docker-in-docker:2": {
+      "moby": false
+    }
+  },
+  // Compilations hors du dossier partagé (plus rapide sous Windows et macOS), gardées d'une session à l'autre.
+  "mounts": [
+    "source=plisur-devcontainer-cible,target=/home/vscode/cible,type=volume"
+  ],
+  "containerEnv": {
+    "CARGO_TARGET_DIR": "/home/vscode/cible"
+  },
+  "remoteUser": "vscode",
+  // fontconfig : le client graphique (Slint) la lie à la compilation sous Linux.
+  "postCreateCommand": "sudo chown vscode:vscode /home/vscode/cible && sudo apt-get update -qq && sudo apt-get install -y -qq pkg-config libfontconfig1-dev && cargo xtask verifier --sans-banc",
+  "customizations": {
+    "vscode": {
+      "extensions": ["rust-lang.rust-analyzer"]
+    }
+  }
+}

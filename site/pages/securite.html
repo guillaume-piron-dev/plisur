@@ -1,0 +1,44 @@
+<!--meta {"titre": "Pourquoi les serveurs de transfert se font pirater | Plisur", "description": "MOVEit, GoAnywhere, Cleo, CrushFTP : les causes des grandes failles des logiciels de transfert, et ce que Plisur fait autrement.", "menu": "securite"}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Sécurité</p>
+<h1>Pourquoi les serveurs de transfert de fichiers se font pirater</h1>
+<p class="chapo">Depuis 2023, MOVEit, GoAnywhere, Cleo et CrushFTP ont été attaqués en masse, souvent avant qu'un correctif existe. Les causes se ressemblent : du code web exposé à Internet, des fichiers stockés en clair, des fonctions de trop. Plisur a été conçu à partir de cette liste.</p>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="failles">
+<h2 id="failles">Les failles, et ce que Plisur fait autrement</h2>
+<div class="defile">
+<table>
+<caption>Grandes failles des logiciels de transfert, 2023 à 2025</caption>
+<thead><tr><th scope="col">Logiciel, faille</th><th scope="col">Ce qui s'est passé</th><th scope="col">Ce que fait Plisur</th></tr></thead>
+<tbody>
+<tr><th scope="row">MOVEit Transfer, CVE-2023-34362</th><td>Injection SQL dans l'application web, sans authentification, puis vol des bases.</td><td>Aucune application web exposée : seul OpenSSH écoute.</td></tr>
+<tr><th scope="row">GoAnywhere MFT, CVE-2023-0669 et CVE-2025-10035</th><td>Désérialisation de données dans la console d'administration web.</td><td>Administration locale en ligne de commande ; aucune désérialisation générique d'une donnée reçue.</td></tr>
+<tr><th scope="row">Cleo, CVE-2024-50623 et CVE-2024-55956</th><td>Écriture de fichiers non contrôlée, puis exécution automatique des fichiers déposés.</td><td>Aucun fichier reçu n'est exécuté ni interprété : seul l'en-tête de chiffrement est contrôlé, puis il est stocké chiffré.</td></tr>
+<tr><th scope="row">CrushFTP, CVE-2024-4040</th><td>Sortie du système de fichiers virtuel : lecture de fichiers système sans authentification.</td><td>Chaque session est enfermée par le noyau (Landlock, seccomp) dans l'espace de son compte.</td></tr>
+<tr><th scope="row">CrushFTP, CVE-2025-31161</th><td>Contournement de l'authentification par une méthode secondaire.</td><td>Une seule méthode, la clé SSH, vérifiée par OpenSSH.</td></tr>
+<tr><th scope="row">Erlang/OTP SSH, CVE-2025-32433</th><td>Messages acceptés avant l'authentification : exécution de code sans identifiant.</td><td>Plisur n'écrit pas le protocole SSH : il s'appuie sur OpenSSH, et son code ne s'exécute qu'après l'authentification.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="honnetement">
+<div class="large etroit">
+<h2 id="honnetement">Ce qui reste possible, dit honnêtement</h2>
+<p>OpenSSH peut avoir une faille, comme regreSSHion (CVE-2024-6387) en 2024. Plisur contrôle sa version minimale, et l'enfermement limite ce qu'une faille permettrait d'atteindre.</p>
+<p>Le code de Plisur peut avoir une erreur. Il est ouvert, passé au fuzzing pendant des nuits entières et vérifié par un banc de test de bout en bout à chaque modification. Aucun audit externe n'a encore eu lieu.</p>
+<p>Un attaquant qui tient déjà le serveur (root) peut lire les dépôts simples qui arrivent pendant ce temps : chacun passe en clair dans la mémoire de <code>plisur-sftp</code> le temps d'être chiffré, et root peut ajouter sa propre clé aux destinataires d'un compte. Il voit aussi qui dépose, quand et combien. Les fichiers déjà stockés restent illisibles. Avec le client Plisur, le fichier part chiffré du poste et ce cas disparaît.</p>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="signaler">
+<div class="large etroit">
+<h2 id="signaler">Signaler une faille</h2>
+<p>N'ouvrez pas de ticket public : utilisez le <a href="https://github.com/{depot}/security/advisories/new">signalement privé du dépôt GitHub</a>. L'adresse est aussi dans <a href="/.well-known/security.txt">security.txt</a>.</p>
+<p>Une fois le projet publié, le but est un accusé sous 3 jours ouvrés et une première évaluation sous 10 jours ouvrés, sans garantie : il n'y a qu'un mainteneur. Les correctifs sont publiés signés, avec un avis de sécurité et un identifiant CVE (<a href="https://github.com/{depot}/blob/main/SECURITY.md">politique de sécurité</a>).</p>
+</div>
+<p class="sources">Sources : avis des éditeurs, base NVD et CERT-FR, recensés dans le dossier technique de Plisur (doc 02, « Failles des logiciels de transfert »).</p>
+</section>

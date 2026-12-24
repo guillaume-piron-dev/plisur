@@ -1,0 +1,36 @@
+[package]
+name = "plisur_facteur"
+version = "0.1.0"
+description = "Programme plisur-facteur : remise des chiffrés des boîtes de sortie vers les boîtes d'entrée, accusés signés, journal chaîné"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+# Tourne sous son propre UID (plisur-facteur), sans réseau : une tournée par appel (minuterie systemd).
+[[bin]]
+name = "plisur-facteur"
+path = "src/main.rs"
+
+[lints]
+workspace = true
+
+[dependencies]
+plisur_stockage = { path = "../plisur_stockage" }
+# ML-DSA-65 des accusés hybrides (doc 05) : seul plisur_signature touche à AWS-LC. Partout : le client vérifie aussi
+# les accusés.
+plisur_signature = { path = "../plisur_signature" }
+ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
+base64 = "0.23"
+sha2 = "0.11"
+zeroize = "1.8"
+
+[dev-dependencies]
+tempfile = "3"
+plisur_sftp = { path = "../plisur_sftp" }
+age = { version = "0.13", default-features = false }
+
+# Linux seulement (doc 19) : rien de tout cela n'est compilé sur un autre système.
+[target.'cfg(target_os = "linux")'.dependencies]
+libc = "0.2"

@@ -1,0 +1,9 @@
+# Règles gitleaks par défaut, plus une seule exception : les identifiants CVE cités dans la documentation
+# (« Terrapin, CVE-2023-48795 » ressemble à une clé pour la règle générique).
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Identifiants CVE dans la documentation"
+regexTarget = "secret"
+regexes = ['''^CVE-\d{4}-\d{4,}$''']

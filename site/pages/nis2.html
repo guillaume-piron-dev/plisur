@@ -1,0 +1,47 @@
+<!--meta {"titre": "NIS 2 et échanges de fichiers avec vos partenaires | Plisur", "description": "Loi Résilience adoptée le 15/12/2026 : ce qu'elle change pour vos échanges de fichiers, ce que Plisur couvre et ce qui reste à faire.", "menu": "nis2"}-->
+<section class="hero large">
+<div>
+<p class="surtitre">NIS 2 et échanges de fichiers</p>
+<h1>Les fichiers que vous échangez avec vos partenaires font partie de votre sécurité</h1>
+<p class="chapo">La directive NIS 2 demande aux organisations concernées de sécuriser aussi leur chaîne d'approvisionnement. Un serveur SFTP où des fichiers de commandes, de paie ou de plans dorment en clair est exactement ce qu'un contrôleur regardera.</p>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="loi">
+<div class="large">
+<h2 id="loi">Ce que dit la loi, en quatre points</h2>
+<div class="cartes">
+<div class="carte"><p class="date">Adoptée le 15/12/2026</p><p>La loi Résilience transpose NIS 2. Sa promulgation et ses décrets d'application sont attendus.</p></div>
+<div class="carte"><p class="date">15 000 à 18 000 entités</p><p>Entités essentielles et importantes, dans 18 secteurs, à partir de 50 salariés en général.</p></div>
+<div class="carte"><p class="date">Les fournisseurs aussi</p><p>La sécurité de la chaîne d'approvisionnement fait partie des mesures : vos clients régulés vous la demanderont.</p></div>
+<div class="carte"><p class="date">Un référentiel existe</p><p>L'ANSSI publie le Référentiel Cyber France (ReCyF) pour décliner les objectifs de sécurité.</p></div>
+</div>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="couvre">
+<h2 id="couvre">Ce que Plisur couvre, et ce qui reste à faire</h2>
+<p class="chapo">Aucun logiciel ne rend une organisation « conforme ». Plisur aide à répondre aux objectifs qui concernent les échanges de fichiers, et dit ce qu'il ne fait pas.</p>
+<div class="defile">
+<table>
+<caption>Objectifs de sécurité appliqués aux échanges de fichiers avec les partenaires</caption>
+<thead><tr><th scope="col">Objectif</th><th scope="col">Ce que fait Plisur</th><th scope="col">Ce qui reste à vous</th></tr></thead>
+<tbody>
+<tr><th scope="row">Confidentialité des données</th><td>Chiffre chaque fichier à la réception pour son destinataire ; le serveur n'a aucune clé.</td><td>Garder les clés des destinataires sur leurs postes, et le kit de récupération à part.</td></tr>
+<tr><th scope="row">Contrôle des accès</th><td>Un compte par partenaire, clé SSH uniquement, dépôt seul ou lecture seule, révocation immédiate.</td><td>Retirer les comptes des partenaires qui partent.</td></tr>
+<tr><th scope="row">Traçabilité</th><td>Accusé de réception signé et journal chaîné pour chaque dépôt et chaque remise.</td><td>Conserver les accusés selon votre politique d'archivage.</td></tr>
+<tr><th scope="row">Chaîne d'approvisionnement</th><td>Code ouvert ; chaque version publiée avec sa nomenclature logicielle (SPDX), la provenance attestée de chaque fichier et une signature.</td><td>Mettre à jour le serveur quand un avis de sécurité le demande.</td></tr>
+<tr><th scope="row">Cryptographie à jour</th><td>Échange de clés et chiffrement post-quantiques hybrides (ML-KEM), refus des algorithmes faibles.</td><td>Utiliser des clients SFTP récents (<a href="/post_quantique.html#clients">liste mesurée</a>).</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="infogerant">
+<div class="encart">
+<h2 id="infogerant">Vous êtes un infogérant ?</h2>
+<p>Plisur est libre : installez-le chez vos clients. Ils y gagnent des fichiers stockés que personne ne peut lire sur le serveur, pas même vous. Pour qu'un administrateur du serveur ne puisse jamais voir un fichier, même pendant son arrivée, leurs partenaires déposent avec le client Plisur.</p>
+<div class="boutons"><a class="btn btn-p" href="/telecharger.html">Télécharger</a><a class="btn" href="https://github.com/{depot}/issues">Poser une question</a></div>
+</div>
+<p class="sources">Sources : loi Résilience (Parlement, 15/12/2026), ANSSI, cyber.gouv.fr. Cette page n'est pas un conseil juridique.</p>
+</section>

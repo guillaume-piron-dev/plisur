@@ -1,0 +1,41 @@
+[Unit]
+Description=Plisur : tournée du facteur (remise, accusés signés, journal chaîné)
+Documentation=file:///usr/share/doc/plisur/copyright
+After=local-fs.target
+ConditionPathExists=/etc/plisur/facteur/cle_accuses
+
+[Service]
+Type=oneshot
+User=plisur-facteur
+Group=plisur-facteur
+ExecStart=/usr/libexec/plisur/plisur-facteur tournee
+LoadCredential=cle_accuses:/etc/plisur/facteur/cle_accuses
+UMask=0027
+# Sans réseau (doc 04, D5) et le système en lecture seule, sauf les boîtes des comptes et le journal.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+ProtectSystem=strict
+ReadWritePaths=/srv/plisur/comptes /var/lib/plisur/journal
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+ProcSubset=pid
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged @resources

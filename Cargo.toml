@@ -1,0 +1,33 @@
+[workspace]
+resolver = "3"
+members = ["crates/plisur_protocole", "crates/plisur_signature", "crates/plisur_sftp", "crates/plisur_stockage", "crates/plisur_serveur", "crates/plisur_admin", "crates/plisur_facteur", "crates/plisur_client", "crates/plisur_interface", "crates/plisur_dpapi", "xtask"]
+
+[workspace.package]
+edition = "2024"
+rust-version = "1.89"
+license = "AGPL-3.0-or-later"
+authors = ["Guillaume Piron (Untelec)"]
+publish = false
+
+# Règles du projet (CLAUDE.md, EXG-16, EXG-20) : aucune panique possible sur une entrée externe.
+[workspace.lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+# `cargo fuzz` compile avec `--cfg fuzzing` : les points d'entrée des cibles (`plisur_client::pour_le_fuzzing`).
+# `curve25519_dalek_backend` : le moteur de curve25519-dalek, exigé série par plisur_signature (#16).
+unexpected_cfgs = { level = "warn", check-cfg = [
+    "cfg(fuzzing)",
+    'cfg(curve25519_dalek_backend, values("serial", "fiat", "simd", "unstable_avx512"))',
+] }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+arithmetic_side_effects = "deny"
+cast_possible_truncation = "deny"
+
+[profile.release]
+overflow-checks = true
+panic = "abort"

@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Installeur Windows de Plisur (WiX 5, licence MS-RL) : par utilisateur, sans droits d'administrateur.
+  - Programmes dans %LOCALAPPDATA%\Programs\Plisur ; raccourci dans le menu Démarrer ; `plisur` ajouté au PATH de
+    l'utilisateur.
+  - L'identité, les contacts et les reçus vivent ailleurs (%APPDATA%\Plisur) : aucun composant de l'installeur ne les
+    touche, ni à la mise à jour ni à la désinstallation.
+  - Aucune vérification de mise à jour : Plisur ne contacte rien tant qu'on ne lui a pas donné de serveur.
+  Construit par installeur/windows/construire.ps1 (version tirée de Cargo.toml).
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="Plisur"
+           Manufacturer="Untelec (Guillaume Piron)"
+           Version="$(var.Version)"
+           UpgradeCode="B96DA299-1F8D-4736-A361-82250875FBB4"
+           Scope="perUser"
+           Language="1036"
+           Compressed="yes">
+    <SummaryInformation Description="Plisur : transfert de fichiers chiffré de bout en bout, post-quantique" />
+    <MajorUpgrade DowngradeErrorMessage="Une version plus récente de Plisur est déjà installée." />
+    <MediaTemplate EmbedCab="yes" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/guillaume-piron-dev/plisur" />
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <!-- L'icône de Plisur dans « Applications installées » et sur le raccourci (marque/ico/plisur.ico). -->
+    <Icon Id="plisur.ico" SourceFile="$(var.Racine)\marque\ico\plisur.ico" />
+    <Property Id="ARPPRODUCTICON" Value="plisur.ico" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="DossierProgrammes" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Plisur" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <ComponentGroup Id="Programmes" Directory="INSTALLFOLDER">
+      <Component Id="Interface" Guid="90104D51-C83D-4ADB-9DD4-6006D5D358BE">
+        <File Id="PlisurInterface" Source="$(var.Binaires)\plisur-interface.exe" />
+        <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="interface" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFolder Id="RetirerProgrammes" Directory="DossierProgrammes" On="uninstall" />
+        <RemoveFolder Id="RetirerPlisur" On="uninstall" />
+      </Component>
+      <Component Id="LigneDeCommande" Guid="34FD9B94-9B8D-41D6-BF93-0D20532C0F9B">
+        <File Id="Plisur" Source="$(var.Binaires)\plisur.exe" />
+        <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="ligne_de_commande" Type="integer" Value="1" KeyPath="yes" />
+        <Environment Id="CheminPlisur" Name="PATH" Value="[INSTALLFOLDER]" Action="set" Part="last" System="no" Permanent="no" />
+      </Component>
+      <Component Id="Agent" Guid="EE94E252-900D-49DF-8801-3BBD847BCB56">
+        <File Id="PlisurAgent" Source="$(var.Binaires)\plisur-agent.exe" />
+        <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="agent" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="ServeurMcp" Guid="71071C42-41C0-4AA3-AB8E-6B3D25B593C6">
+        <File Id="PlisurMcp" Source="$(var.Binaires)\plisur-mcp.exe" />
+        <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="mcp" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Licence" Guid="3D27D915-F7EB-4902-A727-5589E5C09736">
+        <File Id="LicenceAgpl" Source="$(var.Racine)\LICENSE" Name="LICENCE_AGPL-3.0.txt" />
+        <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="licence" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Raccourci" Guid="A4950D92-E7AB-4AC3-873D-4DD8C4D9A05F">
+        <Shortcut Id="RaccourciMenu" Directory="ProgramMenuFolder" Name="Plisur" Description="Envoyer et recevoir des fichiers chiffrés"
+                  Target="[INSTALLFOLDER]plisur-interface.exe" WorkingDirectory="INSTALLFOLDER" Icon="plisur.ico" />
+        <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="raccourci" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Plisur" Title="Plisur" Level="1">
+      <ComponentGroupRef Id="Programmes" />
+    </Feature>
+  </Package>
+</Wix>

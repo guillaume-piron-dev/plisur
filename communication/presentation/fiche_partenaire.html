@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Fiche partenaire</title>
+<style>
+  @font-face { font-family: "Inter"; src: local("Inter"); }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 794px; height: 1123px; background: #fff; }
+  body { font-family: "Inter", sans-serif; color: #1f1a3a; padding: 56px 60px 0; position: relative; }
+  .etiquette { color: #b4426a; font-weight: 600; font-size: 12.5px; letter-spacing: .04em; }
+  h1 { font-family: "Inter Display", "Inter", sans-serif; font-size: 27px; font-weight: 700; margin-top: 4px; line-height: 1.15; width: 600px; }
+  .pour { color: #645f7a; font-size: 13.5px; margin-top: 10px; }
+  .medaillon { position: absolute; top: 56px; right: 60px; width: 56px; height: 56px; border-radius: 50%; }
+  .serveur { background: #f2eff8; border-radius: 12px; padding: 16px 18px; margin-top: 22px; display: grid; grid-template-columns: 1fr 230px; row-gap: 14px; }
+  .serveur .titre { color: #645f7a; font-size: 11px; font-weight: 600; letter-spacing: .03em; }
+  .mono { font-family: "DejaVu Sans Mono", monospace; font-size: 12.5px; margin-top: 3px; }
+  .large { grid-column: 1 / 3; }
+  h2 { font-size: 16.5px; font-weight: 700; margin-top: 22px; }
+  ol { list-style: none; margin-top: 10px; }
+  li { display: grid; grid-template-columns: 38px 1fr; font-size: 13.5px; line-height: 1.5; margin-bottom: 12px; }
+  li .n { width: 26px; height: 26px; border-radius: 50%; background: #ece7f6; color: #4b2a7b; font-weight: 700; font-size: 12.5px; display: flex; align-items: center; justify-content: center; margin-top: 1px; }
+  li b, p b { font-weight: 600; }
+  code { font-family: "DejaVu Sans Mono", monospace; font-size: 12px; }
+  p.bloque { font-size: 13.5px; line-height: 1.45; margin-top: 9px; }
+  .pied { position: absolute; left: 60px; right: 60px; bottom: 48px; border-top: 1px solid #ddd8e8; padding-top: 14px; display: flex; justify-content: space-between; color: #645f7a; font-size: 12px; }
+</style>
+</head>
+<body>
+  <img class="medaillon" src="../gardien/gardien_medaillon_1024.png" alt="">
+  <div class="etiquette">FICHE PARTENAIRE</div>
+  <h1>Déposer des fichiers chez Transports Martin</h1>
+  <div class="pour">Pour Atelier Dupont · remise le 12/01/2027 · une page, à garder près du poste</div>
+
+  <div class="serveur">
+    <div><div class="titre">ADRESSE DU SERVEUR</div><div class="mono">sftp.transports-martin.example, port 22</div></div>
+    <div><div class="titre">VOTRE COMPTE</div><div class="mono">atelier-dupont</div></div>
+    <div class="large"><div class="titre">EMPREINTE DU SERVEUR (À COMPARER À LA PREMIÈRE CONNEXION)</div>
+      <div class="mono">SHA256:Qm4b7Xz2Lr9TcVh3KdN8pWs1EyF6uJaGo5iRtYqZk0M</div></div>
+  </div>
+
+  <h2>Une fois, au début</h2>
+  <ol>
+    <li><span class="n">1</span><span><b>Créez une clé SSH Ed25519</b> sur le poste qui dépose (WinSCP : PuTTYgen, type EdDSA ; ailleurs : <code>ssh-keygen -t ed25519</code>). Envoyez seulement la partie publique à it@transports-martin.example. Pas de mot de passe : le serveur n'en accepte aucun.</span></li>
+    <li><span class="n">2</span><span><b>Vérifiez l'empreinte</b> à la première connexion : si elle ne correspond pas à celle ci-dessus, n'envoyez rien et appelez Transports Martin.</span></li>
+    <li><span class="n">3</span><span><b>Utilisez un logiciel récent.</b> Le serveur n'accepte que l'échange de clés post-quantique : WinSCP 6.5 ou plus récent, ou OpenSSH 9.0 ou plus récent, sauf l'OpenSSH 9.5 livré avec Windows : prenez WinSCP.</span></li>
+  </ol>
+
+  <h2>À chaque envoi</h2>
+  <ol>
+    <li><span class="n">4</span><span><b>Déposez dans <code>/envoyer/comptabilite/</code>.</b> Ce dossier est en écriture seule : vous ne voyez ni les fichiers des autres, ni ceux déjà remis. Vos scripts automatiques fonctionnent de la même façon.</span></li>
+    <li><span class="n">5</span><span><b>Le fichier est chiffré dès son arrivée</b>, pour la comptabilité de Transports Martin seulement. Une fois déposé, le serveur lui-même ne peut plus le lire.</span></li>
+    <li><span class="n">6</span><span><b>Récupérez votre accusé de réception</b> dans <code>/accuses/</code> : signé par le serveur, il prouve qu'un dépôt de votre compte a été remis, et quand. Notez l'heure de chaque dépôt pour les relier.</span></li>
+  </ol>
+
+  <h2>Si ça bloque</h2>
+  <p class="bloque"><b>« no matching key exchange method found »</b> ou <b>« Unable to exchange encryption keys »</b> : votre logiciel est trop ancien, voir l'étape 3.</p>
+  <p class="bloque"><b>« Permission denied (publickey) »</b> : votre clé n'est pas encore enregistrée, ou ce n'est pas la bonne.</p>
+  <p class="bloque"><b>La clé du serveur a changé</b> (« REMOTE HOST IDENTIFICATION HAS CHANGED ») : arrêtez, et appelez Transports Martin.</p>
+
+  <div class="pied"><span>Contact : it@transports-martin.example · Fiche remise par l'administrateur du serveur</span><span>Plisur, logiciel libre</span></div>
+</body>
+</html>

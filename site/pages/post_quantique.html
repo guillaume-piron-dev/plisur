@@ -1,0 +1,53 @@
+<!--meta {"titre": "SFTP post-quantique (ML-KEM) : pourquoi maintenant | Plisur", "description": "L'ANSSI vise le post-quantique pour qualifier les produits dès 2027. Plisur l'utilise déjà, pour la connexion SFTP comme pour le stockage.", "menu": "post_quantique"}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Chiffrement post-quantique</p>
+<h1>SFTP post-quantique : pourquoi maintenant</h1>
+<p class="chapo">Un fichier intercepté aujourd'hui peut être stocké et lu plus tard, le jour où un ordinateur quantique saura casser les échanges de clés classiques. Les fichiers qu'une entreprise échange (paie, plans, contrats) restent souvent sensibles bien plus longtemps que ça.</p>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="calendrier">
+<div class="large">
+<h2 id="calendrier">Le calendrier, en quatre repères</h2>
+<div class="cartes">
+<div class="carte"><p class="date">Avril 2025</p><p>OpenSSH 10 utilise par défaut l'échange de clés hybride post-quantique mlkem768x25519.</p></div>
+<div class="carte"><p class="date">2027</p><p>L'ANSSI vise des obligations post-quantiques pour qu'un produit de sécurité entre en qualification.</p></div>
+<div class="carte"><p class="date">2030</p><p>Selon l'ANSSI, il ne sera plus raisonnable d'acheter un produit sans cryptographie post-quantique.</p></div>
+<div class="carte"><p class="date">Hybride, toujours</p><p>L'ANSSI insiste sur l'hybridation : un algorithme post-quantique associé à un algorithme classique éprouvé.</p></div>
+</div>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="deux">
+<h2 id="deux">Plisur protège deux moments, pas un seul</h2>
+<p class="chapo">La plupart des serveurs SFTP ne protègent que le trajet. Plisur protège aussi le fichier une fois arrivé.</p>
+<div class="defile">
+<table>
+<caption>Ce que Plisur chiffre, et avec quoi</caption>
+<thead><tr><th scope="col">Moment</th><th scope="col">Ce que fait Plisur</th><th scope="col">Si l'algorithme post-quantique tombait un jour</th></tr></thead>
+<tbody>
+<tr><th scope="row">Le trajet (connexion SFTP)</th><td>Échange de clés mlkem768x25519-sha256 (ML-KEM-768 + X25519), ou sntrup761x25519. Rien d'autre n'est accepté par défaut.</td><td>X25519 protège encore : il faut casser les deux.</td></tr>
+<tr><th scope="row">Le fichier stocké</th><td>Chiffré dès sa réception pour la clé post-quantique hybride de son destinataire (format age, ML-KEM-768 + X25519). Le serveur ne détient aucune clé.</td><td>Même chose : la partie classique reste.</td></tr>
+<tr><th scope="row">La preuve de remise</th><td>Accusé signé deux fois, Ed25519 et ML-DSA-65 ; les deux signatures sont exigées.</td><td>La signature classique reste valable.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="clients">
+<div class="large">
+<h2 id="clients">Et vos partenaires ?</h2>
+<p class="chapo">La plupart n'ont rien à faire, sinon garder leur logiciel à jour. Pour un partenaire qui ne peut vraiment pas, l'administrateur peut ouvrir un accès classique pour ce seul compte, sur un port séparé ; ses dépôts sont alors marqués « transport classique ».</p>
+{clients}
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="secrets">
+<div class="encart">
+<h2 id="secrets">Vos fichiers seront-ils encore secrets en 2035 ?</h2>
+<p>Plisur chiffre en post-quantique dès aujourd'hui, sur le trajet comme sur le disque. Il est libre, et s'installe chez vous.</p>
+<div class="boutons"><a class="btn btn-p" href="/telecharger.html">Télécharger</a><a class="btn" href="https://github.com/{depot}/issues">Poser une question</a></div>
+</div>
+<p class="sources">Sources : ANSSI, FAQ sur la cryptographie post-quantique et recommandations « Transition post-quantique de SSH » (cyber.gouv.fr) ; openssh.org/pq.html. Clients mesurés sur un vrai serveur Plisur en décembre 2026 (dossier technique, doc 17). Les noms des logiciels cités appartiennent à leurs auteurs.</p>
+</section>

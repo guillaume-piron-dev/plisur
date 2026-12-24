@@ -1,0 +1,938 @@
+//! Tests d'écran (backend de test de Slint, sans fenêtre ni pilote graphique) : ce que voit et peut faire
+//! l'utilisateur, et ce que lit un lecteur d'écran. Ils tournent sur les trois systèmes, dans l'intégration continue.
+#![allow(
+    clippy::unwrap_used,
+    clippy::expect_used,
+    clippy::indexing_slicing,
+    clippy::panic,
+    clippy::arithmetic_side_effects,
+    missing_docs
+)]
+
+use std::collections::BTreeSet;
+use std::path::PathBuf;
+
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
+use plisur_client::envoi::Resume;
+use plisur_client::historique::Recu;
+use plisur_interface::{AccuseVu, ContactVu, FenetrePlisur, Vue, montrer};
+use slint::ComponentHandle as _;
+
+thread_local! {
+    /// La plateforme de test de Slint s'installe une fois par fil (chaque test a le sien).
+    static PRETE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+const BANDEAU: &str = "Reçu sans protection post-quantique : ";
+
+fn fenetre(v: &Vue) -> FenetrePlisur {
+    if !PRETE.replace(true) {
+        i_slint_backend_testing::init_no_event_loop();
+    }
+    let f = FenetrePlisur::new().unwrap();
+    // Une vraie taille : les listes ne créent que les lignes qu'elles montrent.
+    f.window().set_size(slint::LogicalSize::new(920.0, 620.0));
+    montrer(&f, v);
+    f
+}
+
+fn prete() -> Vue {
+    Vue {
+        nom: Some("Alice".into()),
+        empreinte: "12345 67890 12345 67890 12345 67890".into(),
+        serveur: "plisur.exemple.fr:22, compte alice".into(),
+        verifies: vec!["Bob".into(), "Cabinet Martin".into()],
+        a_verifier: 1,
+        contacts: vec![
+            ContactVu { nom: "Bob".into(), verifie: true, cle_changee: false },
+            ContactVu { nom: "Cabinet Martin".into(), verifie: true, cle_changee: false },
+            ContactVu { nom: "Carole".into(), verifie: false, cle_changee: false },
+        ],
+        cle_accuses: true,
+        ..Vue::default()
+    }
+}
+
+fn recu(i: u64, mode_a: bool, classique: bool) -> Recu {
+    Recu {
+        le: 1_798_000_000 + i,
+        chemin: PathBuf::from(format!("recu_{i}.pdf")),
+        de: "Cabinet Martin".into(),
+        taille: 1000 * i,
+        envoi: format!("{i:032x}"),
+        mode_a,
+        classique,
+    }
+}
+
+fn accuse(i: u64, classique: bool) -> AccuseVu {
+    AccuseVu {
+        envoi: format!("{i:032x}"),
+        fichier: format!("envoi_{i}.pdf"),
+        destinataire: "cabinet".into(),
+        deposes: 3,
+        remis: if i.is_multiple_of(2) { 3 } else { 1 },
+        classique,
+    }
+}
+
+fn envoi(i: u64, termine: bool) -> Resume {
+    Resume {
+        id: format!("{i:032x}"),
+        pour: "Cabinet Martin".into(),
+        nom: format!("envoi_{i}.pdf"),
+        taille: 2048 * i,
+        cree_le: 1_798_000_000 + i,
+        deposes: if termine { 3 } else { 1 },
+        morceaux: 3,
+        termine,
+    }
+}
+
+/// Tout ce qu'un écran peut montrer à la fois.
+fn pleine() -> Vue {
+    Vue {
+        recus: vec![recu(1, false, false), recu(2, true, true), recu(3, false, true)],
+        recus_illisibles: 1,
+        ouverts: BTreeSet::from([format!("{:032x}", 1)]),
+        accuses: vec![accuse(1, false), accuse(2, true)],
+        // Du plus récent au plus ancien : coupé, remis (accusé 2 : 3 sur 3), déposé (accusé 1 : 1 sur 3), sans accusé.
+        envois: vec![envoi(4, false), envoi(2, true), envoi(1, true), envoi(3, true)],
+        envois_illisibles: 1,
+        envoi_coupe: Some(format!("{:032x}", 4)),
+        kit_sur_le_poste: Some(PathBuf::from("/home/alice/.plisur/kit_de_recuperation.txt")),
+        dossier_recus: PathBuf::from("/home/alice/Documents/Plisur - reçus"),
+        ..prete()
+    }
+}
+
+// `from_root` cherche déjà parmi tous les descendants : un second `match_descendants` trouverait chaque élément une
+// fois par ancêtre.
+
+/// Les éléments sur lesquels on agit.
+fn actionnables(f: &FenetrePlisur) -> Vec<ElementHandle> {
+    ElementQuery::from_root(f)
+        .match_predicate(|e| {
+            matches!(
+                e.accessible_role(),
+                Some(
+                    AccessibleRole::Button
+                        | AccessibleRole::Checkbox
+                        | AccessibleRole::Combobox
+                        | AccessibleRole::Slider
+                        | AccessibleRole::Spinbox
+                        | AccessibleRole::Tab
+                        | AccessibleRole::TextInput
+                        | AccessibleRole::Switch
+                        | AccessibleRole::RadioButton
+                        | AccessibleRole::ListItem
+                )
+            )
+        })
+        .find_all()
+}
+
+fn libelles(f: &FenetrePlisur, debut: &str) -> Vec<String> {
+    let debut = debut.to_owned();
+    ElementQuery::from_root(f)
+        .match_predicate(move |e| e.accessible_label().is_some_and(|l| l.starts_with(debut.as_str())))
+        .find_all()
+        .into_iter()
+        .filter_map(|e| e.accessible_label().map(|l| l.to_string()))
+        .collect()
+}
+
+fn par_libelle(f: &FenetrePlisur, debut: &str) -> ElementHandle {
+    let debut = debut.to_owned();
+    ElementQuery::from_root(f)
+        .match_predicate(move |e| e.accessible_label().is_some_and(|l| l.starts_with(debut.as_str())))
+        .find_first()
+        .unwrap_or_else(|| panic!("aucun élément dont le libellé commence ainsi"))
+}
+
+fn sans_libelle(f: &FenetrePlisur, quoi: &str) {
+    let elements = actionnables(f);
+    assert!(!elements.is_empty(), "{quoi}");
+    for e in elements {
+        let libelle = e.accessible_label().unwrap_or_default();
+        assert!(!libelle.trim().is_empty(), "élément {:?} sans libellé accessible ({quoi})", e.accessible_role());
+    }
+}
+
+#[test]
+fn chaque_element_actionnable_a_un_libelle_accessible() {
+    let sans_identite = Vue::default();
+    let sans_serveur = Vue { serveur: String::new(), ..prete() };
+    let sans_contact = Vue { verifies: Vec::new(), contacts: Vec::new(), ..prete() };
+    for (n, v) in [sans_identite, sans_serveur, sans_contact, prete(), pleine()].into_iter().enumerate() {
+        let f = fenetre(&v);
+        f.set_en_cours(v.envoi_coupe.is_some());
+        for onglet in 0..6 {
+            f.set_onglet(onglet);
+            sans_libelle(&f, &format!("vue {n}, onglet {onglet}"));
+            // Avec une ligne choisie : le détail apparaît, et ses commandes doivent être nommées aussi, champ de copie
+            // ouvert compris.
+            f.set_recu_choisi(0);
+            f.set_envoi_choisi(0);
+            f.set_contact_detail(2);
+            f.set_enregistrement_ouvert(true);
+            f.set_export_ouvert(true);
+            f.set_rangement_ouvert(true);
+            sans_libelle(&f, &format!("vue {n}, onglet {onglet}, détail"));
+            f.set_export_ouvert(false);
+            f.set_rangement_ouvert(false);
+            f.set_recu_choisi(-1);
+            f.set_envoi_choisi(-1);
+            f.set_contact_detail(-1);
+            f.set_enregistrement_ouvert(false);
+        }
+    }
+}
+
+#[test]
+fn les_six_onglets_sont_nommes() {
+    let f = fenetre(&prete());
+    for titre in ["Envoyer", "Reçus", "Envoyés", "Accusés", "Contacts", "Clé et récupération"] {
+        par_libelle(&f, titre);
+    }
+}
+
+#[test]
+fn recus_en_tableau_nouveau_ou_ouvert_et_compte_des_nouveaux() {
+    let f = fenetre(&pleine());
+    // Deux nouveaux (recu_2, recu_3) : l'onglet les compte.
+    par_libelle(&f, "Reçus (2)");
+    f.set_onglet(1);
+    par_libelle(&f, "recu_3.pdf, de Cabinet Martin, reçu le ");
+    // Les lignes du tableau (les textes seuls, et ceux des autres onglets, n'ont pas « , de »).
+    let lignes: Vec<String> = libelles(&f, "recu_").into_iter().filter(|l| l.contains(", de ")).collect();
+    assert_eq!(lignes.len(), 3, "{lignes:?}");
+    assert!(lignes.iter().any(|l| l.starts_with("recu_3.pdf") && l.ends_with(", Nouveau")), "{lignes:?}");
+    assert!(lignes.iter().any(|l| l.starts_with("recu_1.pdf") && l.ends_with(", Ouvert")), "{lignes:?}");
+    // Heure du poste, sans « UTC ».
+    assert!(lignes.iter().all(|l| l.contains(" h ") && !l.contains("UTC")), "{lignes:?}");
+    // Tout ouvert : l'onglet ne compte plus rien.
+    let tout = (1..=3).map(|i| format!("{i:032x}")).collect();
+    montrer(&f, &Vue { ouverts: tout, ..pleine() });
+    assert!(libelles(&f, "Reçus (").is_empty());
+    par_libelle(&f, "Reçus");
+}
+
+#[test]
+fn recu_choisi_s_ouvre_s_affiche_ou_s_enregistre_ailleurs() {
+    let programme = Recu { chemin: PathBuf::from("mise_a_jour.exe"), ..recu(9, false, false) };
+    let f = fenetre(&Vue { recus: vec![recu(1, false, false), programme], ..pleine() });
+    f.set_onglet(1);
+    f.set_recu_choisi(1);
+    assert_eq!(par_libelle(&f, "Ouvrir le fichier avec son programme habituel").accessible_enabled(), Some(true));
+    assert!(libelles(&f, "Dossier où enregistrer la copie").is_empty(), "champ fermé au départ");
+    par_libelle(&f, "Enregistrer une copie déchiffrée dans un autre dossier").invoke_accessible_default_action();
+    assert!(f.get_enregistrement_ouvert());
+    assert_eq!(f.get_destination().as_str(), "/home/alice/Documents", "dossier proposé d'office");
+    let ici = par_libelle(&f, "Enregistrer la copie dans ce dossier");
+    assert_eq!(ici.accessible_enabled(), Some(true));
+    par_libelle(&f, "Dossier où enregistrer la copie").set_accessible_value("");
+    assert_eq!(ici.accessible_enabled(), Some(false), "pas sans dossier");
+    par_libelle(&f, "Annuler l'enregistrement").invoke_accessible_default_action();
+    assert!(!f.get_enregistrement_ouvert());
+    // Un programme reçu ne s'ouvre pas d'un clic, et l'écran dit pourquoi.
+    f.set_recu_choisi(0);
+    assert_eq!(par_libelle(&f, "Ouvrir le fichier avec son programme habituel").accessible_enabled(), Some(false));
+    par_libelle(&f, "Ce type de fichier peut lancer un programme");
+    assert_eq!(par_libelle(&f, "Afficher le fichier dans son dossier").accessible_enabled(), Some(true));
+    f.set_en_cours(true);
+    assert_eq!(par_libelle(&f, "Afficher le fichier dans son dossier").accessible_enabled(), Some(false));
+}
+
+#[test]
+fn envoyes_disent_coupe_depose_ou_remis() {
+    let f = fenetre(&pleine());
+    f.set_onglet(2);
+    par_libelle(&f, "1 état(s) d'envoi illisible(s)");
+    let lignes = |f: &FenetrePlisur, debut: &str| -> Vec<String> {
+        libelles(f, debut).into_iter().filter(|l| l.contains(", à ")).collect()
+    };
+    let l = lignes(&f, "envoi_");
+    assert_eq!(l.len(), 4, "{l:?}");
+    assert!(
+        l[0].starts_with("envoi_4.pdf, à Cabinet Martin, envoyé le ") && l[0].contains("Coupé : 1 morceau(x) sur 3"),
+        "{l:?}"
+    );
+    assert!(l[1].starts_with("envoi_2.pdf") && l[1].ends_with("Remis à cabinet : accusés signés vérifiés."), "{l:?}");
+    assert!(l[2].starts_with("envoi_1.pdf") && l[2].contains("Déposé ; 1 dépôt(s) sur 3 remis"), "{l:?}");
+    assert!(l[3].starts_with("envoi_3.pdf") && l[3].contains("« Relever les accusés »"), "{l:?}");
+    let liste = par_libelle(&f, "Fichiers envoyés : flèches haut et bas");
+    liste.invoke_accessible_increment_action();
+    liste.invoke_accessible_increment_action();
+    assert_eq!(f.get_envoi_choisi(), 1);
+    // Sans la clé du facteur, l'écran ne promet pas de preuve.
+    montrer(&f, &Vue { cle_accuses: false, accuses: Vec::new(), ..pleine() });
+    let l = lignes(&f, "envoi_2.pdf");
+    assert!(l.len() == 1 && l[0].contains("Sans la clé du facteur"), "{l:?}");
+    // Rien d'envoyé.
+    montrer(&f, &Vue { envois: Vec::new(), envois_illisibles: 0, ..pleine() });
+    par_libelle(&f, "Aucun envoi depuis ce poste");
+}
+
+#[test]
+fn cle_et_recuperation_disent_la_protection_et_le_kit() {
+    let f = fenetre(&Vue { cles_protegees: true, ..pleine() });
+    f.set_onglet(5);
+    par_libelle(&f, "Votre clé ne quitte jamais ce poste");
+    par_libelle(&f, "Clés protégées par Windows (DPAPI)");
+    par_libelle(&f, "Le kit est encore sur ce poste : /home/alice/.plisur/kit_de_recuperation.txt");
+    par_libelle(&f, "Afficher le fichier du kit dans son dossier");
+    let verifier = par_libelle(&f, "Vérifier que ce kit est bien le vôtre");
+    assert_eq!(verifier.accessible_enabled(), Some(false), "pas sans fichier");
+    par_libelle(&f, "Chemin de votre copie du kit").set_accessible_value("/media/cle/kit.txt");
+    assert_eq!(verifier.accessible_enabled(), Some(true));
+    // Kit rangé ailleurs : plus d'avis, et l'écran le dit.
+    montrer(&f, &Vue { kit_sur_le_poste: None, ..pleine() });
+    assert!(libelles(&f, "Le kit est encore sur ce poste").is_empty());
+    par_libelle(&f, "Le fichier du kit n'est plus sur ce poste");
+}
+
+#[test]
+fn chaque_recu_marque_a_son_bandeau_dans_la_liste_et_le_detail() {
+    let f = fenetre(&Vue { accuses: Vec::new(), ..pleine() });
+    f.set_onglet(1);
+    // Le plus récent en haut : recu_3 (D9, client), recu_2 (D9, sans le client), recu_1.
+    let liste = libelles(&f, BANDEAU);
+    assert_eq!(liste.len(), 2, "{liste:?}");
+    assert!(liste.iter().any(|l| l.starts_with(&format!("{BANDEAU}recu_3.pdf"))), "{liste:?}");
+    assert!(liste.iter().any(|l| l.starts_with(&format!("{BANDEAU}recu_2.pdf"))), "{liste:?}");
+    assert!(!liste.iter().any(|l| l.contains("recu_1.pdf")), "{liste:?}");
+
+    // Détail d'un reçu marqué : un bandeau de plus, avec ce que ça veut dire et quoi faire.
+    f.set_recu_choisi(1);
+    let avec_detail = libelles(&f, BANDEAU);
+    assert_eq!(avec_detail.len(), 3, "{avec_detail:?}");
+    par_libelle(&f, &format!("{BANDEAU}recu_2.pdf. Arrivé par une connexion SANS protection post-quantique"));
+    assert!(avec_detail.iter().any(|l| l.contains("demandez à l'expéditeur un client à jour")), "{avec_detail:?}");
+    f.set_recu_choisi(0);
+    par_libelle(&f, &format!("{BANDEAU}recu_3.pdf. Une partie est arrivée"));
+
+    // Détail d'un reçu ordinaire : pas de bandeau de détail.
+    f.set_recu_choisi(2);
+    assert_eq!(libelles(&f, BANDEAU).len(), 2);
+    par_libelle(&f, "Signature de l'expéditeur vérifiée.");
+}
+
+#[test]
+fn chaque_envoi_marque_a_son_bandeau_dans_les_accuses() {
+    let f = fenetre(&Vue { recus: Vec::new(), ..pleine() });
+    f.set_onglet(3);
+    let b = libelles(&f, BANDEAU);
+    assert_eq!(b.len(), 1, "{b:?}");
+    assert!(b[0].starts_with(&format!("{BANDEAU}envoi_2.pdf. Une partie a voyagé par la dérogation D9")), "{b:?}");
+    par_libelle(&f, "Remis à cabinet : 3 dépôt(s) sur 3");
+    par_libelle(&f, "En attente : 1 dépôt(s) sur 3 remis");
+}
+
+#[test]
+fn accuses_sans_cle_du_facteur_disent_quoi_faire() {
+    let f = fenetre(&Vue { cle_accuses: false, ..pleine() });
+    f.set_onglet(3);
+    par_libelle(&f, "Clé du facteur absente");
+    assert_eq!(par_libelle(&f, "Relever les accusés").accessible_enabled(), Some(false));
+    assert_eq!(par_libelle(&f, "Exporter les accusés signés").accessible_enabled(), Some(false));
+}
+
+#[test]
+fn export_des_accuses_dans_un_dossier_choisi() {
+    let f = fenetre(&pleine());
+    f.set_onglet(3);
+    let exporter = par_libelle(&f, "Exporter les accusés signés");
+    assert_eq!(exporter.accessible_enabled(), Some(true));
+    exporter.invoke_accessible_default_action();
+    assert!(f.get_export_ouvert());
+    assert_eq!(f.get_export_vers().as_str(), "/home/alice/Documents", "dossier proposé d'office");
+    par_libelle(&f, "L'export contient les accusés signés");
+    let ici = par_libelle(&f, "Exporter les accusés dans ce dossier");
+    assert_eq!(ici.accessible_enabled(), Some(true));
+    let dossier = tempfile::tempdir().unwrap();
+    plisur_interface::fichier_depose(&f, dossier.path());
+    assert_eq!((f.get_onglet(), f.get_export_vers().as_str()), (3, dossier.path().display().to_string().as_str()));
+    par_libelle(&f, "Annuler l'export des accusés").invoke_accessible_default_action();
+    assert!(!f.get_export_ouvert());
+    // Ranger : un seul des deux champs ouvert à la fois, et l'avertissement qui va avec.
+    par_libelle(&f, "Ranger les accusés : retirer du poste").invoke_accessible_default_action();
+    assert!(f.get_rangement_ouvert() && !f.get_export_ouvert());
+    par_libelle(&f, "Les accusés sont vos preuves");
+    let ranger = par_libelle(&f, "Ranger : retirer du poste les accusés de ces envois remis");
+    assert_eq!(ranger.accessible_enabled(), Some(true), "365 jours proposés");
+    par_libelle(&f, "Nombre de jours depuis la remise").set_accessible_value("");
+    assert_eq!(ranger.accessible_enabled(), Some(false));
+    par_libelle(&f, "Annuler le rangement").invoke_accessible_default_action();
+    assert!(!f.get_rangement_ouvert());
+    // Rien à exporter ni à ranger : les boutons restent éteints.
+    montrer(&f, &Vue { accuses: Vec::new(), ..pleine() });
+    assert_eq!(par_libelle(&f, "Exporter les accusés signés").accessible_enabled(), Some(false));
+    assert_eq!(par_libelle(&f, "Ranger les accusés : retirer du poste").accessible_enabled(), Some(false));
+}
+
+#[test]
+fn contact_a_verifier_montre_le_numero_et_la_saisie() {
+    let f = fenetre(&prete());
+    f.set_onglet(4);
+    par_libelle(&f, "Carole, À vérifier");
+    par_libelle(&f, "Bob, Vérifié");
+    f.set_contact_detail(2);
+    f.set_numero_contact("11111 22222".into());
+    par_libelle(&f, "11111 22222");
+    let bouton = par_libelle(&f, "Marquer ce contact vérifié");
+    assert_eq!(bouton.accessible_enabled(), Some(false), "pas sans numéro saisi");
+    par_libelle(&f, "Numéro de sécurité lu par votre contact").set_accessible_value("11111 22222");
+    assert_eq!(bouton.accessible_enabled(), Some(true));
+    // Un contact vérifié n'a plus de saisie.
+    f.set_contact_detail(0);
+    assert!(libelles(&f, "Marquer ce contact vérifié").is_empty());
+}
+
+#[test]
+fn envoyer_seulement_quand_tout_est_choisi() {
+    let f = fenetre(&prete());
+    let bouton = par_libelle(&f, "Envoyer :");
+    assert_eq!(bouton.accessible_enabled(), Some(false), "ni compte ni fichier");
+    par_libelle(&f, "Compte du destinataire").set_accessible_value("bob");
+    assert_eq!(bouton.accessible_enabled(), Some(false), "pas encore de fichier");
+    par_libelle(&f, "Chemin du fichier").set_accessible_value("/tmp/bilan.pdf");
+    assert_eq!(bouton.accessible_enabled(), Some(true));
+    assert_eq!(f.get_contact_choisi(), 0, "le premier contact vérifié est proposé");
+    // Le contact encore à vérifier n'est pas proposé, et l'écran dit pourquoi.
+    par_libelle(&f, "À vérifier avant de pouvoir leur envoyer : 1 contact(s).");
+    // Pendant un envoi, rien ne se relance.
+    f.set_en_cours(true);
+    assert_eq!(bouton.accessible_enabled(), Some(false));
+}
+
+#[test]
+fn sans_serveur_ni_contact_verifie_l_ecran_dit_quoi_faire() {
+    let f = fenetre(&Vue { serveur: String::new(), verifies: Vec::new(), a_verifier: 2, ..prete() });
+    par_libelle(&f, "Aucun serveur choisi");
+    par_libelle(&f, "Aucun contact vérifié");
+    assert_eq!(par_libelle(&f, "Envoyer :").accessible_enabled(), Some(false));
+    f.set_onglet(1);
+    assert_eq!(par_libelle(&f, "Relever maintenant").accessible_enabled(), Some(false));
+}
+
+#[test]
+fn premier_lancement_propose_de_creer_l_identite() {
+    let f = fenetre(&Vue::default());
+    let creer = par_libelle(&f, "Créer mon identité");
+    assert_eq!(creer.accessible_enabled(), Some(false), "pas sans nom");
+    par_libelle(&f, "Votre nom").set_accessible_value("Alice");
+    assert_eq!(creer.accessible_enabled(), Some(true));
+    assert!(libelles(&f, "Envoyer :").is_empty(), "pas d'envoi sans identité");
+    assert!(libelles(&f, "Reçus").is_empty(), "pas d'onglets sans identité");
+}
+
+#[test]
+fn message_d_erreur_lu_par_le_lecteur_d_ecran() {
+    let f = fenetre(&prete());
+    f.set_message_erreur(true);
+    f.set_message("aucun serveur choisi : plisur serveur choisir …".into());
+    par_libelle(&f, "aucun serveur choisi");
+}
+
+#[test]
+fn historique_illisible_signale() {
+    let f = fenetre(&pleine());
+    f.set_onglet(1);
+    par_libelle(&f, "1 ligne(s) de l'historique illisible(s)");
+}
+
+#[test]
+fn vue_et_envoi_sans_serveur_disent_quoi_faire() {
+    let t = tempfile::tempdir().unwrap();
+    let v = plisur_interface::vue(t.path()).unwrap();
+    assert!(v.nom.is_none() && v.recus.is_empty() && v.contacts.is_empty());
+    plisur_client::identite::Identite::creer(t.path(), "Alice").unwrap();
+    let v = plisur_interface::vue(t.path()).unwrap();
+    assert_eq!(v.nom.as_deref(), Some("Alice"));
+    assert!(v.serveur.is_empty() && v.verifies.is_empty() && !v.cle_accuses && v.accuses.is_empty());
+    let e = plisur_interface::envoyer(t.path(), "Bob", "bob", &t.path().join("x"), 1).unwrap_err().to_string();
+    assert!(!e.is_empty(), "{e}");
+    let e = plisur_interface::relever_recus(t.path(), &t.path().join("recus")).unwrap_err().to_string();
+    assert!(e.contains("aucun serveur choisi"), "{e}");
+}
+
+#[test]
+fn ajouter_verifier_et_enregistrer_une_carte_sur_le_poste() {
+    let alice = tempfile::tempdir().unwrap();
+    let bob = tempfile::tempdir().unwrap();
+    plisur_client::identite::Identite::creer(alice.path(), "Alice").unwrap();
+    plisur_client::identite::Identite::creer(bob.path(), "Cabinet Martin").unwrap();
+    let carte = plisur_interface::enregistrer_ma_carte(bob.path(), &bob.path().join("sortie")).unwrap();
+    assert_eq!(carte.file_name().unwrap(), "carte_plisur_Cabinet_Martin.txt");
+    let m = plisur_interface::ajouter_carte(alice.path(), &carte).unwrap();
+    assert!(m.contains("ajouté, pas encore vérifié"), "{m}");
+    let m = plisur_interface::ajouter_carte(alice.path(), &carte).unwrap();
+    assert!(m.contains("déjà connu"), "{m}");
+    let v = plisur_interface::vue(alice.path()).unwrap();
+    assert_eq!(v.contacts, vec![ContactVu { nom: "Cabinet Martin".into(), verifie: false, cle_changee: false }]);
+    assert!(plisur_interface::verifier_contact(alice.path(), "Cabinet Martin", "12345", 1).is_err());
+    let n = plisur_interface::numero(alice.path(), "Cabinet Martin").unwrap();
+    plisur_interface::verifier_contact(alice.path(), "Cabinet Martin", &n, 1).unwrap();
+    let v = plisur_interface::vue(alice.path()).unwrap();
+    assert_eq!(v.verifies, vec!["Cabinet Martin".to_owned()]);
+}
+
+#[test]
+fn listes_au_clavier_et_par_lecteur_d_ecran() {
+    let f = fenetre(&pleine());
+    f.set_onglet(1);
+    let liste = par_libelle(&f, "Fichiers reçus : flèches haut et bas");
+    assert_eq!(f.get_recu_choisi(), -1);
+    liste.invoke_accessible_increment_action();
+    assert_eq!(f.get_recu_choisi(), 0);
+    liste.invoke_accessible_increment_action();
+    liste.invoke_accessible_increment_action();
+    liste.invoke_accessible_increment_action();
+    assert_eq!(f.get_recu_choisi(), 2, "s'arrête au dernier");
+    liste.invoke_accessible_decrement_action();
+    assert_eq!(f.get_recu_choisi(), 1);
+    f.set_onglet(4);
+    let contacts = par_libelle(&f, "Contacts : flèches haut et bas");
+    contacts.invoke_accessible_increment_action();
+    assert_eq!(f.get_contact_detail(), 0);
+}
+
+thread_local! {
+    // Si vrai, `touche` avance aussi l'horloge de Slint d'une demi-seconde : les animations vont à leur terme.
+    static HORLOGE: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+/// Une touche pressée puis relâchée, puis les gestionnaires `changed` que la boucle d'événements passerait.
+fn touche(f: &FenetrePlisur, k: slint::platform::Key) {
+    let t: slint::SharedString = k.into();
+    f.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: t.clone() });
+    f.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: t });
+    slint::platform::update_timers_and_animations();
+    if HORLOGE.with(std::cell::Cell::get) {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(500));
+        slint::platform::update_timers_and_animations();
+    }
+}
+
+/// Tab jusqu'à ce que `focus` dise qu'une ligne de la liste a le focus ; échoue si Tab ne l'atteint jamais.
+fn tab_jusqu_a(f: &FenetrePlisur, focus: impl Fn(&FenetrePlisur) -> i32, quoi: &str) {
+    for _ in 0..60 {
+        if focus(f) >= 0 {
+            return;
+        }
+        touche(f, slint::platform::Key::Tab);
+    }
+    panic!("Tab n'atteint jamais la liste {quoi}");
+}
+
+/// La ligne de liste d'index `i` dont le libellé contient `contient`.
+fn ligne_de_liste(f: &FenetrePlisur, contient: &str, i: usize) -> ElementHandle {
+    let contient = contient.to_owned();
+    ElementQuery::from_root(f)
+        .match_predicate(move |e| {
+            e.accessible_role() == Some(AccessibleRole::ListItem)
+                && e.accessible_item_index() == Some(i)
+                && e.accessible_label().is_some_and(|l| l.contains(contient.as_str()))
+        })
+        .find_first()
+        .unwrap_or_else(|| panic!("aucune ligne {i} de cette liste"))
+}
+
+#[test]
+fn le_focus_suit_la_ligne_choisie_pour_le_lecteur_d_ecran() {
+    use slint::platform::Key;
+    // Le Narrateur lit ce qui a le focus : la flèche doit déplacer le focus, pas seulement la couleur (#47).
+    let f = fenetre(&pleine());
+    f.set_onglet(1);
+    tab_jusqu_a(&f, FenetrePlisur::get_recu_focus, "des reçus");
+    assert_eq!((f.get_recu_focus(), f.get_recu_choisi()), (0, 0), "la première ligne prend le focus et est choisie");
+    touche(&f, Key::DownArrow);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (1, 1), "le focus suit la flèche");
+    let l = ligne_de_liste(&f, ", reçu le ", 1);
+    assert_eq!((l.accessible_item_selected(), l.accessible_item_count()), (Some(true), Some(3)));
+    assert_eq!(ligne_de_liste(&f, ", reçu le ", 0).accessible_item_selected(), Some(false));
+    touche(&f, Key::DownArrow);
+    touche(&f, Key::DownArrow);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (2, 2), "s'arrête au dernier, le focus aussi");
+    touche(&f, Key::UpArrow);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (1, 1));
+    touche(&f, Key::Tab);
+    assert_eq!(f.get_recu_focus(), -1, "un seul Tab sort de la liste");
+    touche(&f, Key::Backtab);
+    assert_eq!((f.get_recu_focus(), f.get_recu_choisi()), (1, 1), "Maj+Tab revient sur la ligne choisie");
+    // Un clic choisit la ligne et lui donne le focus.
+    ligne_de_liste(&f, ", reçu le ", 2).mock_single_click(slint::platform::PointerEventButton::Left);
+    slint::platform::update_timers_and_animations();
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (2, 2));
+
+    f.set_onglet(2);
+    tab_jusqu_a(&f, FenetrePlisur::get_envoi_focus, "des envoyés");
+    touche(&f, Key::DownArrow);
+    assert_eq!((f.get_envoi_choisi(), f.get_envoi_focus()), (1, 1));
+    assert_eq!(ligne_de_liste(&f, ", envoyé le ", 1).accessible_item_count(), Some(4));
+
+    f.set_onglet(4);
+    tab_jusqu_a(&f, FenetrePlisur::get_contact_focus, "des contacts");
+    assert_eq!(f.get_contact_detail(), 0);
+    touche(&f, Key::DownArrow);
+    assert_eq!((f.get_contact_detail(), f.get_contact_focus()), (1, 1));
+}
+
+/// La liste des reçus elle-même (le cadre qui montre les lignes).
+fn liste_des_recus(f: &FenetrePlisur) -> ElementHandle {
+    ElementQuery::from_root(f)
+        .match_predicate(|e| {
+            e.accessible_role() == Some(AccessibleRole::List)
+                && e.accessible_label().is_some_and(|l| l.starts_with("Fichiers reçus"))
+        })
+        .find_first()
+        .expect("la liste des reçus")
+}
+
+/// La ligne `i` des reçus, créée comme à l'affichage, est entière dans le cadre de la liste.
+fn ligne_visible(f: &FenetrePlisur, i: usize) {
+    let (cadre, l) = (liste_des_recus(f), ligne_de_liste(f, ", reçu le ", i));
+    let (c, p) = (cadre.absolute_position(), l.absolute_position());
+    let haut_cadre = c.y - 0.5;
+    let bas_cadre = c.y + cadre.size().height + 0.5;
+    assert!(
+        p.y >= haut_cadre && p.y + l.size().height <= bas_cadre,
+        "ligne {i} hors de la vue : {} à {}, cadre {} à {}",
+        p.y,
+        p.y + l.size().height,
+        c.y,
+        c.y + cadre.size().height
+    );
+}
+
+#[test]
+fn liste_longue_la_ligne_choisie_defile_et_prend_le_focus() {
+    use slint::platform::Key;
+    // #54 : la liste ne crée que les lignes qu'elle montre ; avec 60 reçus, la flèche doit faire défiler la vue,
+    // et la ligne choisie, créée alors, prendre le focus (sinon le lecteur d'écran se tait).
+    let v = Vue { recus: (1..=60).map(|i| recu(i, false, false)).collect(), ..prete() };
+    let f = fenetre(&v);
+    f.set_onglet(1);
+    tab_jusqu_a(&f, FenetrePlisur::get_recu_focus, "des reçus");
+    for k in 1..=40usize {
+        touche(&f, Key::DownArrow);
+        ligne_visible(&f, k);
+        let k = i32::try_from(k).unwrap();
+        assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (k, k), "flèche vers le bas, ligne {k}");
+    }
+    touche(&f, Key::UpArrow);
+    ligne_visible(&f, 39);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (39, 39), "flèche vers le haut");
+    touche(&f, Key::End);
+    ligne_visible(&f, 59);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (59, 59), "Fin");
+    touche(&f, Key::Home);
+    ligne_visible(&f, 0);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (0, 0), "Début");
+    touche(&f, Key::PageDown);
+    let page = usize::try_from(f.get_recu_choisi()).unwrap();
+    assert!(page > 1, "Page suivante avance de plus d'une ligne ({page})");
+    ligne_visible(&f, page);
+    assert_eq!(f.get_recu_focus(), f.get_recu_choisi(), "Page suivante");
+    touche(&f, Key::PageUp);
+    ligne_visible(&f, 0);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus()), (0, 0), "Page précédente");
+}
+
+#[test]
+fn focus_rendu_au_contact_accuses_au_clavier_et_messages_annonces() {
+    use slint::platform::Key;
+    let f = fenetre(&pleine());
+    // Après « Marquer vérifié » ou « Ajouter la carte » réussis, le programme demande le focus pour le contact choisi.
+    f.set_onglet(4);
+    f.set_contact_detail(2);
+    f.set_focus_contact_voulu(true);
+    slint::platform::update_timers_and_animations();
+    let _ = ligne_de_liste(&f, "Carole", 2);
+    slint::platform::update_timers_and_animations();
+    assert_eq!((f.get_contact_focus(), f.get_focus_contact_voulu()), (2, false));
+    // Le focus quitte la liste ; la liste est remplacée (l'écran rafraîchi après l'action) : le contact le reprend.
+    touche(&f, Key::Tab);
+    assert_eq!(f.get_contact_focus(), -1);
+    montrer(&f, &pleine());
+    f.set_focus_contact_voulu(true);
+    slint::platform::update_timers_and_animations();
+    let _ = ligne_de_liste(&f, "Carole", 2); // les lignes se recréent quand l'écran les parcourt
+    slint::platform::update_timers_and_animations();
+    assert_eq!(
+        (f.get_contact_focus(), f.get_focus_contact_voulu()),
+        (2, false),
+        "le focus ne tombe pas sur la fenêtre"
+    );
+
+    // Les accusés : une vraie liste, parcourue au clavier comme les autres.
+    f.set_onglet(3);
+    par_libelle(&f, "Accusés : flèches haut et bas pour parcourir");
+    tab_jusqu_a(&f, FenetrePlisur::get_accuse_focus, "des accusés");
+    assert_eq!(f.get_accuse_choisi(), 0);
+    touche(&f, Key::DownArrow);
+    assert_eq!((f.get_accuse_choisi(), f.get_accuse_focus()), (1, 1));
+    let l = ligne_de_liste(&f, "envoi_2.pdf, Remis à cabinet", 1);
+    assert_eq!((l.accessible_item_selected(), l.accessible_item_count()), (Some(true), Some(2)));
+
+    // Messages d'état et avis de connexion lente : régions « live », lues d'elles-mêmes quand elles changent.
+    f.set_message("Contact « Dora » ajouté".into());
+    f.set_avis_lent("Connexion lente : branchez un câble".into());
+    for debut in ["Contact « Dora » ajouté", "Connexion lente : branchez un câble"] {
+        let e = par_libelle(&f, debut);
+        assert_eq!(format!("{:?}", e.accessible_live_region()), "Some(Polite)", "{debut}");
+    }
+}
+
+#[test]
+fn fichier_glisse_sur_la_fenetre() {
+    let f = fenetre(&prete());
+    f.set_onglet(1);
+    plisur_interface::fichier_depose(&f, std::path::Path::new("/tmp/bilan.pdf"));
+    assert_eq!((f.get_onglet(), f.get_fichier().as_str()), (0, "/tmp/bilan.pdf"));
+    f.set_onglet(4);
+    plisur_interface::fichier_depose(&f, std::path::Path::new("/tmp/carte_plisur_Bob.txt"));
+    assert_eq!((f.get_onglet(), f.get_carte_a_ajouter().as_str()), (4, "/tmp/carte_plisur_Bob.txt"));
+    assert_eq!(f.get_fichier().as_str(), "/tmp/bilan.pdf", "le fichier à envoyer ne change pas");
+    f.set_onglet(5);
+    plisur_interface::fichier_depose(&f, std::path::Path::new("/media/cle/kit.txt"));
+    assert_eq!((f.get_onglet(), f.get_kit_a_verifier().as_str()), (5, "/media/cle/kit.txt"));
+    // Sur Reçus, champ de copie ouvert : le dossier du fichier lâché devient la destination.
+    let dossier = tempfile::tempdir().unwrap();
+    let dedans = dossier.path().join("note.txt");
+    std::fs::write(&dedans, "x").unwrap();
+    f.set_onglet(1);
+    f.set_enregistrement_ouvert(true);
+    plisur_interface::fichier_depose(&f, &dedans);
+    assert_eq!(f.get_destination().as_str(), dossier.path().display().to_string());
+    plisur_interface::fichier_depose(&f, dossier.path());
+    assert_eq!((f.get_onglet(), f.get_destination().as_str()), (1, dossier.path().display().to_string().as_str()));
+    assert_eq!(f.get_fichier().as_str(), "/tmp/bilan.pdf");
+}
+
+#[test]
+fn theme_sombre_et_clair_imposes_sans_perdre_un_libelle() {
+    for theme in ["sombre", "clair"] {
+        let f = fenetre(&pleine());
+        f.invoke_imposer_theme(theme.into());
+        for onglet in 0..6 {
+            f.set_onglet(onglet);
+            sans_libelle(&f, &format!("thème {theme}, onglet {onglet}"));
+        }
+        f.set_onglet(1);
+        assert_eq!(libelles(&f, BANDEAU).len(), 2, "thème {theme} : bandeaux présents");
+    }
+}
+
+#[test]
+fn copie_ouverture_et_kit_sur_le_poste() {
+    let t = tempfile::tempdir().unwrap();
+    let alice = t.path().join("alice");
+    plisur_client::identite::Identite::creer(&alice, "Alice").unwrap();
+    let v = plisur_interface::vue(&alice).unwrap();
+    let kit = alice.join(plisur_client::kit::FICHIER);
+    assert_eq!(v.kit_sur_le_poste.as_deref(), Some(kit.as_path()), "le kit né avec l'identité est signalé");
+    assert_eq!(v.cles_protegees, cfg!(windows));
+    assert!(v.envois.is_empty() && v.envois_illisibles == 0);
+    assert!(plisur_interface::ranger_accuses(&alice, "un an").unwrap_err().to_string().contains("nombre de jours"));
+    let m = plisur_interface::verifier_kit(&alice, &kit).unwrap();
+    assert!(m.starts_with("Kit valide : il appartient à « Alice »"), "{m}");
+    let bob = t.path().join("bob");
+    plisur_client::identite::Identite::creer(&bob, "Bob").unwrap();
+    assert!(plisur_interface::verifier_kit(&alice, &bob.join(plisur_client::kit::FICHIER)).is_err(), "pas le sien");
+
+    // Copie ailleurs : jamais d'écrasement.
+    let recu = t.path().join("bilan, 2026.pdf");
+    std::fs::write(&recu, "contenu").unwrap();
+    let vers = t.path().join("classeur");
+    assert!(plisur_interface::enregistrer_copie(&recu, &vers).is_err(), "dossier absent");
+    std::fs::create_dir(&vers).unwrap();
+    let c1 = plisur_interface::enregistrer_copie(&recu, &vers).unwrap();
+    let c2 = plisur_interface::enregistrer_copie(&recu, &vers).unwrap();
+    assert_eq!((c1, c2.clone()), (vers.join("bilan, 2026.pdf"), vers.join("bilan, 2026 (2).pdf")));
+    assert_eq!(std::fs::read_to_string(c2).unwrap(), "contenu");
+    let restes: Vec<_> = std::fs::read_dir(&vers).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert_eq!(restes.len(), 2, "aucune copie provisoire laissée : {restes:?}");
+    #[cfg(windows)]
+    {
+        let mut flux = vers.join("bilan, 2026.pdf").into_os_string();
+        flux.push(":Zone.Identifier");
+        assert!(
+            std::fs::read_to_string(flux).unwrap().contains("ZoneId=3"),
+            "la copie garde la marque « venu d'Internet »"
+        );
+    }
+    assert!(plisur_interface::enregistrer_copie(&t.path().join("absent.pdf"), &vers).is_err());
+
+    // Ouvrir : rien n'est lancé pour un fichier absent, un dossier ou un programme.
+    let absent = plisur_interface::ouvrir_avec_le_systeme(&t.path().join("absent.pdf"), false).unwrap_err();
+    assert!(absent.to_string().contains("introuvable"), "{absent}");
+    assert!(plisur_interface::ouvrir_avec_le_systeme(&vers, false).is_err());
+    let programme = t.path().join("Facture.PDF.exe");
+    std::fs::write(&programme, "MZ").unwrap();
+    let e = plisur_interface::ouvrir_avec_le_systeme(&programme, false).unwrap_err().to_string();
+    assert!(e.contains("peut lancer un programme"), "{e}");
+    for (nom, lance) in
+        [("a.exe", true), ("b.LNK", true), ("c.ps1", true), ("d.sh", true), ("e.pdf", false), ("f", false)]
+    {
+        assert_eq!(plisur_interface::peut_lancer_un_programme(nom), lance, "{nom}");
+    }
+
+    // La commande, sans shell ; sous Windows, le chemin entre guillemets (une virgule ne le coupe pas).
+    let l = plisur_interface::lancement(&recu, false).unwrap();
+    let d = plisur_interface::lancement(&recu, true).unwrap();
+    if cfg!(windows) {
+        assert!(l.programme.ends_with("explorer.exe") && l.programme.is_absolute());
+        assert_eq!(l.arguments, vec![std::ffi::OsString::from(format!("\"{}\"", recu.display()))]);
+        assert_eq!(d.arguments, vec![std::ffi::OsString::from(format!("/select,\"{}\"", recu.display()))]);
+    } else if cfg!(target_os = "macos") {
+        assert_eq!(d.arguments.first().map(std::ffi::OsString::as_os_str), Some(std::ffi::OsStr::new("-R")));
+    } else {
+        assert_eq!(
+            (l.programme.as_os_str(), l.arguments.clone()),
+            (std::ffi::OsStr::new("xdg-open"), vec![recu.clone().into_os_string()])
+        );
+        assert_eq!(d.arguments, vec![t.path().as_os_str().to_owned()]);
+    }
+    assert!(plisur_interface::lancement(std::path::Path::new("relatif.pdf"), false).is_err());
+}
+
+/// La ligne `i` de la liste dont le libellé commence par `liste` est entière dans la vue de cette liste.
+fn ligne_visible_dans(f: &FenetrePlisur, liste: &str, i: usize) {
+    let nom = liste.to_owned();
+    let cadre = ElementQuery::from_root(f)
+        .match_predicate(move |e| {
+            e.accessible_role() == Some(AccessibleRole::List)
+                && e.accessible_label().is_some_and(|l| l.starts_with(&nom))
+        })
+        .find_first()
+        .unwrap_or_else(|| panic!("aucune liste « {liste} »"));
+    let l = cadre
+        .query_descendants()
+        .match_predicate(move |e| {
+            e.accessible_role() == Some(AccessibleRole::ListItem) && e.accessible_item_index() == Some(i)
+        })
+        .find_first()
+        .unwrap_or_else(|| panic!("{liste} : aucune ligne {i}"));
+    let (c, p) = (cadre.absolute_position(), l.absolute_position());
+    assert!(
+        p.y >= c.y - 0.5 && p.y + l.size().height <= c.y + cadre.size().height + 0.5,
+        "{liste} : ligne {i} hors de la vue : {} à {}, cadre {} à {}",
+        p.y,
+        p.y + l.size().height,
+        c.y,
+        c.y + cadre.size().height
+    );
+}
+
+/// #54, pour une liste de `n` lignes : flèches, Début, Fin et pages font défiler la vue vers la ligne choisie, qui
+/// prend le focus (la liste ne crée que les lignes qu'elle montre ; sans focus, le lecteur d'écran se tait).
+fn liste_longue_au_clavier(
+    f: &FenetrePlisur,
+    liste: &str,
+    n: usize,
+    choisi: fn(&FenetrePlisur) -> i32,
+    focus: fn(&FenetrePlisur) -> i32,
+) {
+    use slint::platform::Key;
+    tab_jusqu_a(f, focus, liste);
+    let attendu = |k: usize| -> (i32, i32) { (i32::try_from(k).unwrap(), i32::try_from(k).unwrap()) };
+    for k in 1..=40usize {
+        touche(f, Key::DownArrow);
+        ligne_visible_dans(f, liste, k);
+        assert_eq!((choisi(f), focus(f)), attendu(k), "{liste} : flèche vers le bas, ligne {k}");
+    }
+    touche(f, Key::UpArrow);
+    ligne_visible_dans(f, liste, 39);
+    assert_eq!((choisi(f), focus(f)), attendu(39), "{liste} : flèche vers le haut");
+    touche(f, Key::End);
+    ligne_visible_dans(f, liste, n - 1);
+    assert_eq!((choisi(f), focus(f)), attendu(n - 1), "{liste} : Fin");
+    touche(f, Key::Home);
+    ligne_visible_dans(f, liste, 0);
+    assert_eq!((choisi(f), focus(f)), attendu(0), "{liste} : Début");
+    touche(f, Key::PageDown);
+    let page = usize::try_from(choisi(f)).unwrap();
+    assert!(page > 1, "{liste} : Page suivante avance de plus d'une ligne ({page})");
+    ligne_visible_dans(f, liste, page);
+    assert_eq!(focus(f), choisi(f), "{liste} : Page suivante");
+    touche(f, Key::PageUp);
+    ligne_visible_dans(f, liste, 0);
+    assert_eq!((choisi(f), focus(f)), attendu(0), "{liste} : Page précédente");
+}
+
+#[test]
+fn listes_longues_envois_accuses_contacts_au_clavier() {
+    let v = Vue {
+        envois: (1..=60).map(|i| envoi(i, true)).collect(),
+        accuses: (1..=60).map(|i| accuse(i, false)).collect(),
+        contacts: (1..=60u32)
+            .map(|i| ContactVu { nom: format!("Contact {i:02}"), verifie: i.is_multiple_of(2), cle_changee: false })
+            .collect(),
+        ..prete()
+    };
+    let f = fenetre(&v);
+    f.set_onglet(2);
+    liste_longue_au_clavier(
+        &f,
+        "Fichiers envoyés",
+        60,
+        FenetrePlisur::get_envoi_choisi,
+        FenetrePlisur::get_envoi_focus,
+    );
+    f.set_onglet(3);
+    liste_longue_au_clavier(&f, "Accusés :", 60, FenetrePlisur::get_accuse_choisi, FenetrePlisur::get_accuse_focus);
+    f.set_onglet(4);
+    liste_longue_au_clavier(&f, "Contacts :", 60, FenetrePlisur::get_contact_detail, FenetrePlisur::get_contact_focus);
+}
+
+#[test]
+fn listes_longues_au_clavier_apres_les_animations() {
+    // Le défilement animé de Slint au focus ne doit rien défaire : même parcours, horloge avancée après chaque touche.
+    let v = Vue {
+        accuses: (1..=60).map(|i| accuse(i, false)).collect(),
+        recus: (1..=60).map(|i| recu(i, i.is_multiple_of(3), i.is_multiple_of(2))).collect(),
+        ..prete()
+    };
+    let f = fenetre(&v);
+    HORLOGE.with(|h| h.set(true));
+    f.set_onglet(3);
+    liste_longue_au_clavier(&f, "Accusés :", 60, FenetrePlisur::get_accuse_choisi, FenetrePlisur::get_accuse_focus);
+    f.set_onglet(1);
+    liste_longue_au_clavier(&f, "Fichiers reçus", 60, FenetrePlisur::get_recu_choisi, FenetrePlisur::get_recu_focus);
+    HORLOGE.with(|h| h.set(false));
+}
+
+#[test]
+fn liste_longue_des_recus_aux_lignes_melangees_au_clavier() {
+    // #54 : des reçus de toutes sortes (mode A, dérogation) ; la liste les place avec leurs vraies hauteurs
+    let v = Vue { recus: (1..=60).map(|i| recu(i, i.is_multiple_of(3), i.is_multiple_of(2))).collect(), ..prete() };
+    let f = fenetre(&v);
+    f.set_onglet(1);
+    liste_longue_au_clavier(&f, "Fichiers reçus", 60, FenetrePlisur::get_recu_choisi, FenetrePlisur::get_recu_focus);
+}
+
+/// #61 : les refus de la dernière relève sont dans Reçus, chacun avec « Mettre de côté », nommé pour un lecteur d'écran.
+#[test]
+fn refus_de_la_derniere_releve_a_mettre_de_cote() {
+    let refus = |q: &str| plisur_client::ecart::RefusNote {
+        quoi: q.to_owned(),
+        raison: "expéditeur inconnu".to_owned(),
+        fichiers: vec![format!("{q}.manifeste")],
+    };
+    let f = fenetre(&Vue { refus: vec![refus("e1"), refus("e2")], ..pleine() });
+    f.set_onglet(1);
+    let boutons: Vec<String> = actionnables(&f)
+        .into_iter()
+        .filter_map(|e| e.accessible_label().map(|l| l.to_string()))
+        .filter(|l| l.starts_with("Mettre de côté le refus "))
+        .collect();
+    assert_eq!(boutons.len(), 2, "{boutons:?}");
+    assert!(boutons[0].contains("e1") && boutons[0].contains("rien n'est détruit"), "{boutons:?}");
+    montrer(&f, &Vue { refus: Vec::new(), ..pleine() });
+    assert!(
+        !actionnables(&f).iter().any(|e| e.accessible_label().is_some_and(|l| l.starts_with("Mettre de côté"))),
+        "plus de refus : plus de bouton"
+    );
+}

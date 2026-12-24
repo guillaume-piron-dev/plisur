@@ -1,0 +1,11 @@
+# Clients SFTP des essais de compatibilité (lot 1.8, docs/17) : ce qu'un utilisateur de Debian trixie obtient par apt,
+# même image de base (figée par empreinte) que le serveur du banc.
+FROM debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends openssh-client lftp curl rclone python3-paramiko python3-asyncssh \
+ && rm -rf /var/lib/apt/lists/* \
+ && useradd --create-home --shell /bin/sh essai
+
+USER essai
+CMD ["/bin/sh"]

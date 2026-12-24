@@ -1,0 +1,50 @@
+<!--meta {"titre": "Remplacer un vieux serveur FTP par du SFTP chiffré | Plisur", "description": "Passer de FTP à SFTP sans bousculer vos partenaires : comptes, scripts et WinSCP récent continuent de fonctionner. Clients compatibles mesurés.", "menu": "migration_ftp"}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Remplacer un serveur FTP</p>
+<h1>Remplacer un vieux serveur FTP par du SFTP chiffré</h1>
+<p class="chapo">FTP envoie les mots de passe et les fichiers en clair, et laisse sur le disque des fichiers que n'importe quel compte administrateur peut lire. Passer à SFTP avec Plisur change peu de choses pour vos partenaires, et beaucoup pour vous.</p>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="comparaison">
+<h2 id="comparaison">FTP et Plisur, côte à côte</h2>
+<div class="defile">
+<table>
+<caption>Ce qui change en passant de FTP à Plisur</caption>
+<thead><tr><th scope="col"></th><th scope="col">Serveur FTP</th><th scope="col">Plisur</th></tr></thead>
+<tbody>
+<tr><th scope="row">Identification</th><td>Mot de passe, envoyé en clair</td><td>Clé SSH, aucun mot de passe accepté</td></tr>
+<tr><th scope="row">Trajet</th><td>En clair (ou TLS selon la configuration)</td><td>SSH avec échange de clés post-quantique</td></tr>
+<tr><th scope="row">Sur le disque</th><td>Fichiers en clair</td><td>Chaque fichier chiffré pour son destinataire ; le serveur n'a aucune clé</td></tr>
+<tr><th scope="row">Droits</th><td>Dossiers partagés</td><td>Dépôt seul pour le partenaire : il ne voit ni les fichiers des autres, ni les siens une fois remis</td></tr>
+<tr><th scope="row">Preuve</th><td>Aucune</td><td>Accusé de réception signé et journal chaîné</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="etapes">
+<div class="large etroit">
+<h2 id="etapes">La migration, en cinq étapes</h2>
+<ol class="etapes">
+<li><p><strong>Faites l'inventaire.</strong> Comptes encore utilisés, partenaires, scripts automatiques et logiciels qui déposent (ERP, paie, banques).</p></li>
+<li><p><strong>Installez Plisur</strong> sur un serveur Debian 13 à jour (ou un Linux avec Docker ou Podman), puis créez un compte par partenaire et ses destinataires avec <code>plisur-admin</code>.</p></li>
+<li><p><strong>Remettez à chaque partenaire ses informations</strong> : adresse, compte, empreinte du serveur à vérifier ; le <a href="https://github.com/{depot}/blob/main/docs/guides/guide_partenaire.md">guide du partenaire</a> dit le reste, dont ce qu'il faut mettre à jour.</p></li>
+<li><p><strong>Basculez les scripts.</strong> <code>ftp</code> devient <code>sftp -b</code> (OpenSSH) ou <code>lftp</code>, qui parle les deux ; dans WinSCP, il suffit de choisir SFTP.</p></li>
+<li><p><strong>Fermez le FTP</strong> après une courte période où il ne sert plus qu'en lecture, le temps que tous aient déposé au moins une fois sur Plisur.</p></li>
+</ol>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="windows">
+<h2 id="windows">SFTP sous Windows</h2>
+<p class="chapo">WinSCP 6.5 ou plus récent marche sans réglage. En ligne de commande, l'OpenSSH livré avec Windows ne convient pas (pas d'échange post-quantique) : installez celui que Microsoft publie sur GitHub, ou utilisez le mode script de WinSCP.</p>
+{clients}
+<div class="encart">
+<h2 id="dix-ans">Votre FTP a plus de dix ans ?</h2>
+<p>Plisur est libre et s'installe sur votre serveur ; vos partenaires gardent leurs habitudes.</p>
+<div class="boutons"><a class="btn btn-p" href="/telecharger.html">Télécharger</a><a class="btn" href="https://github.com/{depot}/blob/main/docs/guides/guide_administrateur.md">Lire le guide de l'administrateur</a></div>
+</div>
+<p class="sources">Clients mesurés sur un vrai serveur Plisur en décembre 2026 (dossier technique, doc 17). Les noms des logiciels cités appartiennent à leurs auteurs.</p>
+</section>

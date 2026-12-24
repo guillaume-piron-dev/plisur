@@ -1,0 +1,10 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: plisur
+Source: dépôt Plisur de Guillaume Piron (Untelec)
+
+Files: *
+Copyright: 2026 Guillaume Piron (Untelec)
+License: AGPL-3.0-or-later
+ Ce programme est un logiciel libre ; vous pouvez le redistribuer et le modifier selon les termes de la GNU Affero
+ General Public License, version 3 ou (à votre choix) toute version ultérieure. Texte complet :
+ https://www.gnu.org/licenses/agpl-3.0.txt

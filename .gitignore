@@ -1,0 +1,22 @@
+/target/
+**/*.rs.bk
+/banc/donnees/
+/revues/brouillons/
+*.age.partiel
+.env
+*.pem
+*.key
+AGE-SECRET-KEY*
+/banc/cles_essai/
+/banc/resultats/
+/fuzz/target/
+/fuzz/corpus/
+/fuzz/artifacts/
+/fuzz/coverage/
+# communication : fichiers lourds ou refaits par les scripts (voir communication/lisez_moi.md)
+/communication/*.mp4
+/communication/*.pptx
+/communication/video/plans/
+/communication/video/essais/
+/banc/outils/
+/site/public/

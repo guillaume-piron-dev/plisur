@@ -1,0 +1,66 @@
+# Contrôles Rust (doc 06, EXG-16, EXG-20, EXG-21) par la commande des contributeurs, `cargo xtask verifier` : ce que
+# l'intégration continue passe est exactement ce qu'un contributeur lance chez lui (CONTRIBUTING.md). Aucune action
+# tierce : rustup, déjà présent sur les machines GitHub, et cargo. Actions épinglées par SHA complet.
+# Coût (22/12) : Linux à chaque modification ; Windows et macOS seulement à la demande (« Run workflow »), leurs
+# minutes coûtent 2 et 10 fois plus tant que le dépôt est privé. Le banc (Docker) a son propre workflow.
+name: Rust
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      autres_systemes:
+        description: "Aussi Windows et macOS"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.99"
+
+jobs:
+  linux:
+    name: Linux — formatage, clippy strict, tests, cargo-deny
+    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust épinglée
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_VERSION"
+      - name: cargo-deny (avis de sécurité, licences, sources, doublons)
+        run: cargo install cargo-deny --locked --version 0.22.3
+      - name: cargo xtask verifier --sans-banc
+        run: cargo xtask verifier --sans-banc
+
+  autres_systemes:
+    name: ${{ matrix.os }} — formatage, clippy strict, tests
+    if: github.event_name == 'workflow_dispatch' && inputs.autres_systemes && github.repository == 'guillaume-piron-dev/plisur'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust épinglée
+        shell: bash
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal --component clippy,rustfmt
+          rustup default "$RUST_VERSION"
+      # Les crates du serveur (Linux seulement) y sont vides ; le banc, qui les essaie, tourne sous Linux.
+      - name: cargo xtask verifier --sans-banc
+        run: cargo xtask verifier --sans-banc

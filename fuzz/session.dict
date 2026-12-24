@@ -1,0 +1,4 @@
+# Mots de la session SFTP : extensions annoncées par le serveur, à essayer dans SSH_FXP_EXTENDED (200).
+"fsync@openssh.com"
+"\x00\x00\x00\x11fsync@openssh.com"
+"\xc8"

@@ -1,0 +1,1140 @@
+// Client Plisur à l'écran (phase 3) : Envoyer, Reçus, Envoyés, Accusés, Contacts, Clé et récupération. Chaque élément sur lequel on agit a un
+// libellé accessible (lu par les lecteurs d'écran) : un test d'écran échoue sinon. Couleurs du texte : contraste d'au
+// moins 4,5:1 sur le fond clair (WCAG 2.2 AA).
+
+import { Button, ComboBox, LineEdit, ProgressIndicator, VerticalBox, HorizontalBox, GroupBox, TabWidget, ListView, Palette, ScrollView } from "std-widgets.slint";
+
+// Couleurs du texte et des repères, en thème clair et en thème sombre (celui de Windows, macOS ou du bureau Linux) :
+// contraste d'au moins 4,5:1 sur le fond de chaque thème (WCAG 2.2 AA).
+global Couleurs {
+    out property <bool> sombre: Palette.color-scheme == ColorScheme.dark;
+    out property <color> secondaire: sombre ? #c6c6c6 : #555555;
+    out property <color> erreur: sombre ? #ff9e94 : #aa3333;
+    out property <color> succes: sombre ? #86dba0 : #1d6b3a;
+    out property <color> discret: sombre ? #b4b4b4 : #5f5f5f;
+    out property <color> selection: sombre ? #2c3e5c : #e3ecf7;
+    out property <color> focus: sombre ? #8fb8ff : #1f5fbf;
+    out property <color> bandeau-fond: sombre ? #3a2c0c : #fdf0d5;
+    out property <color> bandeau-bord: sombre ? #c9962e : #8a5a00;
+    out property <color> bandeau-texte: sombre ? #ffdc8f : #5c3c00;
+    // Pastilles d'état (Nouveau, Ouvert, Remis…) : le violet de la maquette, le vert des réussites, un gris neutre ;
+    // texte sur fond d'au moins 5,6:1 dans les deux thèmes.
+    out property <color> accent: sombre ? #d4c2ff : #4b2c82;
+    out property <color> accent-fond: sombre ? #3a2a5c : #ece6f7;
+    out property <color> succes-fond: sombre ? #1f3a2a : #e3f3ea;
+    out property <color> neutre-fond: sombre ? #3a3a3a : #ececec;
+}
+
+// Un fichier reçu, tel que l'écran Reçus le montre.
+export struct LigneRecu {
+    titre: string,
+    de: string,
+    quand: string,
+    taille: string,
+    chemin: string,
+    envoi: string,
+    sans-signature: bool,
+    classique: bool,
+    avertissement: string,
+    // Pas encore ouvert, affiché ni enregistré depuis la fenêtre.
+    nouveau: bool,
+    // Faux pour un type de fichier qui peut lancer un programme : « Ouvrir le fichier » ne l'ouvre pas.
+    ouvrable: bool,
+}
+
+// Un envoi de ce poste, tel que l'écran Envoyés le montre.
+export struct LigneEnvoi {
+    titre: string,
+    pour: string,
+    quand: string,
+    taille: string,
+    // « Coupé », « Déposé » ou « Remis », et la phrase qui le dit en entier.
+    etat-court: string,
+    etat: string,
+    remis: bool,
+    coupe: bool,
+}
+
+// Un envoi, d'après ses accusés signés.
+export struct LigneAccuse {
+    titre: string,
+    etat: string,
+    remis: bool,
+    classique: bool,
+    avertissement: string,
+}
+
+// Un contact du carnet.
+export struct LigneContact {
+    nom: string,
+    etat: string,
+    verifie: bool,
+}
+
+// Un refus de la dernière relève, encore dans la boîte (#61).
+export struct LigneRefus {
+    quoi: string,
+    raison: string,
+}
+
+// L'avis « connexion lente » pendant un envoi (#53) : le débit mesuré, le temps qu'il reste, et quoi faire.
+component BandeauLent inherits Rectangle {
+    in property <string> detail;
+    background: Couleurs.bandeau-fond;
+    border-color: Couleurs.bandeau-bord;
+    border-width: 1px;
+    border-radius: 4px;
+    accessible-role: text;
+    accessible-label: root.detail;
+    accessible-live-region: polite;
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        Text {
+            text: "⚠ Connexion lente";
+            font-weight: 700;
+            wrap: word-wrap;
+            color: Couleurs.bandeau-texte;
+        }
+        Text {
+            text: root.detail;
+            wrap: word-wrap;
+            color: Couleurs.bandeau-texte;
+        }
+    }
+}
+
+// Une pastille d'état dans une liste : « nouveau » (violet), « ok » (vert), « alerte » (ambre) ou neutre (gris).
+component Pastille inherits Rectangle {
+    in property <string> texte;
+    in property <string> ton;
+    border-radius: 11px;
+    background: root.ton == "nouveau" ? Couleurs.accent-fond : root.ton == "ok" ? Couleurs.succes-fond
+        : root.ton == "alerte" ? Couleurs.bandeau-fond : Couleurs.neutre-fond;
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 1px;
+        padding-bottom: 1px;
+        Text {
+            text: root.texte;
+            font-size: 14px;
+            font-weight: 600;
+            horizontal-alignment: center;
+            color: root.ton == "nouveau" ? Couleurs.accent : root.ton == "ok" ? Couleurs.succes
+                : root.ton == "alerte" ? Couleurs.bandeau-texte : Couleurs.secondaire;
+        }
+    }
+}
+
+// Un avis à ne pas manquer (kit de récupération resté sur le poste…) : un titre et ce qu'il faut faire.
+component BandeauAvis inherits Rectangle {
+    in property <string> titre;
+    in property <string> detail;
+    background: Couleurs.bandeau-fond;
+    border-color: Couleurs.bandeau-bord;
+    border-width: 1px;
+    border-radius: 4px;
+    accessible-role: text;
+    accessible-label: root.titre + " : " + root.detail;
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        Text {
+            text: "⚠ " + root.titre;
+            font-weight: 700;
+            wrap: word-wrap;
+            color: Couleurs.bandeau-texte;
+        }
+        Text {
+            text: root.detail;
+            wrap: word-wrap;
+            color: Couleurs.bandeau-texte;
+        }
+    }
+}
+
+// Le bandeau des fichiers arrivés par la dérogation D9 : toujours le même titre, lu tel quel par les lecteurs d'écran,
+// avec ce que ça veut dire et quoi faire.
+component BandeauClassique inherits Rectangle {
+    in property <string> sujet;
+    in property <string> detail;
+    in property <bool> compact: false;
+    background: Couleurs.bandeau-fond;
+    border-color: Couleurs.bandeau-bord;
+    border-width: 1px;
+    border-radius: 4px;
+    accessible-role: text;
+    accessible-label: "Reçu sans protection post-quantique : " + root.sujet + (root.compact ? "" : ". " + root.detail);
+    VerticalLayout {
+        padding: 6px;
+        spacing: 2px;
+        Text {
+            text: "⚠ Reçu sans protection post-quantique";
+            font-weight: 700;
+            wrap: word-wrap;
+            color: Couleurs.bandeau-texte;
+        }
+        if !root.compact: Text {
+            text: root.detail;
+            wrap: word-wrap;
+            color: Couleurs.bandeau-texte;
+        }
+    }
+}
+
+export component FenetrePlisur inherits Window {
+    title: "Plisur";
+    icon: @image-url("plisur_256.png");
+    // Impose « clair » ou « sombre » (essais, captures, variable PLISUR_THEME) ; sinon, le thème du système.
+    public function imposer-theme(theme: string) {
+        if (theme == "sombre") { Palette.color-scheme = ColorScheme.dark; }
+        if (theme == "clair") { Palette.color-scheme = ColorScheme.light; }
+    }
+    // Lisibilité (marque/lisez_moi.md) : texte courant en 16 px, rien sous 14 px. Les widgets Fluent mesurent tout en
+    // « rem », c'est-à-dire à partir de cette taille ; sans elle, ils tombaient à 12 px.
+    default-font-size: 16px;
+    preferred-width: 1100px;
+    preferred-height: 700px;
+    min-width: 800px;
+    min-height: 600px;
+
+    // Identité du poste.
+    in property <bool> identite-presente: false;
+    in property <string> nom: "";
+    in property <string> empreinte: "";
+    // Serveur choisi (« hôte:port, compte … ») ou vide.
+    in property <string> serveur: "";
+    // Contacts vérifiés : les seuls à qui l'on peut envoyer.
+    in property <[string]> contacts-verifies: [];
+    in property <int> contacts-a-verifier: 0;
+    // Onglet montré : 0 Envoyer, 1 Reçus, 2 Envoyés, 3 Accusés, 4 Contacts, 5 Clé et récupération.
+    in-out property <int> onglet: 0;
+    // Saisie de l'écran Envoyer.
+    in-out property <int> contact-choisi: -1;
+    in-out property <string> compte-destinataire: "";
+    in-out property <string> fichier: "";
+    in-out property <string> nom-nouvelle-identite: "";
+    // Reçus.
+    in property <[LigneRecu]> recus: [];
+    in-out property <int> recu-choisi: -1;
+    // Ligne de la liste qui a le focus clavier (-1 : aucune) ; le focus suit la ligne choisie.
+    out property <int> recu-focus: -1;
+    in property <string> dossier-recus: "";
+    in property <int> recus-illisibles: 0;
+    in property <int> recus-nouveaux: 0;
+    // Refus de la dernière relève : ils reviennent à chaque relève tant qu'ils ne sont pas mis de côté (#61).
+    in property <[LigneRefus]> refus: [];
+    // « Enregistrer déchiffré dans… » : le dossier où écrire la copie (champ ouvert sous les boutons).
+    in-out property <bool> enregistrement-ouvert: false;
+    in-out property <string> destination: "";
+    // Envoyés.
+    in property <[LigneEnvoi]> envois: [];
+    in-out property <int> envoi-choisi: -1;
+    // Ligne de la liste qui a le focus clavier (-1 : aucune) ; le focus suit la ligne choisie.
+    out property <int> envoi-focus: -1;
+    in property <int> envois-illisibles: 0;
+    // Clé et récupération.
+    in property <string> protection: "";
+    in property <bool> cles-protegees: false;
+    in property <string> kit-sur-le-poste: "";
+    in-out property <string> kit-a-verifier: "";
+    // Accusés.
+    in property <[LigneAccuse]> accuses: [];
+    in-out property <int> accuse-choisi: -1;
+    // Ligne de la liste qui a le focus clavier (-1 : aucune) ; le focus suit la ligne choisie.
+    out property <int> accuse-focus: -1;
+    in property <bool> cle-accuses-presente: false;
+    // « Exporter les accusés… » : le dossier où écrire l'export (champ ouvert sous le bouton).
+    in-out property <bool> export-ouvert: false;
+    in-out property <string> export-vers: "";
+    // « Ranger les accusés… » : retirer du poste ceux des envois remis depuis plus de tant de jours.
+    in-out property <bool> rangement-ouvert: false;
+    in-out property <string> jours-rangement: "365";
+    // Contacts.
+    in property <[LigneContact]> contacts: [];
+    in-out property <int> contact-detail: -1;
+    // Ligne de la liste qui a le focus clavier (-1 : aucune) ; le focus suit la ligne choisie.
+    out property <int> contact-focus: -1;
+    // Mis à vrai par le programme après « Marquer vérifié » ou « Ajouter la carte » réussis : la ligne choisie (la
+    // première s'il n'y en a pas) reprend le focus, au lieu de le laisser tomber sur la fenêtre (#47).
+    in-out property <bool> focus-contact-voulu: false;
+    in property <string> numero-contact: "";
+    in-out property <string> numero-saisi: "";
+    in-out property <string> carte-a-ajouter: "";
+    // Retour des actions.
+    in property <bool> en-cours: false;
+    // Avancement d'un envoi, de 0 à 1 ; négatif : inconnu (barre qui défile).
+    in property <float> progression: -1;
+    // L'avis « connexion lente » (#53), vide si la liaison suffit.
+    in property <string> avis-lent: "";
+    in property <string> message: "";
+    in property <bool> message-erreur: false;
+    in property <bool> reprise-possible: false;
+
+    callback envoyer();
+    callback reprendre();
+    callback creer-identite();
+    callback relever-recus();
+    callback ecarter-refus(int);
+    callback relever-accuses();
+    callback contact-selectionne(int);
+    callback verifier-contact();
+    callback ajouter-carte();
+    callback enregistrer-ma-carte();
+    callback ouvrir-recu();
+    callback afficher-recu();
+    callback enregistrer-recu();
+    callback verifier-kit();
+    callback exporter-accuses();
+    callback ranger-accuses();
+    callback afficher-kit();
+
+    function recu-suivant() { if (root.recus.length > 0) { root.recu-choisi = Math.min(root.recu-choisi + 1, root.recus.length - 1); } }
+    function recu-precedent() { if (root.recus.length > 0) { root.recu-choisi = Math.max(root.recu-choisi - 1, 0); } }
+    function envoi-suivant() { if (root.envois.length > 0) { root.envoi-choisi = Math.min(root.envoi-choisi + 1, root.envois.length - 1); } }
+    function envoi-precedent() { if (root.envois.length > 0) { root.envoi-choisi = Math.max(root.envoi-choisi - 1, 0); } }
+    function accuse-suivant() { if (root.accuses.length > 0) { root.accuse-choisi = Math.min(root.accuse-choisi + 1, root.accuses.length - 1); } }
+    function accuse-precedent() { if (root.accuses.length > 0) { root.accuse-choisi = Math.max(root.accuse-choisi - 1, 0); } }
+    function contact-suivant() {
+        if (root.contacts.length > 0) {
+            root.contact-detail = Math.min(root.contact-detail + 1, root.contacts.length - 1);
+            root.contact-selectionne(root.contact-detail);
+        }
+    }
+    function contact-precedent() {
+        if (root.contacts.length > 0) {
+            root.contact-detail = Math.max(root.contact-detail - 1, 0);
+            root.contact-selectionne(root.contact-detail);
+        }
+    }
+
+    out property <bool> envoi-possible: root.identite-presente && root.serveur != "" && root.contact-choisi >= 0
+        && root.compte-destinataire != "" && root.fichier != "" && !root.en-cours;
+
+    VerticalBox {
+        HorizontalBox {
+            Text {
+                text: "Plisur";
+                font-size: 28px;
+                font-weight: 700;
+                vertical-alignment: center;
+            }
+            Rectangle { }
+            Text {
+                text: root.identite-presente ? "Identité : " + root.nom + "  ·  " + root.empreinte : "Aucune identité sur ce poste";
+                vertical-alignment: center;
+                color: Couleurs.secondaire;
+            }
+        }
+
+        if !root.identite-presente: GroupBox {
+            title: "Créer votre identité";
+            VerticalBox {
+                alignment: start;
+                Text {
+                    text: "Votre identité naît sur ce poste et n'en sort jamais. Un kit de récupération est écrit à côté : imprimez-le et rangez-le à part.";
+                    wrap: word-wrap;
+                }
+                HorizontalBox {
+                    LineEdit {
+                        accessible-label: "Votre nom, tel que vos correspondants le verront";
+                        placeholder-text: "Votre nom (par exemple Cabinet Martin)";
+                        text <=> root.nom-nouvelle-identite;
+                    }
+                    Button {
+                        text: "Créer mon identité";
+                        accessible-label: "Créer mon identité";
+                        enabled: root.nom-nouvelle-identite != "";
+                        clicked => { root.creer-identite(); }
+                    }
+                }
+            }
+        }
+
+        if root.identite-presente: TabWidget {
+            vertical-stretch: 1;
+            current-index <=> root.onglet;
+
+            Tab {
+                title: "Envoyer";
+                VerticalBox {
+                    alignment: start;
+                    if root.serveur == "": Text {
+                        text: "Aucun serveur choisi : demandez à l'administrateur l'adresse, votre compte et l'empreinte du serveur, puis « plisur serveur choisir ».";
+                        wrap: word-wrap;
+                        color: Couleurs.erreur;
+                    }
+                    if root.serveur != "": Text {
+                        text: "Serveur : " + root.serveur + " (empreinte vérifiée à chaque connexion, échange post-quantique seulement)";
+                        wrap: word-wrap;
+                        color: Couleurs.succes;
+                    }
+                    HorizontalBox {
+                        Text { text: "À"; vertical-alignment: center; min-width: 150px; }
+                        ComboBox {
+                            accessible-label: "Contact vérifié à qui envoyer";
+                            model: root.contacts-verifies;
+                            current-index <=> root.contact-choisi;
+                            enabled: root.contacts-verifies.length > 0 && !root.en-cours;
+                        }
+                    }
+                    if root.contacts-verifies.length == 0 || root.contacts-a-verifier > 0: Text {
+                        text: root.contacts-verifies.length > 0
+                            ? "À vérifier avant de pouvoir leur envoyer : " + root.contacts-a-verifier + " contact(s). Comparez leur numéro de sécurité de vive voix (onglet Contacts)."
+                            : root.contacts-a-verifier > 0
+                            ? "Aucun contact vérifié : comparez le numéro de sécurité de vive voix avec vos contacts (" + root.contacts-a-verifier + " à vérifier, onglet Contacts)."
+                            : "Aucun contact : ajoutez la carte d'un correspondant (onglet Contacts), puis vérifiez son numéro de sécurité de vive voix.";
+                        wrap: word-wrap;
+                        color: Couleurs.secondaire;
+                    }
+                    HorizontalBox {
+                        Text { text: "Son compte"; vertical-alignment: center; min-width: 150px; }
+                        LineEdit {
+                            accessible-label: "Compte du destinataire sur le serveur";
+                            placeholder-text: "compte du destinataire sur le serveur (par exemple cabinet)";
+                            text <=> root.compte-destinataire;
+                            enabled: !root.en-cours;
+                        }
+                    }
+                    HorizontalBox {
+                        Text { text: "Fichier"; vertical-alignment: center; min-width: 150px; }
+                        LineEdit {
+                            accessible-label: "Chemin du fichier à envoyer";
+                            placeholder-text: "chemin complet du fichier, ou glissez le fichier sur la fenêtre";
+                            text <=> root.fichier;
+                            enabled: !root.en-cours;
+                        }
+                    }
+                    HorizontalBox {
+                        Rectangle { }
+                        if root.reprise-possible: Button {
+                            text: "Reprendre l'envoi coupé";
+                            accessible-label: "Reprendre l'envoi coupé, sans renvoyer ce qui est parti";
+                            enabled: !root.en-cours && root.compte-destinataire != "";
+                            clicked => { root.reprendre(); }
+                        }
+                        Button {
+                            text: "Envoyer";
+                            accessible-label: "Envoyer : chiffrer, signer et déposer sur le serveur";
+                            primary: true;
+                            enabled: root.envoi-possible;
+                            clicked => { root.envoyer(); }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: root.recus-nouveaux > 0 ? "Reçus (" + root.recus-nouveaux + ")" : "Reçus";
+                VerticalBox {
+                    HorizontalBox {
+                        Text {
+                            text: root.dossier-recus == "" ? "" : "Les fichiers ouverts vont dans : " + root.dossier-recus;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                            color: Couleurs.secondaire;
+                        }
+                        Button {
+                            text: "Relever maintenant";
+                            accessible-label: "Relever maintenant : télécharger, vérifier et ouvrir ce qui vous attend sur le serveur";
+                            enabled: root.serveur != "" && !root.en-cours;
+                            clicked => { root.relever-recus(); }
+                        }
+                    }
+                    if root.recus-illisibles > 0: Text {
+                        text: root.recus-illisibles + " ligne(s) de l'historique illisible(s), sautée(s) : les fichiers eux-mêmes ne sont pas touchés.";
+                        wrap: word-wrap;
+                        color: Couleurs.erreur;
+                    }
+                    if root.refus.length > 0: VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: root.refus.length + " envoi(s) refusé(s) à la dernière relève : rien n'en a été écrit. Tant qu'ils sont dans la boîte, ils reviennent à chaque relève.";
+                            wrap: word-wrap;
+                            color: Couleurs.erreur;
+                        }
+                        for r[i] in root.refus: HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "Refusé : " + r.quoi + " — " + r.raison;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Button {
+                                text: "Mettre de côté";
+                                accessible-label: "Mettre de côté le refus " + r.quoi + " : ses fichiers, toujours chiffrés, sont rangés à part et ne reviennent plus ; rien n'est détruit";
+                                enabled: !root.en-cours;
+                                clicked => { root.ecarter-refus(i); }
+                            }
+                        }
+                    }
+                    if root.recus.length == 0: Text {
+                        text: "Rien de reçu sur ce poste pour l'instant.";
+                        color: Couleurs.secondaire;
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        vertical-stretch: 1;
+                        tableau-recus := Rectangle {
+                            horizontal-stretch: 3;
+                            min-width: 480px;
+                        VerticalLayout {
+                            spacing: 2px;
+                            // En-têtes du tableau. Les deux colonnes libres n'ont ni largeur minimale ni largeur préférée :
+                            // la place restante se partage pareil (3/5, 2/5) dans l'en-tête et dans chaque ligne, quel que
+                            // soit le texte, et les colonnes s'alignent.
+                            if root.recus.length > 0: HorizontalLayout {
+                                padding-left: 8px;
+                                padding-right: 8px;
+                                spacing: 8px;
+                                                                Text { text: "Fichier"; horizontal-stretch: 3; min-width: 0px; preferred-width: 0px; font-weight: 600; color: Couleurs.secondaire; }
+                                Text { text: "De"; horizontal-stretch: 2; min-width: 0px; preferred-width: 0px; font-weight: 600; color: Couleurs.secondaire; }
+                                Text { text: "Reçu le"; width: 160px; font-weight: 600; color: Couleurs.secondaire; }
+                                Text { text: "État"; width: 96px; font-weight: 600; color: Couleurs.secondaire; }
+                            }
+                            liste-recus := Rectangle {
+                                vertical-stretch: 1;
+                                accessible-role: list;
+                                accessible-label: "Fichiers reçus : flèches haut et bas pour choisir, Début et Fin, Page précédente et suivante ; le détail s'affiche à côté";
+                                accessible-action-increment => { root.recu-suivant(); }
+                                accessible-action-decrement => { root.recu-precedent(); }
+                            lv-recus := ListView {
+                                // Le focus suit la ligne choisie, comme dans une liste de Windows : le lecteur d'écran lit la ligne
+                                // à chaque flèche. Seule la ligne choisie (la première s'il n'y en a pas) entre dans l'ordre de Tab.
+                                // La liste ne crée que les lignes visibles (#54) : chaque touche la fait défiler jusqu'à la ligne choisie
+                                // (ensure-row-visible) ; la ligne, créée alors, prend le focus à sa naissance (init).
+                                for r[i] in root.recus: ligne-recu := FocusScope {
+                                    property <bool> choisie: i == root.recu-choisi;
+                                    height: ligne.preferred-height;
+                                    focus-on-tab-navigation: i == Math.max(root.recu-choisi, 0);
+                                    accessible-role: list-item;
+                                    accessible-label: r.titre + ", de " + r.de + ", reçu le " + r.quand + ", " + r.taille + ", " + (r.nouveau ? "Nouveau" : "Ouvert");
+                                    accessible-item-selected: self.choisie;
+                                    accessible-item-index: i;
+                                    accessible-item-count: root.recus.length;
+                                    accessible-action-default => { root.recu-choisi = i; }
+                                    focus-gained(raison) => {
+                                        root.recu-focus = i;
+                                        if (root.recu-choisi < 0) { root.recu-choisi = i; }
+                                    }
+                                    focus-lost(raison) => { if (root.recu-focus == i) { root.recu-focus = -1; } }
+                                    changed choisie => { if (self.choisie && root.recu-focus >= 0) { self.focus(); } }
+                                    init => { if (self.choisie && root.recu-focus >= 0) { self.focus(); } }
+                                    key-pressed(e) => {
+                                        // #54 : la liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
+                                        // jusqu'à la ligne choisie, avec ses vraies hauteurs, et la ligne, créée alors, prend le focus (init).
+                                        if (e.text == Key.DownArrow) { root.recu-suivant(); lv-recus.ensure-row-visible(root.recu-choisi, ScrollBehavior.instant); return accept; }
+                                        if (e.text == Key.UpArrow) { root.recu-precedent(); lv-recus.ensure-row-visible(root.recu-choisi, ScrollBehavior.instant); return accept; }
+                                        if (e.text == Key.Home) { root.recu-choisi = 0; lv-recus.ensure-row-visible(root.recu-choisi, ScrollBehavior.instant); return accept; }
+                                        if (e.text == Key.End) { root.recu-choisi = root.recus.length - 1; lv-recus.ensure-row-visible(root.recu-choisi, ScrollBehavior.instant); return accept; }
+                                        // une page : autant de lignes que la vue en montre (au moins une)
+                                        if (e.text == Key.PageDown) {
+                                            root.recu-choisi = Math.min(root.recus.length - 1, i + Math.max(1, Math.floor(lv-recus.visible-height / Math.max(self.height, 1px))));
+                                            lv-recus.ensure-row-visible(root.recu-choisi, ScrollBehavior.instant);
+                                            return accept;
+                                        }
+                                        if (e.text == Key.PageUp) {
+                                            root.recu-choisi = Math.max(0, i - Math.max(1, Math.floor(lv-recus.visible-height / Math.max(self.height, 1px))));
+                                            lv-recus.ensure-row-visible(root.recu-choisi, ScrollBehavior.instant);
+                                            return accept;
+                                        }
+                                        reject
+                                    }
+                                    Rectangle {
+                                        background: ligne-recu.choisie ? Couleurs.selection : transparent;
+                                        border-width: ligne-recu.has-focus ? 2px : 0px;
+                                        border-color: Couleurs.focus;
+                                        border-radius: 4px;
+                                    }
+                                    TouchArea { clicked => { root.recu-choisi = i; ligne-recu.focus(); } }
+                                    ligne := VerticalLayout {
+                                        padding: 8px;
+                                        spacing: 2px;
+                                        HorizontalLayout {
+                                            spacing: 8px;
+                                                                                        Text { text: r.titre; horizontal-stretch: 3; min-width: 0px; preferred-width: 0px; font-weight: r.nouveau ? 700 : 400; wrap: word-wrap; }
+                                            Text { text: r.de; horizontal-stretch: 2; min-width: 0px; preferred-width: 0px; wrap: word-wrap; }
+                                            Text { text: r.quand; width: 160px; }
+                                            VerticalLayout {
+                                                width: 96px;
+                                                alignment: start;
+                                                HorizontalLayout {
+                                                    alignment: start;
+                                                    Pastille { texte: r.nouveau ? "Nouveau" : "Ouvert"; ton: r.nouveau ? "nouveau" : "ok"; }
+                                                }
+                                            }
+                                        }
+                                        if r.sans-signature: Text { text: "Déposé sans le client Plisur : sans signature de l'expéditeur"; color: Couleurs.secondaire; wrap: word-wrap; }
+                                        if r.classique: BandeauClassique { sujet: r.titre; compact: true; }
+                                    }
+                                }
+                            }
+                            }
+                        }
+                        }
+                        // Le détail défile s'il ne tient pas en hauteur (petit écran, grande échelle).
+                        if root.recu-choisi >= 0 && root.recu-choisi < root.recus.length: detail-recu := ScrollView {
+                            horizontal-stretch: 2;
+                            min-width: 260px;
+                            content-width: self.visible-width;
+                        VerticalLayout {
+                            width: detail-recu.visible-width;
+                            // La barre de défilement passe à droite sans couvrir le texte.
+                            padding-right: 14px;
+                            spacing: 6px;
+                            Text { text: root.recus[root.recu-choisi].titre; font-weight: 700; wrap: word-wrap; }
+                            Text { text: "De : " + root.recus[root.recu-choisi].de; wrap: word-wrap; }
+                            Text { text: "Reçu le : " + root.recus[root.recu-choisi].quand + " (heure de ce poste)"; wrap: word-wrap; }
+                            Text { text: "Taille : " + root.recus[root.recu-choisi].taille; }
+                            Text { text: "Fichier : " + root.recus[root.recu-choisi].chemin; wrap: word-wrap; }
+                            Text {
+                                text: root.recus[root.recu-choisi].sans-signature
+                                    ? "Déposé sans le client Plisur : chiffré par le serveur, sans signature de l'expéditeur ; taille et empreinte vérifiées."
+                                    : "Signature de l'expéditeur vérifiée.";
+                                wrap: word-wrap;
+                            }
+                            if root.recus[root.recu-choisi].classique: BandeauClassique {
+                                sujet: root.recus[root.recu-choisi].titre;
+                                detail: root.recus[root.recu-choisi].avertissement;
+                            }
+                            Button {
+                                text: "Ouvrir le fichier";
+                                accessible-label: "Ouvrir le fichier avec son programme habituel";
+                                primary: true;
+                                enabled: root.recus[root.recu-choisi].ouvrable && !root.en-cours;
+                                clicked => { root.ouvrir-recu(); }
+                            }
+                            if !root.recus[root.recu-choisi].ouvrable: Text {
+                                text: "Ce type de fichier peut lancer un programme : Plisur ne l'ouvre pas lui-même. Avant de l'ouvrir depuis son dossier, vérifiez auprès de l'expéditeur qu'il vous l'a bien envoyé.";
+                                wrap: word-wrap;
+                                color: Couleurs.erreur;
+                            }
+                            Button {
+                                text: "Afficher dans le dossier";
+                                accessible-label: "Afficher le fichier dans son dossier";
+                                enabled: !root.en-cours;
+                                clicked => { root.afficher-recu(); }
+                            }
+                            Button {
+                                text: "Enregistrer déchiffré dans…";
+                                accessible-label: "Enregistrer une copie déchiffrée dans un autre dossier";
+                                enabled: !root.en-cours;
+                                clicked => { root.enregistrement-ouvert = !root.enregistrement-ouvert; }
+                            }
+                            if root.enregistrement-ouvert: VerticalLayout {
+                                spacing: 4px;
+                                LineEdit {
+                                    accessible-label: "Dossier où enregistrer la copie";
+                                    placeholder-text: "chemin du dossier, ou glissez le dossier sur la fenêtre";
+                                    text <=> root.destination;
+                                    enabled: !root.en-cours;
+                                }
+                                HorizontalLayout {
+                                    spacing: 6px;
+                                    Button {
+                                        text: "Enregistrer ici";
+                                        accessible-label: "Enregistrer la copie dans ce dossier, sans rien écraser";
+                                        enabled: root.destination != "" && !root.en-cours;
+                                        clicked => { root.enregistrer-recu(); }
+                                    }
+                                    Button {
+                                        text: "Annuler";
+                                        accessible-label: "Annuler l'enregistrement de la copie";
+                                        clicked => { root.enregistrement-ouvert = false; }
+                                    }
+                                }
+                            }
+                            Text { text: "Envoi : " + root.recus[root.recu-choisi].envoi; color: Couleurs.secondaire; wrap: word-wrap; }
+                        }
+                        }
+                    }
+                }
+            }
+
+            Tab {
+                title: "Envoyés";
+                VerticalBox {
+                    Text {
+                        text: "Les envois faits depuis ce poste, du plus récent au plus ancien. La remise se prouve par les accusés signés (onglet Accusés).";
+                        wrap: word-wrap;
+                        color: Couleurs.secondaire;
+                    }
+                    if root.envois-illisibles > 0: Text {
+                        text: root.envois-illisibles + " état(s) d'envoi illisible(s), sauté(s) : les autres envois ne sont pas touchés.";
+                        wrap: word-wrap;
+                        color: Couleurs.erreur;
+                    }
+                    if root.envois.length == 0: Text {
+                        text: "Aucun envoi depuis ce poste pour l'instant.";
+                        color: Couleurs.secondaire;
+                    }
+                    tableau-envois := Rectangle {
+                        vertical-stretch: 1;
+                    VerticalLayout {
+                    spacing: 2px;
+                    if root.envois.length > 0: HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 8px;
+                                                Text { text: "Fichier"; horizontal-stretch: 3; min-width: 0px; preferred-width: 0px; font-weight: 600; color: Couleurs.secondaire; }
+                        Text { text: "À"; horizontal-stretch: 2; min-width: 0px; preferred-width: 0px; font-weight: 600; color: Couleurs.secondaire; }
+                        Text { text: "Envoyé le"; width: 160px; font-weight: 600; color: Couleurs.secondaire; }
+                        Text { text: "État"; width: 96px; font-weight: 600; color: Couleurs.secondaire; }
+                    }
+                    liste-envois := Rectangle {
+                        vertical-stretch: 1;
+                        accessible-role: list;
+                        accessible-label: "Fichiers envoyés : flèches haut et bas pour parcourir, Début et Fin, Page précédente et suivante";
+                        accessible-action-increment => { root.envoi-suivant(); }
+                        accessible-action-decrement => { root.envoi-precedent(); }
+                    lv-envois := ListView {
+                        // Le focus suit la ligne choisie, comme dans une liste de Windows : le lecteur d'écran lit la ligne
+                        // à chaque flèche. Seule la ligne choisie (la première s'il n'y en a pas) entre dans l'ordre de Tab.
+                        for e[i] in root.envois: ligne-d-envoi := FocusScope {
+                            property <bool> choisie: i == root.envoi-choisi;
+                            height: ligne-envoi.preferred-height;
+                            focus-on-tab-navigation: i == Math.max(root.envoi-choisi, 0);
+                            accessible-role: list-item;
+                            accessible-label: e.titre + ", à " + e.pour + ", envoyé le " + e.quand + ", " + e.taille + ", " + e.etat;
+                            accessible-item-selected: self.choisie;
+                            accessible-item-index: i;
+                            accessible-item-count: root.envois.length;
+                            accessible-action-default => { root.envoi-choisi = i; }
+                            focus-gained(raison) => {
+                                root.envoi-focus = i;
+                                if (root.envoi-choisi < 0) { root.envoi-choisi = i; }
+                            }
+                            focus-lost(raison) => { if (root.envoi-focus == i) { root.envoi-focus = -1; } }
+                            changed choisie => { if (self.choisie && root.envoi-focus >= 0) { self.focus(); } }
+                            init => { if (self.choisie && root.envoi-focus >= 0) { self.focus(); } }
+                            key-pressed(e) => {
+                                // #54 : la liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
+                                // jusqu'à la ligne choisie, avec ses vraies hauteurs, et la ligne, créée alors, prend le focus (init).
+                                if (e.text == Key.DownArrow) { root.envoi-suivant(); lv-envois.ensure-row-visible(root.envoi-choisi, ScrollBehavior.instant); return accept; }
+                                if (e.text == Key.UpArrow) { root.envoi-precedent(); lv-envois.ensure-row-visible(root.envoi-choisi, ScrollBehavior.instant); return accept; }
+                                if (e.text == Key.Home) { root.envoi-choisi = 0; lv-envois.ensure-row-visible(root.envoi-choisi, ScrollBehavior.instant); return accept; }
+                                if (e.text == Key.End) { root.envoi-choisi = root.envois.length - 1; lv-envois.ensure-row-visible(root.envoi-choisi, ScrollBehavior.instant); return accept; }
+                                // une page : autant de lignes que la vue en montre (au moins une)
+                                if (e.text == Key.PageDown) {
+                                    root.envoi-choisi = Math.min(root.envois.length - 1, i + Math.max(1, Math.floor(lv-envois.visible-height / Math.max(self.height, 1px))));
+                                    lv-envois.ensure-row-visible(root.envoi-choisi, ScrollBehavior.instant);
+                                    return accept;
+                                }
+                                if (e.text == Key.PageUp) {
+                                    root.envoi-choisi = Math.max(0, i - Math.max(1, Math.floor(lv-envois.visible-height / Math.max(self.height, 1px))));
+                                    lv-envois.ensure-row-visible(root.envoi-choisi, ScrollBehavior.instant);
+                                    return accept;
+                                }
+                                reject
+                            }
+                            Rectangle {
+                                background: ligne-d-envoi.choisie ? Couleurs.selection : transparent;
+                                border-width: ligne-d-envoi.has-focus ? 2px : 0px;
+                                border-color: Couleurs.focus;
+                                border-radius: 4px;
+                            }
+                            TouchArea { clicked => { root.envoi-choisi = i; ligne-d-envoi.focus(); } }
+                            ligne-envoi := VerticalLayout {
+                                padding: 8px;
+                                spacing: 2px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                                                        Text { text: e.titre; horizontal-stretch: 3; min-width: 0px; preferred-width: 0px; font-weight: 600; wrap: word-wrap; }
+                                    Text { text: e.pour; horizontal-stretch: 2; min-width: 0px; preferred-width: 0px; wrap: word-wrap; }
+                                    Text { text: e.quand; width: 160px; }
+                                    VerticalLayout {
+                                        width: 96px;
+                                        alignment: start;
+                                        HorizontalLayout {
+                                            alignment: start;
+                                            Pastille { texte: e.etat-court; ton: e.remis ? "ok" : e.coupe ? "alerte" : "neutre"; }
+                                        }
+                                    }
+                                }
+                                Text { text: e.taille + " · " + e.etat; color: Couleurs.secondaire; wrap: word-wrap; }
+                            }
+                        }
+                    }
+                    }
+                    }
+                    }
+                }
+            }
+
+            Tab {
+                title: "Accusés";
+                VerticalBox {
+                    Text {
+                        text: root.cle-accuses-presente
+                            ? "Accusés signés par le facteur du serveur : la preuve que vos envois ont été remis."
+                            : "Clé du facteur absente : demandez-la à l'administrateur, puis « plisur serveur cle-accuses <fichier> ». Sans elle, aucun accusé n'est cru.";
+                        wrap: word-wrap;
+                        color: root.cle-accuses-presente ? Couleurs.secondaire : Couleurs.erreur;
+                    }
+                    HorizontalBox {
+                        alignment: end;
+                        Button {
+                            text: "Relever les accusés";
+                            accessible-label: "Relever les accusés : télécharger et vérifier les accusés signés";
+                            enabled: root.serveur != "" && root.cle-accuses-presente && !root.en-cours;
+                            clicked => { root.relever-accuses(); }
+                        }
+                        Button {
+                            text: "Exporter les accusés…";
+                            accessible-label: "Exporter les accusés signés, la clé du facteur et un relevé, pour un tiers";
+                            enabled: root.cle-accuses-presente && root.accuses.length > 0 && !root.en-cours;
+                            clicked => { root.export-ouvert = !root.export-ouvert; root.rangement-ouvert = false; }
+                        }
+                        Button {
+                            text: "Ranger les accusés…";
+                            accessible-label: "Ranger les accusés : retirer du poste ceux des envois remis depuis longtemps";
+                            enabled: root.cle-accuses-presente && root.accuses.length > 0 && !root.en-cours;
+                            clicked => { root.rangement-ouvert = !root.rangement-ouvert; root.export-ouvert = false; }
+                        }
+                    }
+                    if root.rangement-ouvert: HorizontalBox {
+                        Text { text: "Envois remis depuis plus de"; vertical-alignment: center; }
+                        LineEdit {
+                            accessible-label: "Nombre de jours depuis la remise";
+                            input-type: number;
+                            text <=> root.jours-rangement;
+                            enabled: !root.en-cours;
+                            min-width: 80px;
+                        }
+                        Text { text: "jours"; vertical-alignment: center; }
+                        Button {
+                            text: "Ranger";
+                            accessible-label: "Ranger : retirer du poste les accusés de ces envois remis";
+                            enabled: root.jours-rangement != "" && !root.en-cours;
+                            clicked => { root.ranger-accuses(); }
+                        }
+                        Button {
+                            text: "Annuler";
+                            accessible-label: "Annuler le rangement des accusés";
+                            clicked => { root.rangement-ouvert = false; }
+                        }
+                    }
+                    if root.rangement-ouvert: Text {
+                        text: "Les accusés sont vos preuves : ne rangez que ceux que vous avez exportés ou n'avez plus à prouver. Les envois pas encore remis et les accusés refusés restent ; un accusé rangé n'est pas retéléchargé.";
+                        wrap: word-wrap;
+                        color: Couleurs.erreur;
+                    }
+                    if root.export-ouvert: HorizontalBox {
+                        LineEdit {
+                            accessible-label: "Dossier où écrire l'export des accusés";
+                            placeholder-text: "chemin du dossier, ou glissez le dossier sur la fenêtre";
+                            text <=> root.export-vers;
+                            enabled: !root.en-cours;
+                        }
+                        Button {
+                            text: "Exporter ici";
+                            accessible-label: "Exporter les accusés dans ce dossier, sans rien écraser";
+                            enabled: root.export-vers != "" && !root.en-cours;
+                            clicked => { root.exporter-accuses(); }
+                        }
+                        Button {
+                            text: "Annuler";
+                            accessible-label: "Annuler l'export des accusés";
+                            clicked => { root.export-ouvert = false; }
+                        }
+                    }
+                    if root.export-ouvert: Text {
+                        text: "L'export contient les accusés signés tels que le serveur les a donnés, la clé publique du facteur et un relevé (releve.csv, une ligne par accusé). Qui le reçoit le vérifie avec le client Plisur, logiciel libre : « plisur accuses verifier <dossier> ».";
+                        wrap: word-wrap;
+                        color: Couleurs.secondaire;
+                    }
+                    if root.accuses.length == 0: Text {
+                        text: "Aucun accusé pour l'instant.";
+                        color: Couleurs.secondaire;
+                    }
+                    liste-accuses := Rectangle {
+                        vertical-stretch: 1;
+                        accessible-role: list;
+                        accessible-label: "Accusés : flèches haut et bas pour parcourir, Début et Fin, Page précédente et suivante";
+                        accessible-action-increment => { root.accuse-suivant(); }
+                        accessible-action-decrement => { root.accuse-precedent(); }
+                    lv-accuses := ListView {
+                        // Comme les autres listes : le focus suit la ligne choisie, le lecteur d'écran lit chaque accusé.
+                        for a[i] in root.accuses: ligne-d-accuse := FocusScope {
+                            property <bool> choisie: i == root.accuse-choisi;
+                            height: ligne-accuse.preferred-height;
+                            focus-on-tab-navigation: i == Math.max(root.accuse-choisi, 0);
+                            accessible-role: list-item;
+                            accessible-label: a.titre + ", " + a.etat;
+                            accessible-item-selected: self.choisie;
+                            accessible-item-index: i;
+                            accessible-item-count: root.accuses.length;
+                            accessible-action-default => { root.accuse-choisi = i; }
+                            focus-gained(raison) => {
+                                root.accuse-focus = i;
+                                if (root.accuse-choisi < 0) { root.accuse-choisi = i; }
+                            }
+                            focus-lost(raison) => { if (root.accuse-focus == i) { root.accuse-focus = -1; } }
+                            changed choisie => { if (self.choisie && root.accuse-focus >= 0) { self.focus(); } }
+                            init => { if (self.choisie && root.accuse-focus >= 0) { self.focus(); } }
+                            key-pressed(e) => {
+                                // #54 : la liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
+                                // jusqu'à la ligne choisie, avec ses vraies hauteurs, et la ligne, créée alors, prend le focus (init).
+                                if (e.text == Key.DownArrow) { root.accuse-suivant(); lv-accuses.ensure-row-visible(root.accuse-choisi, ScrollBehavior.instant); return accept; }
+                                if (e.text == Key.UpArrow) { root.accuse-precedent(); lv-accuses.ensure-row-visible(root.accuse-choisi, ScrollBehavior.instant); return accept; }
+                                if (e.text == Key.Home) { root.accuse-choisi = 0; lv-accuses.ensure-row-visible(root.accuse-choisi, ScrollBehavior.instant); return accept; }
+                                if (e.text == Key.End) { root.accuse-choisi = root.accuses.length - 1; lv-accuses.ensure-row-visible(root.accuse-choisi, ScrollBehavior.instant); return accept; }
+                                // une page : autant de lignes que la vue en montre (au moins une)
+                                if (e.text == Key.PageDown) {
+                                    root.accuse-choisi = Math.min(root.accuses.length - 1, i + Math.max(1, Math.floor(lv-accuses.visible-height / Math.max(self.height, 1px))));
+                                    lv-accuses.ensure-row-visible(root.accuse-choisi, ScrollBehavior.instant);
+                                    return accept;
+                                }
+                                if (e.text == Key.PageUp) {
+                                    root.accuse-choisi = Math.max(0, i - Math.max(1, Math.floor(lv-accuses.visible-height / Math.max(self.height, 1px))));
+                                    lv-accuses.ensure-row-visible(root.accuse-choisi, ScrollBehavior.instant);
+                                    return accept;
+                                }
+                                reject
+                            }
+                            Rectangle {
+                                background: ligne-d-accuse.choisie ? Couleurs.selection : transparent;
+                                border-width: ligne-d-accuse.has-focus ? 2px : 0px;
+                                border-color: Couleurs.focus;
+                                border-radius: 4px;
+                            }
+                            TouchArea { clicked => { root.accuse-choisi = i; ligne-d-accuse.focus(); } }
+                            ligne-accuse := VerticalLayout {
+                                padding: 6px;
+                                spacing: 2px;
+                                Text { text: a.titre; font-weight: 600; wrap: word-wrap; }
+                                Text { text: a.etat; wrap: word-wrap; color: a.remis ? Couleurs.succes : Couleurs.secondaire; }
+                                if a.classique: BandeauClassique { sujet: a.titre; detail: a.avertissement; }
+                            }
+                        }
+                    }
+                    }
+                }
+            }
+
+            Tab {
+                title: "Contacts";
+                VerticalBox {
+                    HorizontalBox {
+                        LineEdit {
+                            accessible-label: "Chemin de la carte d'un correspondant à ajouter";
+                            placeholder-text: "chemin de la carte reçue (fichier .txt), ou glissez-la sur la fenêtre";
+                            text <=> root.carte-a-ajouter;
+                            enabled: !root.en-cours;
+                        }
+                        Button {
+                            text: "Ajouter la carte";
+                            accessible-label: "Ajouter la carte de ce correspondant";
+                            enabled: root.carte-a-ajouter != "" && !root.en-cours;
+                            clicked => { root.ajouter-carte(); }
+                        }
+                        Button {
+                            text: "Enregistrer ma carte";
+                            accessible-label: "Enregistrer ma carte dans un fichier, à donner à mes correspondants";
+                            enabled: !root.en-cours;
+                            clicked => { root.enregistrer-ma-carte(); }
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        vertical-stretch: 1;
+                        liste-contacts := Rectangle {
+                            horizontal-stretch: 1;
+                            min-width: 360px;
+                            accessible-role: list;
+                            accessible-label: "Contacts : flèches haut et bas pour choisir, Début et Fin, Page précédente et suivante ; le numéro de sécurité s'affiche à côté";
+                            accessible-action-increment => { root.contact-suivant(); }
+                            accessible-action-decrement => { root.contact-precedent(); }
+                        lv-contacts := ListView {
+                            // Le focus suit la ligne choisie, comme dans une liste de Windows : le lecteur d'écran lit la ligne
+                            // à chaque flèche. Seule la ligne choisie (la première s'il n'y en a pas) entre dans l'ordre de Tab.
+                            for c[i] in root.contacts: ligne-de-contact := FocusScope {
+                                property <bool> choisie: i == root.contact-detail;
+                                height: ligne-contact.preferred-height;
+                                focus-on-tab-navigation: i == Math.max(root.contact-detail, 0);
+                                accessible-role: list-item;
+                                accessible-label: c.nom + ", " + c.etat;
+                                accessible-item-selected: self.choisie;
+                                accessible-item-index: i;
+                                accessible-item-count: root.contacts.length;
+                                accessible-action-default => { root.contact-detail = i; root.contact-selectionne(i); }
+                                focus-gained(raison) => {
+                                    root.contact-focus = i;
+                                    if (root.contact-detail < 0) { root.contact-detail = i; root.contact-selectionne(i); }
+                                }
+                                focus-lost(raison) => { if (root.contact-focus == i) { root.contact-focus = -1; } }
+                                changed choisie => { if (self.choisie && root.contact-focus >= 0) { self.focus(); } }
+                                // Le focus rendu après une action : à la création des lignes (liste remplacée) ou quand la demande arrive.
+                                property <bool> voulu: root.focus-contact-voulu;
+                                init => {
+                                    if (root.focus-contact-voulu && i == Math.max(root.contact-detail, 0)) {
+                                        root.focus-contact-voulu = false;
+                                        self.focus();
+                                    } else if (self.choisie && root.contact-focus >= 0) {
+                                        self.focus();
+                                    }
+                                }
+                                changed voulu => { if (self.voulu && i == Math.max(root.contact-detail, 0)) { root.focus-contact-voulu = false; self.focus(); } }
+                                key-pressed(e) => {
+                                    // #54 : la liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
+                                    // jusqu'à la ligne choisie, avec ses vraies hauteurs, et la ligne, créée alors, prend le focus (init).
+                                    if (e.text == Key.DownArrow) { root.contact-suivant(); lv-contacts.ensure-row-visible(root.contact-detail, ScrollBehavior.instant); return accept; }
+                                    if (e.text == Key.UpArrow) { root.contact-precedent(); lv-contacts.ensure-row-visible(root.contact-detail, ScrollBehavior.instant); return accept; }
+                                    if (e.text == Key.Home) { root.contact-detail = 0; root.contact-selectionne(root.contact-detail); lv-contacts.ensure-row-visible(root.contact-detail, ScrollBehavior.instant); return accept; }
+                                    if (e.text == Key.End) { root.contact-detail = root.contacts.length - 1; root.contact-selectionne(root.contact-detail); lv-contacts.ensure-row-visible(root.contact-detail, ScrollBehavior.instant); return accept; }
+                                    // une page : autant de lignes que la vue en montre (au moins une)
+                                    if (e.text == Key.PageDown) {
+                                        root.contact-detail = Math.min(root.contacts.length - 1, i + Math.max(1, Math.floor(lv-contacts.visible-height / Math.max(self.height, 1px)))); root.contact-selectionne(root.contact-detail);
+                                        lv-contacts.ensure-row-visible(root.contact-detail, ScrollBehavior.instant);
+                                        return accept;
+                                    }
+                                    if (e.text == Key.PageUp) {
+                                        root.contact-detail = Math.max(0, i - Math.max(1, Math.floor(lv-contacts.visible-height / Math.max(self.height, 1px)))); root.contact-selectionne(root.contact-detail);
+                                        lv-contacts.ensure-row-visible(root.contact-detail, ScrollBehavior.instant);
+                                        return accept;
+                                    }
+                                    reject
+                                }
+                                Rectangle {
+                                    background: ligne-de-contact.choisie ? Couleurs.selection : transparent;
+                                    border-width: ligne-de-contact.has-focus ? 2px : 0px;
+                                    border-color: Couleurs.focus;
+                                    border-radius: 4px;
+                                }
+                                TouchArea { clicked => { root.contact-detail = i; root.contact-selectionne(i); ligne-de-contact.focus(); } }
+                                ligne-contact := VerticalLayout {
+                                    padding: 6px;
+                                    Text { text: c.nom; font-weight: 600; }
+                                    Text { text: c.etat; color: c.verifie ? Couleurs.succes : Couleurs.erreur; wrap: word-wrap; }
+                                }
+                            }
+                        }
+                        }
+                        if root.contact-detail >= 0 && root.contact-detail < root.contacts.length: VerticalLayout {
+                            horizontal-stretch: 2;
+                            spacing: 6px;
+                            Text { text: root.contacts[root.contact-detail].nom; font-weight: 700; wrap: word-wrap; }
+                            Text {
+                                text: "Numéro de sécurité (le même sur son poste) : comparez-le avec lui de vive voix ou en personne, jamais par le même courriel que sa carte.";
+                                wrap: word-wrap;
+                            }
+                            Text { text: root.numero-contact; font-size: 20px; wrap: word-wrap; }
+                            if !root.contacts[root.contact-detail].verifie: LineEdit {
+                                accessible-label: "Numéro de sécurité lu par votre contact";
+                                placeholder-text: "numéro qu'il vous lit";
+                                text <=> root.numero-saisi;
+                            }
+                            if !root.contacts[root.contact-detail].verifie: Button {
+                                text: "Marquer vérifié";
+                                accessible-label: "Marquer ce contact vérifié si le numéro est le bon";
+                                enabled: root.numero-saisi != "" && !root.en-cours;
+                                clicked => { root.verifier-contact(); }
+                            }
+                            Rectangle { vertical-stretch: 1; }
+                        }
+                    }
+                }
+            }
+            Tab {
+                title: "Clé et récupération";
+                defil-cle := ScrollView {
+                    content-width: self.visible-width;
+                VerticalBox {
+                    width: defil-cle.visible-width;
+                    alignment: start;
+                    Text {
+                        text: "Votre clé ne quitte jamais ce poste : elle y est née, et rien ne l'envoie ailleurs.";
+                        wrap: word-wrap;
+                        font-weight: 600;
+                    }
+                    HorizontalBox {
+                        Text { text: "Identité"; width: 150px; color: Couleurs.secondaire; }
+                        Text { text: root.nom; horizontal-stretch: 1; wrap: word-wrap; }
+                    }
+                    HorizontalBox {
+                        Text { text: "Empreinte"; width: 150px; color: Couleurs.secondaire; }
+                        Text { text: root.empreinte; horizontal-stretch: 1; wrap: word-wrap; }
+                    }
+                    HorizontalBox {
+                        Text { text: "Protection"; width: 150px; color: Couleurs.secondaire; }
+                        Text { text: root.protection; horizontal-stretch: 1; wrap: word-wrap; color: root.cles-protegees ? Couleurs.succes : Couleurs.secondaire; }
+                    }
+                    GroupBox {
+                        title: "Kit de récupération";
+                        VerticalBox {
+                            alignment: start;
+                            Text {
+                                text: "Le kit est le seul moyen de rouvrir vos fichiers si ce poste est perdu. Gardez-en une copie imprimée ou recopiée, loin de ce poste.";
+                                wrap: word-wrap;
+                            }
+                            if root.kit-sur-le-poste != "": BandeauAvis {
+                                titre: "Le kit est encore sur ce poste";
+                                detail: root.kit-sur-le-poste + " : imprimez-le ou recopiez-le, rangez la copie loin de ce poste, vérifiez-la ci-dessous, puis effacez ce fichier. Qui prendrait ce poste prendrait aussi le kit.";
+                            }
+                            if root.kit-sur-le-poste != "": HorizontalBox {
+                                Rectangle { }
+                                Button {
+                                    text: "Afficher le kit dans son dossier";
+                                    accessible-label: "Afficher le fichier du kit dans son dossier, pour l'imprimer puis l'effacer";
+                                    enabled: !root.en-cours;
+                                    clicked => { root.afficher-kit(); }
+                                }
+                            }
+                            if root.kit-sur-le-poste == "": Text {
+                                text: "Le fichier du kit n'est plus sur ce poste : c'est ce qu'il faut. Gardez votre copie à part.";
+                                wrap: word-wrap;
+                                color: Couleurs.succes;
+                            }
+                            HorizontalBox {
+                                LineEdit {
+                                    accessible-label: "Chemin de votre copie du kit à vérifier";
+                                    placeholder-text: "chemin de votre copie du kit (fichier .txt), ou glissez-la sur la fenêtre";
+                                    text <=> root.kit-a-verifier;
+                                    enabled: !root.en-cours;
+                                }
+                                Button {
+                                    text: "Vérifier ce kit";
+                                    accessible-label: "Vérifier que ce kit est bien le vôtre";
+                                    enabled: root.kit-a-verifier != "" && !root.en-cours;
+                                    clicked => { root.verifier-kit(); }
+                                }
+                            }
+                        }
+                    }
+                    GroupBox {
+                        title: "Poste perdu, ou poste neuf";
+                        Text {
+                            text: "Installez Plisur sur le nouveau poste et créez-y une nouvelle identité. Rouvrez ensuite ce qui vous attend avec votre kit, en ligne de commande : « plisur recevoir --vers <dossier> --kit <fichier du kit> ». Remettez enfin vos nouvelles clés à l'administrateur.";
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+                }
+            }
+        }
+
+        if root.en-cours: ProgressIndicator {
+            indeterminate: root.progression < 0;
+            progress: max(root.progression, 0);
+            accessible-label: root.progression < 0 ? "Opération en cours" : "Envoi : " + round(root.progression * 100) + " %";
+        }
+        if root.avis-lent != "": BandeauLent { detail: root.avis-lent; }
+        if root.message != "": Text {
+            text: root.message;
+            wrap: word-wrap;
+            color: root.message-erreur ? Couleurs.erreur : Couleurs.succes;
+            accessible-role: text;
+            accessible-label: root.message;
+            accessible-live-region: polite;
+        }
+        if !root.identite-presente: Rectangle { vertical-stretch: 1; }
+        Text {
+            text: "Vos envois partent chiffrés de ce poste pour le seul destinataire (age post-quantique), signés Ed25519 + ML-DSA-65 : le serveur ne voit jamais leur contenu.";
+            wrap: word-wrap;
+            font-size: 14px;
+            color: Couleurs.discret;
+        }
+    }
+}

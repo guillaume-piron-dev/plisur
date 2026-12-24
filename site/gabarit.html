@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>{titre}</title>
+<meta name="description" content="{description}">
+{canonique}<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="icon" href="/images/plisur_favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/images/plisur_icone_app_256.png">
+<link rel="stylesheet" href="/style.css">
+<meta property="og:title" content="{titre}">
+<meta property="og:description" content="{description}">
+<meta property="og:type" content="website">
+{jsonld}</head>
+<body>
+<a class="evitement" href="#contenu">Aller au contenu</a>
+<header class="entete">
+<nav class="nav large" aria-label="Navigation principale">
+<a class="nav-logo" href="/"><picture><source srcset="/images/plisur_nom_sombre.svg" media="(prefers-color-scheme: dark)"><img src="/images/plisur_nom_clair.svg" alt="Plisur, accueil" width="131" height="44"></picture></a>
+<div class="nav-liens">
+{liens}
+</div>
+<a class="btn btn-p nav-cta" href="/telecharger.html">Télécharger</a>
+<details class="menu">
+<summary class="btn">Menu</summary>
+<div class="menu-panneau">
+{liens}
+<a href="/telecharger.html">Télécharger</a>
+</div>
+</details>
+</nav>
+</header>
+<main id="contenu">
+{contenu}
+</main>
+<footer class="pied">
+<div class="large">
+<p>Plisur est un logiciel libre (GNU AGPL-3.0 ou plus récente).</p>
+<a href="https://github.com/{depot}">Code source</a>
+<a href="https://github.com/{depot}/blob/main/CONTRIBUTING.md">Contribuer</a>
+<a href="/securite.html#signaler">Signaler une faille</a>
+<a href="/mentions_legales.html">Mentions légales et confidentialité</a>
+<span>Ce site ne dépose aucun cookie et ne charge rien d'un autre site.</span>
+</div>
+</footer>
+</body>
+</html>

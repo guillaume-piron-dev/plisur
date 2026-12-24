@@ -1,0 +1,84 @@
+<!--meta {"titre": "Serveur SFTP chiffré et post-quantique, libre | Plisur", "description": "Vos partenaires déposent, seul le destinataire peut lire : Plisur chiffre chaque fichier dès sa réception. Logiciel libre, installé chez vous.", "menu": "", "jsonld": {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Plisur", "applicationCategory": "SecurityApplication", "operatingSystem": "Linux (serveur) ; Windows, Linux, macOS (client)", "description": "Serveur SFTP qui chiffre chaque fichier dès sa réception pour son destinataire ; le serveur ne détient aucune clé.", "license": "https://www.gnu.org/licenses/agpl-3.0.html", "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "EUR"}, "codeRepository": "https://github.com/{depot}"}}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Serveur SFTP chiffré, post-quantique, libre</p>
+<h1>Vos partenaires déposent. Seul le destinataire peut lire.</h1>
+<p class="chapo">Plisur chiffre chaque fichier dès sa réception, pour son destinataire. Le serveur n'a pas la clé : piraté, il ne livre aucun des fichiers déjà déposés.</p>
+<div class="boutons">
+<a class="btn btn-p" href="/telecharger.html">Télécharger</a>
+<a class="btn" href="https://github.com/{depot}">Lire le code</a>
+</div>
+<p class="discret">Installé chez vous · logiciel libre (AGPL-3.0) · aucun compte en ligne, aucun service tiers · versions signées dès la première</p>
+</div>
+<figure class="trajet" aria-label="Le trajet d'un fichier">
+<div class="etape"><strong>Le déposant</strong><span>WinSCP, un script sftp, l'ERP du partenaire</span></div>
+<div class="fleche" aria-hidden="true">↓ SFTP, échange de clés ML-KEM (post-quantique)</div>
+<div class="etape etape-plisur"><strong>Le serveur Plisur</strong><span>chiffre au fil de l'eau · ne garde aucune clé · signe l'accusé</span></div>
+<div class="fleche" aria-hidden="true">↓ fichier chiffré, nom aléatoire</div>
+<div class="etape"><strong>Le destinataire</strong><span>déchiffre sur son poste, avec une clé qui ne le quitte jamais</span></div>
+</figure>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="maintenant">
+<div class="large">
+<h2 id="maintenant">Pourquoi maintenant</h2>
+<div class="cartes">
+<div class="carte"><h3>NIS 2 arrive en droit français</h3><p>La loi Résilience, adoptée le 15 décembre 2026, soumet 15 000 à 18 000 organisations françaises à des objectifs de sécurité, leurs échanges avec les fournisseurs compris.</p><p><a href="/nis2.html">Ce que cela change pour vos fichiers</a></p></div>
+<div class="carte"><h3>Les serveurs de transfert se font pirater</h3><p>MOVEit, GoAnywhere, Cleo, CrushFTP : à chaque fois, les fichiers volés étaient en clair sur le serveur. Sur Plisur, ils ne le sont jamais.</p><p><a href="/securite.html">Les failles, une par une</a></p></div>
+<div class="carte"><h3>Le post-quantique arrive</h3><p>L'ANSSI recommande de ne plus acheter de produit sans cryptographie post-quantique après 2030. Plisur l'utilise déjà, pour la connexion comme pour le stockage.</p><p><a href="/post_quantique.html">Le calendrier</a></p></div>
+</div>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="fait">
+<h2 id="fait">Ce que fait Plisur, et ce qu'il ne fait pas</h2>
+<div class="cartes">
+<div class="carte"><h3>Chiffré à la réception</h3><p>Le fichier est chiffré pendant qu'il arrive : aucun fichier en clair n'est écrit sur le disque, et un test le vérifie à chaque modification.</p></div>
+<div class="carte"><h3>Aucune clé sur le serveur</h3><p>Seul le destinataire peut ouvrir les fichiers stockés : ni l'administrateur, ni un pirate, ni l'hébergeur. Un attaquant qui tient déjà le serveur pourrait lire les dépôts simples qui arrivent pendant ce temps ; avec le client Plisur, le fichier part chiffré du poste.</p></div>
+<div class="carte"><h3>Accusés de réception signés</h3><p>Chaque remise produit un accusé daté, signé deux fois (Ed25519 et ML-DSA-65) : la preuve qu'un dépôt de votre compte, de cette taille, a été remis à ce destinataire, et quand.</p></div>
+<div class="carte"><h3>OpenSSH, et rien d'autre</h3><p>Pas de portail web, pas de code maison exposé à Internet : la seule porte est OpenSSH 10. Le code de Plisur ne s'exécute qu'après l'authentification.</p></div>
+<div class="carte"><h3>Peu à changer chez vos partenaires</h3><p>Ils déposent avec un logiciel SFTP à jour (WinSCP 6.5 et plus, OpenSSH 9 et plus) et une clé Ed25519, sans mot de passe. Les scripts qui appellent <code>sftp</code> continuent ; ceux bâtis sur curl, paramiko ou libssh2 doivent passer par <code>sftp</code> (<a href="/post_quantique.html">clients mesurés</a>).</p></div>
+<div class="carte"><h3>Ce qu'il ne fait pas</h3><p>Pas de partage public par lien, pas de stockage en ligne, pas de collecte de données : c'est voulu.</p></div>
+</div>
+</section>
+
+<section class="bloc bloc-fonce" aria-labelledby="preuves">
+<div class="large cartes">
+<div class="carte-texte">
+<h2 id="preuves">Ne nous croyez pas : vérifiez</h2>
+<p>Le code est ouvert. Le banc de test, que chacun peut relancer, dépose un vrai fichier avec un vrai client SSH, puis cherche son contenu sur tout le disque du serveur. Il ne le trouve pas. Le destinataire, lui, le retrouve octet pour octet.</p>
+<p><a href="https://github.com/{depot}/blob/main/CONTRIBUTING.md">Relancer le banc chez vous</a></p>
+</div>
+<pre class="terminal" aria-label="Extrait réel du banc de test, décembre 2026"><span class="invite">$ cargo xtask banc</span>
+<span class="ok">VERIF</span> depot_par_plisur_sftp OK kex: algorithm: mlkem768x25519-sha256
+<span class="ok">VERIF</span> enveloppe_post_quantique OK stanza mlkem768x25519
+<span class="ok">VERIF</span> nom_d_origine_absent OK aucun nom de fichier ne contient « facture »
+<span class="ok">VERIF</span> clair_jamais_sur_disque OK 0 occurrence(s) dans tout le système de fichiers
+<span class="ok">VERIF</span> shell_refuse OK code 1
+<span class="ok">VERIF</span> dechiffrement_identique OK le destinataire retrouve le fichier octet pour octet
+<span class="total">banc : 211 vérifications réussies, 211 attendues</span></pre>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="installer">
+<h2 id="installer">Libre, et à vous</h2>
+<div class="cartes">
+<div class="carte"><h3>Le serveur</h3><p>Paquets pour Debian 13, Ubuntu 26.04 et Fedora 43 (sommes et dépôt apt signés, à la première version), ou image de conteneur pour tout Linux qui a Docker ou Podman.</p></div>
+<div class="carte"><h3>Le poste du destinataire</h3><p>Une application pour Windows, Linux et macOS : elle reçoit, vérifie et ouvre les fichiers, et crée sa clé sur le poste même.</p></div>
+<div class="carte"><h3>Rien à payer</h3><p>Pas d'édition payante ni de licence à acheter : le code est sous GNU AGPL-3.0. Les versions seront signées et leur provenance attestée, dès la première.</p></div>
+</div>
+<div class="boutons"><a class="btn btn-p" href="/telecharger.html">Télécharger et vérifier</a><a class="btn" href="/aide.html">Questions fréquentes</a></div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="ensemble">
+<div class="large">
+<h2 id="ensemble">Travailler avec nous</h2>
+<p class="chapo">Plisur est écrit par une seule personne et n'a encore été audité par personne d'extérieur. Avant qu'il protège de vrais documents, il lui faut des regards neufs : le vôtre compte.</p>
+<div class="cartes">
+<div class="carte"><h3>Relire la sécurité</h3><p>L'enfermement de <code>plisur-sftp</code> (Landlock, seccomp), le chiffrement au fil de l'eau, la configuration d'OpenSSH, le modèle de menaces. Une faille se signale en privé.</p></div>
+<div class="carte"><h3>Essayer et casser</h3><p>D'autres systèmes, d'autres clients SFTP, de vrais partenaires. <code>cargo xtask verifier</code> relance tout chez vous, sous Linux, Windows ou macOS.</p></div>
+<div class="carte"><h3>Dire ce qui manque</h3><p>Vous gérez des échanges SFTP avec des partenaires, pour vous ou pour vos clients ? Vos retours sur les guides valent autant que du code.</p></div>
+</div>
+<div class="boutons"><a class="btn btn-p" href="https://github.com/{depot}">Le dépôt sur GitHub</a><a class="btn" href="https://github.com/{depot}/issues?q=is%3Aopen+label%3A%22aide+bienvenue%22">Tickets « aide bienvenue »</a><a class="btn" href="https://github.com/{depot}/blob/main/CONTRIBUTING.md">Contribuer</a></div>
+</div>
+</section>

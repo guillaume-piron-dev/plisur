@@ -1,0 +1,25 @@
+[Unit]
+Description=Plisur : autocontrôle (doc 10 § 4) ; ferme le service au groupe Plisur en cas d'échec critique
+After=ssh.service sshd.service
+
+[Service]
+Type=oneshot
+# --syslog : chaque constat au journal système ; --alerter : un écart critique est signalé (journal, courriel à root).
+ExecStart=/usr/sbin/plisur-admin verifier --syslog --alerter
+# Root : lit toute la configuration, lance sshd -T, réécrit sshd_config et recharge OpenSSH pour fermer le service.
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+ProtectSystem=true
+ProtectHome=yes
+PrivateTmp=yes
+NoNewPrivileges=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictNamespaces=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+SystemCallArchitectures=native

@@ -1,0 +1,41 @@
+#!/bin/sh
+# Installation de Plisur : groupes, utilisateur du facteur, dossiers, clé des accusés, minuteries du facteur et des
+# durées de conservation.
+# Idempotent : une réinstallation ne recrée rien et ne change aucune clé. Ne touche jamais la configuration d'OpenSSH.
+set -e
+case "$1" in
+configure)
+    getent group plisur-comptes > /dev/null || groupadd --system plisur-comptes
+    getent group plisur-facteur > /dev/null || groupadd --system plisur-facteur
+    getent passwd plisur-facteur > /dev/null || useradd --system --no-create-home --home-dir /nonexistent \
+        --shell /usr/sbin/nologin --gid plisur-facteur plisur-facteur
+    install -d -m 0755 -o root -g root /etc/plisur /srv/plisur /srv/plisur/comptes /var/lib/plisur
+    if [ ! -e /etc/plisur/facteur/cle_accuses ]; then
+        /usr/sbin/plisur-admin facteur preparer
+    fi
+    # Mise à jour ($2 : version précédente) : comptes au format de cette version, sans rien effacer (ticket #32).
+    if [ -n "${2:-}" ]; then
+        /usr/sbin/plisur-admin migrer || echo "plisur-admin migrer n'a pas tout fait : voir ci-dessus, puis le relancer"
+    fi
+    if [ -d /run/systemd/system ]; then
+        systemctl daemon-reload
+        systemctl enable --now plisur-facteur.timer plisur-conservation.timer plisur-journal-copie.timer > /dev/null
+    fi
+    echo "Plisur installé. Étapes suivantes : plisur-admin compte creer …, puis plisur-admin ssh installer"
+    echo "(écrit la configuration d'OpenSSH, la fait valider, active l'autocontrôle horaire)."
+    ;;
+triggered)
+    # OpenSSH vient de changer (mise à jour, réinstallation) : si Plisur est branché sur OpenSSH, l'autocontrôle
+    # tout de suite (doc 19 § 7) ; il ferme le service si la nouvelle version le rend dangereux.
+    if { [ -d /run/systemd/system ] && systemctl is-enabled --quiet plisur-verifier.timer 2> /dev/null; } \
+        || grep -qs /usr/libexec/plisur/plisur-sftp /etc/ssh/sshd_config; then
+        echo "Plisur : OpenSSH a changé, autocontrôle relancé (plisur-admin verifier)."
+        if [ -d /run/systemd/system ]; then
+            systemctl start --no-block plisur-verifier.service || :
+        else
+            /usr/sbin/plisur-admin verifier > /dev/null 2>&1 || :
+        fi
+    fi
+    ;;
+esac
+exit 0

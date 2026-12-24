@@ -1,0 +1,22 @@
+version: 2
+# Une demande par écosystème et par semaine, toutes ses mises à jour ensemble : chaque demande relance toutes les
+# vérifications, cargo vet compris, et elles sont longues.
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      cargo:
+        patterns: ["*"]

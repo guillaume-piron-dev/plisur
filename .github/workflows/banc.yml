@@ -1,0 +1,36 @@
+# Banc d'intégration (docs/08, lots 1.2 à 1.9) par la commande des contributeurs, `cargo xtask banc` : OpenSSH 10 de
+# Debian trixie avec plisur-sftp en shell de connexion, vrais clients, plisur-admin, facteur, réseau dégradé, noyau sans
+# Landlock, horloge fausse, mise à jour, dérogation D9. Remplace banc_ci.sh et plisur_admin_ci.sh (retirés le 22/12).
+# Aucune action tierce hormis checkout épinglé.
+name: Banc
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.99"
+
+jobs:
+  banc:
+    name: OpenSSH 10 et Plisur, de bout en bout (cargo xtask banc)
+    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust épinglée
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - name: cargo xtask banc
+        run: cargo xtask banc

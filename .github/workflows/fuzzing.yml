@@ -1,0 +1,55 @@
+# Fuzzing (lot 1.2, docs/08) : le lecteur de trames et la session SFTP complète, sous libFuzzer avec
+# AddressSanitizer. Seulement à la main, durée au choix (décision du 22/12/2026 : aucun fuzzing automatique sur GitHub
+# Actions ; les longues séances tournent en local, fuzz/fuzz_long.sh). Aucune action tierce hormis checkout épinglé.
+name: Fuzzing
+on:
+  workflow_dispatch:
+    inputs:
+      duree:
+        description: "Durée par cible, en secondes"
+        default: "1800"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  NIGHTLY: nightly-2026-12-14
+  # Moteur série de curve25519-dalek, comme Plisur livré (#16) : cargo-fuzz garde cette variable.
+  RUSTFLAGS: '--cfg curve25519_dalek_backend="serial"'
+  CARGO_FUZZ_VERSION: "0.13.2"
+
+jobs:
+  fuzz:
+    name: Fuzzing (${{ matrix.cible }})
+    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        cible: [paquet, session]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne nightly épinglée et cargo-fuzz
+        run: |
+          rustup toolchain install "$NIGHTLY" --profile minimal
+          rustup default "$NIGHTLY"
+          cargo install cargo-fuzz --locked --version "$CARGO_FUZZ_VERSION"
+      - name: Fuzzing
+        env:
+          CIBLE: ${{ matrix.cible }}
+          DUREE: ${{ inputs.duree || '180' }}
+        run: |
+          case "$DUREE" in ''|*[!0-9]*) echo "durée invalide"; exit 1 ;; esac
+          cargo fuzz run "$CIBLE" -- -max_total_time="$DUREE" -rss_limit_mb=2048 -print_final_stats=1
+      - name: Entrée fautive (en cas d'échec)
+        if: failure()
+        env:
+          CIBLE: ${{ matrix.cible }}
+        run: |
+          for f in fuzz/artifacts/"$CIBLE"/*; do [ -f "$f" ] && { echo "== $f"; od -An -tx1 "$f" | head -n 40; }; done

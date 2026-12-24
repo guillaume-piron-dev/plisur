@@ -1,0 +1,69 @@
+# cargo-deny (EXG-20) : avis de sécurité, licences compatibles avec l'AGPL-3.0, sources, doublons.
+[graph]
+all-features = true
+
+[advisories]
+version = 2
+yanked = "deny"
+ignore = [
+    # basic-toml n'est plus maintenu ; il n'est utilisé que par des macros de traduction d'age (i18n-config), à la
+    # compilation, jamais dans le binaire. Pas une faille. À retirer quand age changera de dépendance.
+    { id = "RUSTSEC-2026-0374", reason = "non maintenu, utilisé seulement à la compilation par les macros i18n d'age" },
+    # Client graphique (Slint 1.19.1, 22/12) : six crates « non maintenues » dans les dépendances de Slint, aucune faille
+    # publiée. À revoir à chaque mise à jour de Slint (doc 19) ; une faille, elle, reste une erreur.
+    { id = "RUSTSEC-2026-0543", reason = "chrono non maintenu, utilisé par i-slint-core (dates) et par plisur_interface pour le seul décalage du fuseau (#13) ; aucune faille" },
+    { id = "RUSTSEC-2026-0441", reason = "pin-utils non maintenu, par spin_on (Slint, compilation et rendu) ; aucune faille" },
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser non maintenu, par les décorations Wayland de winit ; aucune faille" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names non maintenu, accessibilité Linux (AT-SPI, accesskit) ; aucune faille" },
+    { id = "RUSTSEC-2026-0370", reason = "zvariant non maintenu, accessibilité Linux (AT-SPI, accesskit) ; aucune faille" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive non maintenu, accessibilité Linux (AT-SPI) ; aucune faille" },
+]
+
+[licenses]
+version = 2
+confidence-threshold = 0.9
+# La liste couvre les dépendances prévues (docs/dependances.md), pas seulement les actuelles.
+unused-allowed-license = "allow"
+allow = [
+    "AGPL-3.0-or-later",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "Unicode-3.0",
+    "CC0-1.0",
+    "MPL-2.0",
+    # Boost : permissive, compatible GPL et AGPL (liste de la FSF) ; presse-papiers Windows de l'interface (arboard).
+    "BSL-1.0",
+]
+# Slint (client graphique, phase 3) est proposé sous « GPL-3.0-only OR licences Slint ». Plisur le prend sous la
+# GPL-3.0 : l'AGPL-3.0 et la GPL-3.0 se combinent (§ 13 de chacune), sans compte ni accord chez SixtyFPS. La GPL n'est
+# admise que pour ces crates-là, pas pour toute dépendance future (docs/decisions.md, 22/12).
+exceptions = [
+    { crate = "i-slint-backend-selector", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-backend-winit", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-common", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-compiler", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-core", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-core-macros", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-renderer-skia", allow = ["GPL-3.0-only"] },
+    { crate = "i-slint-renderer-software", allow = ["GPL-3.0-only"] },
+    { crate = "slint", allow = ["GPL-3.0-only"] },
+    { crate = "slint-build", allow = ["GPL-3.0-only"] },
+    { crate = "slint-macros", allow = ["GPL-3.0-only"] },
+]
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Dépendances par chemin entre nos crates du même espace de travail : permises, car aucun n'est publiable
+# (publish = false) ; toute autre dépendance sans version reste refusée.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]

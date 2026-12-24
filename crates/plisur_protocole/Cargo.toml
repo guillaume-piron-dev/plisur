@@ -1,0 +1,17 @@
+[package]
+name = "plisur_protocole"
+version = "0.1.0"
+description = "Lecture et écriture bornées des paquets SFTP version 3"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+
+[dev-dependencies]
+proptest = "1"

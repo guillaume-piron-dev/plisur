@@ -1,0 +1,32 @@
+#!/bin/sh
+# Plisur refuse de s'installer sous ses minimums (doc 19 § 7), au lieu d'installer un service qui refuserait ensuite
+# toutes les sessions : noyau Linux 5.13 au moins (Landlock enferme chaque session SFTP), et Landlock actif quand le
+# système le dit. OpenSSH 10 est exigé par les dépendances du paquet.
+set -e
+case "$1" in
+install | upgrade)
+    # Majeure et mineure d'une version de noyau, en un nombre (5.13 → 5013).
+    cle() {
+        maj=$(echo "$1" | cut -d. -f1 | tr -cd '0-9')
+        min=$(echo "$1" | cut -d. -f2 | sed 's/[^0-9].*//')
+        echo $((${maj:-0} * 1000 + ${min:-0}))
+    }
+    noyau=$(uname -r)
+    # PLISUR_NOYAU sert aux essais : il ne peut que simuler un noyau plus ancien, jamais en faire passer un.
+    if [ -n "${PLISUR_NOYAU:-}" ] && [ "$(cle "$PLISUR_NOYAU")" -lt "$(cle "$noyau")" ]; then
+        noyau=$PLISUR_NOYAU
+    fi
+    if [ "$(cle "$noyau")" -lt 5013 ]; then
+        echo "Plisur refuse de s'installer : noyau Linux $noyau, il faut 5.13 au moins" >&2
+        echo "(Landlock enferme chaque session SFTP ; sans lui, Plisur refuserait toutes les connexions)." >&2
+        exit 1
+    fi
+    if [ -r /sys/kernel/security/lsm ] && ! grep -q landlock /sys/kernel/security/lsm; then
+        echo "Plisur refuse de s'installer : Landlock n'est pas actif dans ce noyau" >&2
+        echo "(modules actifs : $(cat /sys/kernel/security/lsm)). Ajoutez landlock au paramètre lsm= du" >&2
+        echo "noyau, redémarrez, puis réinstallez Plisur." >&2
+        exit 1
+    fi
+    ;;
+esac
+exit 0

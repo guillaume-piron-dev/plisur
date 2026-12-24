@@ -1,0 +1,12 @@
+#!/bin/sh
+# Avant le retrait : arrêt des minuteries. Aucune donnée n'est touchée.
+set -e
+case "$1" in
+remove|deconfigure)
+    if [ -d /run/systemd/system ]; then
+        systemctl disable --now plisur-facteur.timer plisur-verifier.timer plisur-conservation.timer plisur-journal-copie.timer \
+            plisur-sshd-compat.service > /dev/null 2>&1 || true
+    fi
+    ;;
+esac
+exit 0

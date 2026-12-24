@@ -1,0 +1,53 @@
+# Paquets et image du serveur (doc 19 § 6) : `cargo xtask paquets` (.deb et .rpm essayés sur Debian 13, Ubuntu 26.04 et
+# Fedora 43, 51 vérifications) et `cargo xtask conteneur` (image sans clé, clients OpenSSH 9.2 à 10, 22 vérifications).
+# Coût (22/12) : seulement quand ce qu'ils essaient change, une fois par semaine, ou à la demande ; une dizaine de
+# minutes Linux à chaque fois. Aucune action tierce hormis checkout épinglé.
+# Images épinglées par empreinte ; l'essai de chaque semaine prend les dernières (--dernieres, doc 19 § 7) : une mise à
+# jour d'un système qui casse Plisur se voit ici avant les utilisateurs.
+name: Paquets
+on:
+  push:
+    branches: [main]
+    paths:
+      - "paquet/**"
+      - "conteneur/**"
+      - ".dockerignore"
+      - "banc/essais/essai_paquet.sh"
+      - "banc/image/**"
+      - "banc/essais/essai_conteneur_*.sh"
+      - "xtask/**"
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.99"
+
+jobs:
+  paquets:
+    name: .deb et .rpm sur trois systèmes, puis l'image du serveur
+    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust épinglée
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - name: cargo xtask paquets
+        run: cargo xtask paquets $DERNIERES
+        env:
+          DERNIERES: ${{ github.event_name == 'schedule' && '--dernieres' || '' }}
+      - name: cargo xtask conteneur
+        run: cargo xtask conteneur $DERNIERES
+        env:
+          DERNIERES: ${{ github.event_name == 'schedule' && '--dernieres' || '' }}

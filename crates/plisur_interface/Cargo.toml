@@ -1,0 +1,51 @@
+[package]
+name = "plisur_interface"
+version = "0.1.0"
+description = "Client Plisur à l'écran (Slint) : Windows, Linux et macOS, sur la bibliothèque plisur_client"
+edition.workspace = true
+# Slint 1.19 demande Rust 1.95 ; le reste de l'espace de travail se contente de 1.89.
+rust-version = "1.95"
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "plisur-interface"
+path = "src/main.rs"
+
+# Les règles de l'espace de travail, à une près : le code que génère le compilateur Slint (depuis ui/plisur.slint)
+# contient des blocs `unsafe` qu'il annote lui-même `#[allow(unsafe_code)]`, ce que « forbid » interdit. Ici donc
+# « deny » : tout `unsafe` écrit à la main reste refusé, seul celui du générateur passe (comme celui des dépendances).
+[lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+arithmetic_side_effects = "deny"
+cast_possible_truncation = "deny"
+
+[dependencies]
+plisur_client = { path = "../plisur_client" }
+# Slint sous GPL-3.0 (compatible avec l'AGPL-3.0 de Plisur, § 13) ; rendu logiciel seulement : ni OpenGL ni pilote
+# graphique à exiger, accessibilité (lecteurs d'écran) comprise ; `unstable-winit-030` pour le glisser-déposer de
+# fichiers (événement `DroppedFile` de winit), que Slint n'offre pas encore lui-même.
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
+# Heure de ce poste (fuseau et heure d'été du système) pour les dates de l'écran ; déjà dans l'arbre par Slint, avec
+# la même fonction `clock` : aucun crate de plus.
+chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
+# Icône et nom du programme dans l'exécutable Windows (ressource compilée par rc.exe du SDK Windows) ; rien sous Linux
+# ni macOS, où le script ne l'appelle pas.
+winresource = "0.1"
+
+[dev-dependencies]
+i-slint-backend-testing = "1.19.1"
+tempfile = "3"
+# Images des écrans sans affichage (`examples/rendu_ecrans.rs`) ; déjà dans l'arbre par Slint.
+png = "0.18"

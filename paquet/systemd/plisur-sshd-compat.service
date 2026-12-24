@@ -1,0 +1,22 @@
+# Dérogation D9 (doc 11, ticket #44) : seconde instance de sshd, sur un port séparé, pour les seuls comptes du groupe
+# plisur-compat, avec l'échange de clés classique en plus. Livrée désactivée ; `plisur-admin derogation activer
+# --port <n>` écrit sa configuration et la démarre, `plisur-admin derogation desactiver` l'arrête.
+[Unit]
+Description=Plisur : accès sans post-quantique, compte par compte (dérogation D9)
+After=network.target
+ConditionPathExists=/etc/plisur/derogation.txt
+ConditionPathExists=/etc/ssh/sshd_config_plisur_compat
+
+[Service]
+Type=exec
+ExecStartPre=/usr/bin/mkdir -p /run/sshd
+ExecStartPre=/usr/sbin/sshd -t -f /etc/ssh/sshd_config_plisur_compat
+ExecStart=/usr/sbin/sshd -D -f /etc/ssh/sshd_config_plisur_compat
+ExecReload=/usr/sbin/sshd -t -f /etc/ssh/sshd_config_plisur_compat
+ExecReload=/bin/kill -HUP $MAINPID
+KillMode=process
+Restart=on-failure
+RestartPreventExitStatus=255
+
+[Install]
+WantedBy=multi-user.target

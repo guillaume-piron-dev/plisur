@@ -1,0 +1,13 @@
+Package: plisur
+Version: @VERSION@
+Section: net
+Priority: optional
+Architecture: amd64
+Maintainer: Guillaume Piron (Untelec) <untelec.pro@gmail.com>
+Depends: openssh-server (>= 1:10.0), libc6 (>= @LIBC@), passwd, login
+Installed-Size: @TAILLE@
+Description: serveur SFTP qui ne garde aucun fichier en clair
+ Plisur expose OpenSSH seul. Chaque fichier déposé est chiffré dès sa réception
+ pour la clé post-quantique de son destinataire (format age) ; le serveur ne
+ détient aucune clé capable de le lire. Remise par un facteur au compte isolé,
+ accusés de réception signés, journal chaîné, autocontrôle horaire.

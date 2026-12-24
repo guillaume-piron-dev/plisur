@@ -1,0 +1,20 @@
+[package]
+name = "plisur_signature"
+version = "0.1.0"
+description = "Signature hybride de Plisur : Ed25519 et ML-DSA-65, les deux exigées"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
+# ML-DSA-65 (FIPS 204) : AWS-LC, du C compilé à la construction, hors mode FIPS (doc 05, dependances.md). Seul crate
+# de Plisur qui en dépend.
+aws-lc-rs = { version = "1.20", default-features = false, features = ["aws-lc-sys", "alloc"] }
+getrandom = "0.4"
+zeroize = "1.8"

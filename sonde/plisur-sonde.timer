@@ -1,0 +1,10 @@
+[Unit]
+Description=Plisur : sonde externe, chaque heure
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

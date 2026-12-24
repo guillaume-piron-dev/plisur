@@ -1,0 +1,24 @@
+[package]
+name = "plisur_stockage"
+version = "0.1.0"
+description = "Stockage sur disque de Plisur : chiffrement à la réception vers des clés age post-quantiques, sans clair sur disque"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+plisur_protocole = { path = "../plisur_protocole" }
+plisur_sftp = { path = "../plisur_sftp" }
+# Sans les fonctions « legacy » : seuls les destinataires post-quantiques existent dans le binaire (EXG-14).
+age = { version = "0.13", default-features = false }
+sha2 = "0.11"
+getrandom = "0.4"
+
+[dev-dependencies]
+tempfile = "3"
+proptest = "1"

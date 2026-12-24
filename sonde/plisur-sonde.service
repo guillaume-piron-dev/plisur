@@ -1,0 +1,10 @@
+[Unit]
+Description=Plisur : sonde externe (audit du serveur et aller-retour complet, EXG-27)
+After=network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=%h/.config/plisur-sonde.conf
+ExecStart=%h/.local/bin/plisur-sonde ${SONDE_ENVOI} ${SONDE_RECEPTION} ${SONDE_COMPTE} ${SONDE_DELAI}
+NoNewPrivileges=yes
+PrivateTmp=yes

@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Paquet MSIX de Plisur pour le Microsoft Store (application de bureau, confiance totale).
+  Identity Name et Publisher sont donnés par l'Espace partenaires au compte du Store (question Q13, à Guillaume) :
+  les valeurs ci-dessous sont provisoires et seront remplacées à la soumission. Le Store signe lui-même le paquet.
+  L'identité de l'utilisateur reste dans %APPDATA%\Plisur (hors du paquet) : une mise à jour ou une désinstallation
+  ne la touche pas.
+-->
+<Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+         xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+         IgnorableNamespaces="uap rescap">
+  <Identity Name="Untelec.Plisur" Publisher="CN=Untelec" Version="$VERSION$.0" ProcessorArchitecture="x64" />
+  <Properties>
+    <DisplayName>Plisur</DisplayName>
+    <PublisherDisplayName>Untelec (Guillaume Piron)</PublisherDisplayName>
+    <Logo>Images\StoreLogo.png</Logo>
+    <Description>Transfert de fichiers chiffré de bout en bout, post-quantique.</Description>
+  </Properties>
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.26100.0" />
+  </Dependencies>
+  <Resources>
+    <Resource Language="fr-FR" />
+  </Resources>
+  <Applications>
+    <Application Id="Plisur" Executable="plisur-interface.exe" EntryPoint="Windows.FullTrustApplication">
+      <uap:VisualElements DisplayName="Plisur" Description="Envoyer et recevoir des fichiers chiffrés"
+                          BackgroundColor="transparent" Square150x150Logo="Images\Square150x150Logo.png"
+                          Square44x44Logo="Images\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

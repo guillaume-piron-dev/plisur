@@ -1,0 +1,18 @@
+[package]
+name = "plisur_sftp"
+version = "0.1.0"
+description = "Cœur du sous-système SFTP de Plisur : vue virtuelle, règles de dépôt et de lecture, refus du reste"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+plisur_protocole = { path = "../plisur_protocole" }
+
+[dev-dependencies]
+proptest = "1"
