@@ -6,7 +6,7 @@ SHA512SU0 et SHA512SU1 écrites d'après le pseudo-code du manuel d'Arm (Arm ARM
 d'assembleur, dont les macros sont développées ici comme concat! le fait, puis exécutés par un petit interprète des
 instructions qu'ils emploient) ; et la décomposition en moitiés de 32 bits de riscv32 (sha512sum0r et les autres,
 d'après la spécification Zknh). Empreintes comparées à hashlib."""
-import hashlib, random, re, sys
+import ast, hashlib, random, re, sys
 M32, M64 = 2**32 - 1, 2**64 - 1
 ecarts = 0
 def ecart(t):
@@ -128,9 +128,16 @@ def developper(chemin):
         else: instr.append(expand(tok.group(2), [x.strip().strip('"') for x in tok.group(3).split(",")]))
     return [i.strip() for i in ";".join(instr).split(";") if i.strip()]
 def sx32(v): v &= M32; return (v | ~M32) & M64 if v >> 31 else v
+OPS = {ast.Add: lambda x, y: x + y, ast.Sub: lambda x, y: x - y, ast.Mult: lambda x, y: x * y, ast.BitAnd: lambda x, y: x & y}
 def evaluer(expr):
+    """Décalages et adresses de l'assembleur (« 8*4 », « (0x40-1)&0x3f ») : entiers et + - * & seulement, sans eval."""
     if not re.fullmatch(r"[0-9xXa-fA-F()&*+\- ]+", expr): raise ValueError(expr)
-    return eval(expr, {"__builtins__": {}}, {})
+    def ev(n):
+        if isinstance(n, ast.Constant) and type(n.value) is int: return n.value
+        if isinstance(n, ast.BinOp) and type(n.op) in OPS: return OPS[type(n.op)](ev(n.left), ev(n.right))
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub): return -ev(n.operand)
+        raise ValueError(expr)
+    return ev(ast.parse(expr.strip(), mode="eval").body)
 def executer(prog, regs, mem):
     labels = {l[:-1]: k for k, l in enumerate(prog) if l.endswith(":")}
     pc, pas = 0, 0

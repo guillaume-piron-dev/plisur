@@ -155,7 +155,8 @@ def verifier(serveur, texte, lang):
         "language": "fr" if lang == "fr" else "en-US",
         "disabledRules": ",".join(ECARTEES[lang]),
     }).encode()
-    with urllib.request.urlopen(urllib.request.Request(serveur + "/v2/check", donnees), timeout=120) as r:
+    # Adresse déjà vérifiée par serveur_local (http ou https vers ce poste seulement).
+    with urllib.request.urlopen(urllib.request.Request(serveur + "/v2/check", donnees), timeout=120) as r:  # nosemgrep: python.lang.security.audit.dynamic-urllib-use-detected.dynamic-urllib-use-detected
         return json.load(r)["matches"]
 
 
