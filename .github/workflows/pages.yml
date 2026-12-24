@@ -10,7 +10,7 @@ name: Site
 on:
   push:
     branches: [main]
-    paths: ["site/**", "marque/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "marque/**", "communication/gardien/**", ".github/workflows/pages.yml"]
   release:
     types: [published]
   schedule:
