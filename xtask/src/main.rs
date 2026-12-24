@@ -510,6 +510,12 @@ fn conteneur(racine: &Path) -> Result<(), String> {
         println!("{}", journal_de(SERVEUR_A));
         let _ = docker().args(["exec", SERVEUR_A, "ls", "-laR", "/srv/plisur/comptes"]).status();
     }
+    // Sans journal système, chaque remise sort en JSON sur la sortie du conteneur, pour le collecteur de l'hôte.
+    r.push_str(&verif(
+        "remise_sur_la_sortie_du_conteneur",
+        attendre_journal(SERVEUR_A, "\"evenement\":\"remise\"", 1).is_ok(),
+        "une ligne JSON par maillon dans docker logs",
+    ));
     // Sans systemd, demarrage.sh applique les durées de conservation (ticket #38) au premier tour, puis chaque jour.
     r.push_str(&verif(
         "conservation_dans_le_conteneur",
@@ -589,7 +595,7 @@ fn conteneur(racine: &Path) -> Result<(), String> {
         .arg(montage(&essais, "/e:ro"));
     c.args([IMAGE, "sh", "/e/essai_conteneur_client.sh", "depot_apres_conteneur_neuf"]);
     r.push_str(&sortie_affichee(&mut c, "client du conteneur neuf")?);
-    compter(&r, "conteneur", 22).map(|_| ())
+    compter(&r, "conteneur", 23).map(|_| ())
 }
 
 /// Le client `plisur` statique (musl), sans l'OpenSSH ni la glibc du système, sur Debian 11, Ubuntu 20.04,

@@ -313,11 +313,25 @@ fn le_client_peut_retirer_ce_qu_il_vient_de_deposer_mais_pas_ce_qui_est_remis() 
 }
 
 #[test]
+fn nom_temporaire_jamais_remis_sans_renommage() {
+    for nom in ["bilan.pdf.filepart", "bilan.pdf.partial"] {
+        let (mut s, m) = session();
+        let h = deposer(&mut s, &format!("/envoyer/cabinet/{nom}"), &[b"moitie"]);
+        assert_eq!(fermer(&mut s, h), CodeStatut::Ok);
+        // Ni l'ouverture d'un autre fichier, ni la fin de session ne remettent un transfert interrompu.
+        let h = deposer(&mut s, "/envoyer/cabinet/autre.txt", &[b"entier"]);
+        assert_eq!(fermer(&mut s, h), CodeStatut::Ok);
+        assert_eq!(s.terminer(), Bilan { remis: 1, abandonnes: 1, en_echec: 0 }, "{nom}");
+        assert_eq!(m.0.borrow().remis[0].3.nom, "autre.txt");
+    }
+}
+
+#[test]
 fn redeposer_le_meme_nom_remplace_le_depot_pas_encore_remis() {
     let (mut s, m) = session();
-    let h = deposer(&mut s, "/envoyer/cabinet/v.txt.filepart", &[b"v1"]);
+    let h = deposer(&mut s, "/envoyer/cabinet/v.txt", &[b"v1"]);
     assert_eq!(fermer(&mut s, h), CodeStatut::Ok);
-    let h = deposer(&mut s, "/envoyer/cabinet/v.txt.filepart", &[b"v2"]);
+    let h = deposer(&mut s, "/envoyer/cabinet/v.txt", &[b"v2"]);
     assert_eq!(fermer(&mut s, h), CodeStatut::Ok);
     assert_eq!(s.terminer(), Bilan { remis: 1, abandonnes: 1, en_echec: 0 });
     assert_eq!(m.0.borrow().remis[0].2, b"v2");

@@ -26,7 +26,12 @@ Table du 23/12/2026. Depuis : serveur M2 corrigé le 24/12 (aucun lien suivi dan
 | Serveur M1 — fermeture impossible, sans alerte | corrigé | syslog et alerte avant l'erreur, constat `fermeture_impossible` ; ancien fichier d'essai de `sshd -t` effacé, effacé aussi après un refus ; pas d'arrêt d'OpenSSH (couperait les administrateurs) |
 | Serveur B3 — sessions ouvertes d'un compte révoqué | corrigé | `compte revoquer` coupe les sessions du compte (`pkill -u`) |
 | Serveur M2 — liens suivis dans les dossiers des comptes | corrigé (24/12) | `docs/decisions.md` |
-| Serveur M3, B1, B2, B4 à B7 | à faire | |
+| Serveur M3 — aucune limite par compte | en partie | un disque plein n'abîme plus le journal (24/12) ; quotas et limite de sessions : EXG-16, à faire |
+| Serveur B1, B4 | corrigé (24/12) | `docs/decisions.md` |
+| Serveur B2 — boîte de relation créée par la session | corrigé (24/12) | `plisur_stockage` n'en crée plus : dépôt refusé sans boîte ; test `sans_boite_de_relation_le_depot_est_refuse` |
+| Serveur B5 — relations lisibles par les sessions | limite dite (24/12) | doc 03 § 4, `docs/decisions.md` |
+| Serveur B6 — clé d'une rotation interrompue dans la sauvegarde | corrigé (24/12) | exclue des données ; test `sauvegarder` |
+| Serveur B7 — chemins non contrôlés par `verifier` | corrigé (24/12) | clé des accusés, clés publiques, anciennes clés, journal, conservation et dérogation ; test `droits` |
 | Client H1 — identifiant d'envoi devenu chemin | corrigé | `identifiant_valide` (32 chiffres hexadécimaux) partout où un identifiant nomme un fichier ; marque crue seulement si elle désigne nos propres noms ; tests `identifiants_hostiles_refuses`, `depot_au_nom_hostile_ignore` |
 | Client H2 — fichier reçu entier en mémoire | corrigé | `telecharger_recu` : par blocs de 64 Kio dans un temporaire privé, taille exacte exigée |
 | Client M2 — textes venus d'ailleurs affichés tels quels | corrigé | `nom::affichable` (contrôles et caractères trompeurs neutralisés, 300 caractères) dans le compte rendu et le journal de l'agent ; déposant d'un manifeste du serveur validé comme nom de compte |

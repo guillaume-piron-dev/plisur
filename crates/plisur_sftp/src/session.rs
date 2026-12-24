@@ -58,6 +58,13 @@ pub struct Bilan {
 
 type Refus = (CodeStatut, String);
 
+/// Nom sous lequel un client pose un fichier en cours avant de le renommer : `.filepart` (WinSCP), `.partial` (rclone).
+/// Un tel dépôt n'est remis qu'une fois renommé : sans renommage, le transfert a été interrompu ou annulé.
+fn nom_temporaire(nom: &str) -> bool {
+    let nom = nom.to_ascii_lowercase();
+    nom.ends_with(".filepart") || nom.ends_with(".partial")
+}
+
 fn refus(code: CodeStatut, message: &str) -> Refus {
     (code, message.to_owned())
 }
@@ -249,7 +256,8 @@ impl<S: Stockage> Session<S> {
         Issue::Repondre(resultat.unwrap_or_else(|(code, message)| Reponse::statut(id, code, &message)))
     }
 
-    /// Fin de session (le client s'est déconnecté) : dépôts incomplets abandonnés, dépôts complets remis.
+    /// Fin de session (le client s'est déconnecté) : dépôts incomplets, ou jamais renommés depuis leur nom temporaire,
+    /// abandonnés ; dépôts complets remis.
     pub fn terminer(mut self) -> Bilan {
         let poignees = std::mem::take(&mut self.poignees);
         for poignee in poignees.into_values() {
@@ -263,6 +271,15 @@ impl<S: Stockage> Session<S> {
         }
         // Les échecs de remise sont comptés dans le bilan ; il n'y a plus personne à qui répondre.
         let _ = self.remettre_termines();
+        for d in &mut self.depots {
+            match std::mem::replace(&mut d.etat, Etat::Abandonne) {
+                Etat::Termine(t) => {
+                    t.abandonner();
+                    self.bilan.abandonnes = self.bilan.abandonnes.saturating_add(1);
+                }
+                autre => d.etat = autre,
+            }
+        }
         self.bilan
     }
 
@@ -553,7 +570,7 @@ impl<S: Stockage> Session<S> {
                 match depot.terminer() {
                     Ok(t) => {
                         d.etat = Etat::Termine(t);
-                        if remettre_a_la_fermeture {
+                        if remettre_a_la_fermeture && !nom_temporaire(&d.nom) {
                             self.remettre(index)?;
                         }
                         Ok(ok(id))
@@ -725,6 +742,10 @@ impl<S: Stockage> Session<S> {
     fn remettre_termines(&mut self) -> Result<(), Refus> {
         let mut premier_echec = None;
         for index in 0..self.depots.len() {
+            // Sous un nom temporaire, le client n'a pas fini : c'est le renommage qui déclenchera la remise.
+            if self.depots.get(index).is_some_and(|d| nom_temporaire(&d.nom)) {
+                continue;
+            }
             if let Err(r) = self.remettre(index) {
                 premier_echec.get_or_insert(r);
             }

@@ -97,7 +97,7 @@ impl Banc {
         for sous in ["comptes", "relations", "destinataires"] {
             std::fs::create_dir_all(chemins.config.join(sous)).unwrap();
         }
-        std::fs::create_dir_all(&chemins.comptes).unwrap();
+        std::fs::create_dir_all(chemins.comptes.join("dupont/sortie/cabinet")).unwrap();
         let ecrire = |chemin: &str, texte: &str| std::fs::write(chemins.config.join(chemin), texte).unwrap();
         ecrire("comptes/dupont.txt", "# déposant\nreception = non\nplisur = non\ntaille_max_depot = 1048576\n");
         ecrire("relations/dupont.txt", "cabinet\n");

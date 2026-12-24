@@ -54,7 +54,7 @@ impl Banc {
         std::fs::write(config.join("relations/dupont.txt"), "cabinet\n").unwrap();
         let identite = age::pq::Identity::generate();
         std::fs::write(config.join("destinataires/cabinet.txt"), format!("{}\n", identite.to_public())).unwrap();
-        for d in ["dupont/sortie", "dupont/accuses", "cabinet/entree", "cabinet/accuses"] {
+        for d in ["dupont/sortie/cabinet", "dupont/accuses", "cabinet/entree", "cabinet/accuses"] {
             std::fs::create_dir_all(comptes.join(d)).unwrap();
         }
         let journal = dossier.path().join("journal.txt");
@@ -268,6 +268,47 @@ fn reprise_apres_une_coupure_a_chaque_etape() {
     assert_eq!(bilan.remis.len(), 1, "{:?}", bilan.erreurs);
     assert!(noms(&banc.sortie()).is_empty());
     assert_eq!(banc.journal().len(), 1);
+
+    // Même coupure, mais le destinataire a retiré ses fichiers entre-temps : le nettoyage finit, rien n'est relivré.
+    std::fs::rename(banc.entree().join(format!("{id}.age")), banc.sortie().join(format!("{id}.age"))).unwrap();
+    std::fs::remove_file(banc.entree().join(format!("{id}.manifeste.age"))).unwrap();
+    let bilan = banc.tournee();
+    assert!(bilan.erreurs.is_empty(), "{:?}", bilan.erreurs);
+    assert!(noms(&banc.sortie()).is_empty() && noms(&banc.entree()).is_empty());
+    assert_eq!(banc.journal().len(), 1);
+}
+
+/// Un `plisur-sftp` détourné pose un fichier en clair, ou chiffré sans post-quantique : jamais remis, jamais accusé.
+#[test]
+fn depot_sans_enveloppe_post_quantique_retenu() {
+    let classique = b"age-encryption.org/v1\n-> X25519 abc\nabc\n--- abc\nsuite".as_slice();
+    for (contenu, raison) in
+        [(b"bonjour, en clair".as_slice(), "pas un fichier age"), (classique, "non post-quantique")]
+    {
+        let banc = Banc::new();
+        let id = banc.deposer(b"version du deposant", "a.txt");
+        std::fs::write(banc.sortie().join(format!("{id}.age")), contenu).unwrap();
+        let bilan = banc.tournee();
+        assert!(bilan.remis.is_empty());
+        assert!(bilan.retenus.iter().any(|(_, r)| r.contains(raison)), "{:?}", bilan.retenus);
+        assert!(banc.journal().is_empty() && noms(&banc.entree()).is_empty() && noms(&banc.accuses()).is_empty());
+    }
+}
+
+/// Le journal coupé en pleine écriture (disque plein, coupure) : réparé, dit, et la remise suivante passe.
+#[test]
+fn journal_coupe_repare_et_la_remise_suivante_passe() {
+    let banc = Banc::new();
+    banc.deposer(b"premier", "1.txt");
+    assert_eq!(banc.tournee().remis.len(), 1);
+    let bon = std::fs::read_to_string(&banc.chemins.journal).unwrap();
+    std::fs::write(&banc.chemins.journal, format!("{bon}{}", &bon[..bon.len() / 2])).unwrap();
+    banc.deposer(b"second", "2.txt");
+    let bilan = banc.tournee();
+    assert!(bilan.journal_repare.is_some());
+    assert_eq!(bilan.remis.len(), 1, "{:?}", bilan.erreurs);
+    assert_eq!(banc.journal().len(), 2);
+    assert!(banc.tournee().journal_repare.is_none());
 }
 
 #[test]

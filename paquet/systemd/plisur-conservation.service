@@ -1,7 +1,8 @@
 [Unit]
 Description=Plisur : durées de conservation (fichiers jamais retirés, maillons et accusés anciens)
 Documentation=file:///usr/share/doc/plisur/copyright
-After=local-fs.target
+After=local-fs.target time-sync.target
+Wants=time-sync.target
 ConditionPathExists=/var/lib/plisur/journal
 
 [Service]

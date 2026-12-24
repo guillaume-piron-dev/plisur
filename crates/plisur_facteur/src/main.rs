@@ -120,8 +120,16 @@ mod linux {
             }
             std::thread::sleep(Duration::from_millis(200));
         };
-        let bilan = plisur_facteur::conservation::appliquer(&chemins, reglages, maintenant())?;
+        let maintenant = maintenant();
+        if let Some(raison) = plisur_facteur::conservation::heure_douteuse(&chemins, maintenant)? {
+            let _ = writeln!(std::io::stdout(), "AVIS     {raison} : rien effacé cette fois");
+            return Ok(true);
+        }
+        let bilan = plisur_facteur::conservation::appliquer(&chemins, reglages, maintenant)?;
         let mut sortie = std::io::stdout().lock();
+        if let Some(r) = &bilan.journal_repare {
+            let _ = writeln!(sortie, "REPARE   {r}");
+        }
         let _ = writeln!(
             sortie,
             "REGLAGES fichiers jamais retirés : {} ; journal et accusés : {} ({})",
@@ -218,6 +226,9 @@ mod linux {
         let mut sortie = std::io::stdout().lock();
         if let Some(a) = &avis {
             let _ = writeln!(sortie, "{a}");
+        }
+        if let Some(r) = &bilan.journal_repare {
+            let _ = writeln!(sortie, "REPARE   {r}");
         }
         for v in &bilan.remis {
             let _ = writeln!(sortie, "REMIS    {} {} → {}", v.id, v.deposant, v.destinataire);

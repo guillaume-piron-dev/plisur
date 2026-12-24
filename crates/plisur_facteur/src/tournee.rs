@@ -4,11 +4,13 @@
 //! qu'après le manifeste `<id>.manifeste.age`) :
 //!
 //! 1. la relation existe encore et le destinataire reçoit encore (sinon le dépôt est **retenu**, pas remis) ;
-//! 2. le manifeste puis le contenu sont copiés dans `comptes/<destinataire>/entree/` sous un nom en `.partiel`,
+//! 2. l'en-tête age des deux fichiers est revérifié (doc 10 § 3) : rien que des destinataires post-quantiques, sinon
+//!    le dépôt est retenu ;
+//! 3. le manifeste puis le contenu sont copiés dans `comptes/<destinataire>/entree/` sous un nom en `.partiel`,
 //!    synchronisés, puis renommés ; l'empreinte du chiffré est calculée pendant la copie ;
-//! 3. la remise est inscrite au journal (une seule fois) ;
-//! 4. l'accusé signé est écrit dans `comptes/<déposant>/accuses/<id>.accuse` (une seule fois) ;
-//! 5. la sortie est effacée : manifeste, marque de transport, puis contenu (dont la présence déclenche la remise).
+//! 4. la remise est inscrite au journal (une seule fois) ;
+//! 5. l'accusé signé est écrit dans `comptes/<déposant>/accuses/<id>.accuse` (une seule fois) ;
+//! 6. la sortie est effacée : manifeste, marque de transport, puis contenu (dont la présence déclenche la remise).
 //!
 //! Un dépôt arrivé par la dérogation D9 porte une marque `<id>.transport` (« classique ») : la remise est inscrite
 //! comme telle au journal et dans l'accusé. Une fois inscrite, c'est le journal qui fait foi, marque présente ou non.
@@ -25,7 +27,7 @@ use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::UNIX_EPOCH;
 
-use plisur_stockage::{Configuration, MARQUE_CLASSIQUE, SUFFIXE_TRANSPORT};
+use plisur_stockage::{Configuration, EntetePq, MARQUE_CLASSIQUE, SUFFIXE_TRANSPORT, verifier_entete_pq};
 use sha2::{Digest as _, Sha256};
 
 use crate::accuse::Accuse;
@@ -70,6 +72,8 @@ pub struct Bilan {
     pub balayes: Vec<(String, String, String)>,
     /// Tête du journal après la tournée : numéro et empreinte du dernier maillon inscrit (retirés compris).
     pub tete: (u64, String),
+    /// Ligne coupée retirée du journal à l'ouverture, s'il y en avait une.
+    pub journal_repare: Option<String>,
 }
 
 enum Issue {
@@ -81,7 +85,7 @@ enum Issue {
 pub fn tournee(chemins: &Chemins, cle: &Cle, maintenant: u64) -> Result<Bilan, Erreur> {
     let mut journal = Journal::ouvrir(&chemins.journal)?;
     let config = Configuration::new(&chemins.config);
-    let mut bilan = Bilan::default();
+    let mut bilan = Bilan { journal_repare: journal.reparation().map(str::to_owned), ..Bilan::default() };
     for deposant in sous_dossiers(&chemins.comptes)? {
         let sortie = chemins.comptes.join(&deposant).join("sortie");
         let destinataires = match sous_dossiers(&sortie) {
@@ -353,6 +357,11 @@ pub(crate) fn synchroniser(dossier: &Path) -> Result<(), Erreur> {
 
 /// Met `source` dans la boîte d'entrée sous `cible`, ou retrouve une remise déjà faite. Rend taille et empreinte.
 fn livrer(source: &Path, cible: &Path) -> Result<(u64, String), Erreur> {
+    // Le fichier est là : un reste d'une copie interrompue à côté ne servira plus.
+    let reste = chemin_partiel(cible);
+    if existe(cible)? && existe(&reste)? {
+        std::fs::remove_file(&reste).map_err(|e| Erreur::new(format!("{} : {e}", reste.display())))?;
+    }
     match (existe(source)?, existe(cible)?) {
         (true, false) => {
             let mut s = ouvrir_lecture(source)?;
@@ -370,6 +379,43 @@ fn livrer(source: &Path, cible: &Path) -> Result<(u64, String), Erreur> {
         (false, true) => lire_et_hacher(&mut ouvrir_lecture(cible)?, None),
         (false, false) => Err(Erreur::new("fichier introuvable")),
     }
+}
+
+/// Ce qui est lu d'un fichier pour juger son en-tête : la taille maximale d'un en-tête, plus un octet.
+const DEBUT_LU: u64 = 64 * 1024 + 1;
+
+/// Revérifie l'en-tête age d'un fichier déposé, comme `plisur-sftp` l'a fait à son arrivée : un `plisur-sftp` détourné ne
+/// doit pas pouvoir faire remettre, avec un accusé, un fichier en clair ou chiffré sans post-quantique.
+fn entete_refuse(chemin: &Path) -> Result<Option<&'static str>, Erreur> {
+    let mut debut = Vec::new();
+    ouvrir_lecture(chemin)?
+        .take(DEBUT_LU)
+        .read_to_end(&mut debut)
+        .map_err(|e| Erreur::new(format!("{} : {e}", chemin.display())))?;
+    Ok(match verifier_entete_pq(&debut) {
+        EntetePq::Conforme(_) => None,
+        EntetePq::Incomplet => Some("en-tête age incomplet"),
+        EntetePq::Refuse(raison) => Some(raison),
+    })
+}
+
+/// Finit le nettoyage d'une remise déjà inscrite et accusée, quand la coupure est tombée entre l'effacement du manifeste
+/// et celui du contenu et que le destinataire a retiré ses fichiers depuis : il n'y a plus rien à livrer ni à comparer
+/// chez lui. Rend `false` si ce n'est pas ce cas.
+fn finir_nettoyage(boite: &Path, contenu: &str, marque: &str, inscrit: &Maillon) -> Result<bool, Erreur> {
+    let contenu = boite.join(contenu);
+    let (_, sha) = lire_et_hacher(&mut ouvrir_lecture(&contenu)?, None)?;
+    if sha != inscrit.remise.sha256 {
+        return Ok(false);
+    }
+    let marque = boite.join(marque);
+    for p in [&marque, &contenu] {
+        if existe(p)? {
+            std::fs::remove_file(p).map_err(|e| Erreur::new(format!("{} : {e}", p.display())))?;
+        }
+    }
+    synchroniser(boite)?;
+    Ok(true)
 }
 
 fn remettre(
@@ -408,6 +454,22 @@ fn remettre(
     };
     if deja.is_none() && !existe(&boite.join(&manifeste))? {
         return Err(Erreur::new("dépôt sans manifeste : laissé en place"));
+    }
+    if let Some(inscrit) = &deja
+        && existe(&accuses.join(format!("{}.accuse", vu.id)))?
+        && !existe(&boite.join(&manifeste))?
+        && !existe(&entree.join(&manifeste))?
+        && finir_nettoyage(boite, &contenu, &marque, inscrit)?
+    {
+        return Ok(Issue::Remis);
+    }
+    for nom in [&manifeste, &contenu] {
+        let source = boite.join(nom);
+        if existe(&source)?
+            && let Some(raison) = entete_refuse(&source)?
+        {
+            return Ok(Issue::Retenu(raison));
+        }
     }
 
     // Manifeste d'abord : le destinataire ne voit jamais un contenu sans son manifeste.

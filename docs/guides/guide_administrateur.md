@@ -346,7 +346,8 @@ sudo plisur-admin journal exporter --depuis <n>       # lignes JSON pour un SIEM
 
 Root peut réécrire tout le journal en recalculant sa chaîne : seule une copie gardée ailleurs le montre. Chaque heure,
 `plisur-journal-copie.timer` envoie au journal système les maillons pas encore envoyés
-(`plisur-admin journal exporter --syslog`, ni nom ni empreinte de fichier). Faites-les suivre vers une autre machine
+(`plisur-admin journal exporter --syslog`, ni nom ni empreinte de fichier). En conteneur, ils sortent dans
+`docker logs`, en JSON. Faites-les suivre vers une autre machine
 par votre relais syslog ou l'agent de votre SIEM ; avec rsyslog (`apt install rsyslog`), une ligne dans
 `/etc/rsyslog.d/plisur.conf`, où `@@` veut dire TCP :
 
@@ -369,6 +370,10 @@ fichiers = 30
 # traces : les maillons du journal, et l'accusé de chacun (la CNIL recommande de six mois à un an)
 traces = 365
 ```
+
+Si l'heure du serveur a sauté de plus de sept jours depuis la dernière passe, ou a reculé, la conservation n'efface
+rien cette fois-là et le dit (`AVIS`) : une horloge fausse ferait passer des fichiers récents pour périmés. Si le saut
+est normal (serveur resté éteint), la passe du lendemain reprend.
 
 Un commentaire se met sur sa propre ligne : un `#` en fin de ligne est refusé, et rien n'est alors effacé
 (`plisur-admin verifier` le signale).
@@ -487,6 +492,8 @@ et rechargez OpenSSH avant de retirer le paquet.
 | Un partenaire : « Permission denied (publickey) » | sa clé n'est pas Ed25519, ou ce n'est pas celle du compte (`/etc/plisur/cles/<compte>`) |
 | Les comptes ne se connectent plus, les administrateurs si | `verifier` a fermé le service : `sudo plisur-admin verifier` dit pourquoi ; corriger, puis `rouvrir` |
 | `CRITIQUE integrite … modifié` | un binaire de Plisur a changé depuis l'installation : ne rouvrez pas ; cherchez qui l'a modifié (journal système), réinstallez le paquet de la version publiée après avoir vérifié sa signature (§ 2) (`apt install --reinstall plisur`, `dnf reinstall plisur`), puis `verifier` et `rouvrir` |
+| `REPARE …` dans la sortie du facteur, ou un avertissement `journal` de `verifier` sur une dernière ligne coupée | une coupure (courant, disque plein) a interrompu une écriture : la tournée suivante met la ligne coupée de côté et refait l'inscription. Rien à faire, sauf libérer de la place si le disque était plein |
+| En conteneur, une ligne `ALERTE plisur : …` dans `docker logs` | la ligne au-dessus dit pourquoi ; `docker exec plisur plisur-admin verifier --sans-fermer` pour l'état complet |
 | `restaurer` : « serveur pas neuf » | des comptes, un journal ou d'anciennes clés des accusés existent : restaurez sur un serveur neuf |
 | Un partenaire : « Too many authentication failures » | son agent SSH propose d'autres clés avant la bonne : `-o IdentitiesOnly=yes` (guide du partenaire, § 6) |
 | Un compte à certificats est refusé alors que sa clé est la bonne | certificat expiré, émis pour un autre compte, ou clé révoquée : § 6, « Certificats de courte durée » |

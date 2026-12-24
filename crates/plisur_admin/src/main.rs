@@ -424,7 +424,7 @@ mod linux {
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
                     Err(e) => return Err(Erreur::new(format!("{} : {e}", facteur::JOURNAL))),
                 };
-                let lu = plisur_facteur::journal::lire(&texte)
+                let lu = plisur_facteur::journal::lire(plisur_facteur::journal::separer_ligne_coupee(&texte).0)
                     .map_err(|e| Erreur::new(format!("journal {} altéré, {e}", facteur::JOURNAL)))?;
                 let envoye = match std::fs::read_to_string(copie_journal::ENVOYE) {
                     Ok(t) => copie_journal::lire_envoye(Some(&t)),
@@ -500,8 +500,9 @@ mod linux {
                     Err(e) => return Err(Erreur::new(format!("{} : {e}", facteur::JOURNAL))),
                 };
                 // Un journal altéré n'est jamais exporté à moitié : l'erreur dit où la chaîne casse.
-                let maillons = plisur_facteur::journal::verifier(&texte)
-                    .map_err(|e| Erreur::new(format!("journal {} altéré, {e}", facteur::JOURNAL)))?;
+                let maillons =
+                    plisur_facteur::journal::verifier(plisur_facteur::journal::separer_ligne_coupee(&texte).0)
+                        .map_err(|e| Erreur::new(format!("journal {} altéré, {e}", facteur::JOURNAL)))?;
                 for m in maillons.iter().filter(|m| m.numero > depuis) {
                     print!("{}", plisur_admin::siem::ligne_journal(m));
                 }
@@ -517,29 +518,25 @@ mod linux {
                     if change { "" } else { " (déjà le cas)" }
                 );
                 let config = std::fs::read_to_string("/etc/ssh/sshd_config").unwrap_or_default();
-                if config.contains("généré par plisur-admin") {
-                    for ligne in verifier::installer_tout(&racines, &verifier::reglages_actuels(&racines)?)? {
-                        println!("OK       {ligne}");
-                    }
+                let installation = if config.contains("généré par plisur-admin") {
+                    verifier::reglages_actuels(&racines).and_then(|g| verifier::installer_tout(&racines, &g))
                 } else {
                     println!(
                         "À FAIRE  plisur-admin ssh installer : la configuration d'OpenSSH n'est pas encore celle de Plisur"
                     );
-                }
+                    Ok(Vec::new())
+                };
                 if revoque {
                     // Une session déjà ouverte ne repasse pas par OpenSSH : elle est coupée (ses dépôts incomplets sont
-                    // abandonnés, comme sur une coupure réseau).
-                    let coupe = std::process::Command::new("pkill")
-                        .args(["-TERM", "-u", nom])
-                        .env_clear()
-                        .env("PATH", "/usr/sbin:/usr/bin:/sbin:/bin")
-                        .status();
-                    match coupe.map(|s| s.code()) {
-                        Ok(Some(0)) => println!("OK       sessions ouvertes de {nom} coupées"),
-                        Ok(Some(1)) => println!("OK       aucune session ouverte de {nom}"),
-                        Ok(code) => println!("AVERT    sessions ouvertes de {nom} non coupées (pkill : {code:?})"),
-                        Err(e) => println!("AVERT    sessions ouvertes de {nom} non coupées : {e}"),
+                    // abandonnés, comme sur une coupure réseau), même si l'installation ci-dessus a échoué.
+                    match verifier::couper_sessions(nom) {
+                        Ok(true) => println!("OK       sessions ouvertes de {nom} coupées"),
+                        Ok(false) => println!("OK       aucune session ouverte de {nom}"),
+                        Err(e) => println!("AVERT    {e}"),
                     }
+                }
+                for ligne in installation? {
+                    println!("OK       {ligne}");
                 }
                 Ok(ExitCode::SUCCESS)
             }
@@ -732,7 +729,7 @@ mod linux {
                     Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
                     Err(e) => return Err(Erreur::new(format!("{} : {e}", facteur::JOURNAL))),
                 };
-                let lu = plisur_facteur::journal::lire(&texte)
+                let lu = plisur_facteur::journal::lire(plisur_facteur::journal::separer_ligne_coupee(&texte).0)
                     .map_err(|e| Erreur::new(format!("journal {} altéré, {e}", facteur::JOURNAL)))?;
                 let b = copie_journal::comparer_copie(&lu, &lue, confirmation);
                 for f in &b.fautes {

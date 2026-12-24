@@ -268,14 +268,23 @@ pub fn lire(texte: &str) -> Result<Lu, ErreurJournal> {
     Ok(lu)
 }
 
+/// Sépare les lignes entières d'un journal de la fin d'une écriture coupée (disque plein, coupure de courant) : tout ce
+/// qui suit le dernier saut de ligne. Un accusé n'est signé qu'une fois sa ligne entière et synchronisée : une ligne
+/// coupée n'a jamais été citée. Si quelqu'un retirait le dernier saut de ligne d'un maillon cité, l'accusé citerait un
+/// maillon absent, et la vérification le dirait.
+pub fn separer_ligne_coupee(texte: &str) -> (&str, &str) {
+    let fin = texte.rfind('\n').map_or(0, |i| i.saturating_add(1));
+    texte.split_at_checked(fin).unwrap_or((texte, ""))
+}
+
 /// Vérifie un journal entier (voir [`lire`]) et rend les maillons gardés, dans l'ordre.
 pub fn verifier(texte: &str) -> Result<Vec<Maillon>, ErreurJournal> {
     lire(texte).map(|l| l.maillons)
 }
 
-/// Écrit `texte` à la place du journal `chemin` : à côté (`.nouveau`), synchronisé, puis renommé d'un coup. Une
+/// Écrit `texte` à la place du fichier `chemin` (le journal, ou une note à côté) : à côté (`.nouveau`), synchronisé, puis renommé d'un coup. Une
 /// coupure laisse l'ancien journal ou le nouveau, jamais un mélange.
-fn remplacer(chemin: &Path, texte: &str) -> Result<(), Erreur> {
+pub(crate) fn remplacer(chemin: &Path, texte: &str) -> Result<(), Erreur> {
     let faute = |p: &Path, e: std::io::Error| Erreur::new(format!("{} : {e}", p.display()));
     let mut nom = chemin.as_os_str().to_owned();
     nom.push(".nouveau");
@@ -318,19 +327,41 @@ fn remplacer(chemin: &Path, texte: &str) -> Result<(), Erreur> {
 pub struct Journal {
     chemin: PathBuf,
     lu: Lu,
+    /// Ce qui a été réparé à l'ouverture, à dire dans le bilan.
+    reparation: Option<String>,
+    /// Une écriture a échoué : le contenu du disque n'est plus certain, plus rien n'est ajouté par cet objet.
+    en_panne: bool,
 }
 
 impl Journal {
-    /// Ouvre le journal (absent : vide). Un journal qui ne se vérifie pas est refusé : le facteur s'arrête plutôt
-    /// que d'écrire à la suite d'une chaîne rompue.
+    /// Ouvre le journal (absent : vide), sous le verrou du journal. Un journal qui ne se vérifie pas est refusé : le
+    /// facteur s'arrête plutôt que d'écrire à la suite d'une chaîne rompue. Seule exception : la dernière ligne, laissée
+    /// sans fin par une écriture coupée, est retirée (voir [`separer_ligne_coupee`]) et [`Journal::reparation`] le dit.
     pub fn ouvrir(chemin: &Path) -> Result<Journal, Erreur> {
         let texte = match std::fs::read_to_string(chemin) {
             Ok(t) => t,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
             Err(e) => return Err(Erreur::new(format!("{} : {e}", chemin.display()))),
         };
-        let lu = lire(&texte).map_err(|e| Erreur::new(format!("journal {} altéré, {e}", chemin.display())))?;
-        Ok(Journal { chemin: chemin.to_path_buf(), lu })
+        let (entier, coupee) = separer_ligne_coupee(&texte);
+        let lu = lire(entier).map_err(|e| Erreur::new(format!("journal {} altéré, {e}", chemin.display())))?;
+        let reparation = if coupee.is_empty() {
+            None
+        } else {
+            let longueur = u64::try_from(entier.len()).map_err(|_| Erreur::new("journal trop long"))?;
+            let f = ouvrir_en_ajout(chemin)?;
+            raccourcir(&f, longueur).map_err(|e| Erreur::new(format!("{} : {e}", chemin.display())))?;
+            Some(format!(
+                "dernière ligne du journal, coupée en pleine écriture, retirée ({} octets, jamais citée par un accusé)",
+                coupee.len()
+            ))
+        };
+        Ok(Journal { chemin: chemin.to_path_buf(), lu, reparation, en_panne: false })
+    }
+
+    /// Ce qui a été réparé à l'ouverture, s'il y a eu lieu.
+    pub fn reparation(&self) -> Option<&str> {
+        self.reparation.as_deref()
     }
 
     /// Le maillon gardé qui inscrit la remise `id`, s'il existe.
@@ -386,8 +417,14 @@ impl Journal {
 
     /// Inscrit une remise et rend son maillon, écrit et synchronisé sur disque. Refuse, sans rien écrire, une remise
     /// que [`lire`] ne saurait pas relire : une seule ligne mal formée rendrait tout le journal illisible, et sa chaîne
-    /// invérifiable.
+    /// invérifiable. Une écriture qui échoue est annulée, et ce journal n'accepte plus rien : la tournée suivante le
+    /// relit depuis le disque.
     pub fn ajouter(&mut self, remise: Remise, horodatage: u64) -> Result<Maillon, Erreur> {
+        if self.en_panne {
+            return Err(Erreur::new(
+                "une écriture du journal vient d'échouer : plus rien inscrit avant la tournée suivante",
+            ));
+        }
         if !remise_bien_formee(&remise) {
             return Err(Erreur::new("remise mal formée : rien inscrit au journal"));
         }
@@ -397,20 +434,41 @@ impl Journal {
         let (n, precedent) = self.tete();
         let numero = n.checked_add(1).ok_or_else(|| Erreur::new("journal plein"))?;
         let m = Maillon::nouveau(numero, horodatage, remise, precedent);
-        let mut options = std::fs::OpenOptions::new();
-        options.append(true).create(true);
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::OpenOptionsExt as _;
-            options.mode(0o640).custom_flags(libc::O_NOFOLLOW);
+        let f = ouvrir_en_ajout(&self.chemin)?;
+        if let Err(e) = inscrire(&f, m.ligne().as_bytes()) {
+            self.en_panne = true;
+            return Err(Erreur::new(format!("{} : {e}", self.chemin.display())));
         }
-        let mut f = options.open(&self.chemin).map_err(|e| Erreur::new(format!("{} : {e}", self.chemin.display())))?;
-        f.write_all(m.ligne().as_bytes())
-            .and_then(|()| f.sync_all())
-            .map_err(|e| Erreur::new(format!("{} : {e}", self.chemin.display())))?;
         self.lu.maillons.push(m.clone());
         Ok(m)
     }
+}
+
+/// Ouvre le journal pour écrire à la suite (créé s'il manque), sans suivre un lien.
+fn ouvrir_en_ajout(chemin: &Path) -> Result<std::fs::File, Erreur> {
+    let mut options = std::fs::OpenOptions::new();
+    options.append(true).create(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt as _;
+        options.mode(0o640).custom_flags(libc::O_NOFOLLOW);
+    }
+    options.open(chemin).map_err(|e| Erreur::new(format!("{} : {e}", chemin.display())))
+}
+
+/// Ramène le journal à `longueur` octets, sur le disque.
+fn raccourcir(f: &std::fs::File, longueur: u64) -> std::io::Result<()> {
+    f.set_len(longueur).and_then(|()| f.sync_all())
+}
+
+/// Écrit une ligne entière et la synchronise, ou remet le fichier à sa longueur d'avant et rend l'erreur : jamais de
+/// ligne coupée sur laquelle la suivante viendrait se coller. Si même le retour en arrière échoue, l'ouverture suivante
+/// retirera la ligne coupée.
+fn inscrire(mut f: &std::fs::File, ligne: &[u8]) -> std::io::Result<()> {
+    let avant = f.metadata()?.len();
+    f.write_all(ligne).and_then(|()| f.sync_all()).inspect_err(|_| {
+        let _ = raccourcir(f, avant);
+    })
 }
 
 /// Les champs d'une remise, tels que [`lire`] les exige (mêmes contrôles que la lecture d'une ligne).
@@ -563,6 +621,53 @@ mod tests {
         // Le facteur refuse d'écrire à la suite d'un journal altéré.
         std::fs::write(&chemin, &falsifie).map_err(|e| Erreur::new(e.to_string()))?;
         assert!(Journal::ouvrir(&chemin).is_err());
+        Ok(())
+    }
+
+    /// Relecture du 24/12 : une ligne coupée (disque plein, coupure) arrêtait le facteur et fermait le service. Elle est
+    /// retirée à l'ouverture, et la chaîne reprend ; rien d'autre n'est jamais réparé.
+    #[test]
+    fn ligne_coupee_retiree_a_l_ouverture_et_rien_d_autre() -> Result<(), Erreur> {
+        let d = tempfile::tempdir().map_err(|e| Erreur::new(e.to_string()))?;
+        let chemin = d.path().join("journal.txt");
+        let mut j = Journal::ouvrir(&chemin)?;
+        j.ajouter(remise(1), 1)?;
+        let bon = std::fs::read_to_string(&chemin).map_err(|e| Erreur::new(e.to_string()))?;
+        let suivante = j.ajouter(remise(2), 2)?.ligne();
+        for coupe in [1, suivante.len() / 2, suivante.len().saturating_sub(1)] {
+            let moitie = suivante.get(..coupe).unwrap_or_default();
+            std::fs::write(&chemin, format!("{bon}{moitie}")).map_err(|e| Erreur::new(e.to_string()))?;
+            let mut j = Journal::ouvrir(&chemin)?;
+            assert!(j.reparation().is_some_and(|r| r.contains("coupée")), "{coupe}");
+            assert_eq!(std::fs::read_to_string(&chemin).map_err(|e| Erreur::new(e.to_string()))?, bon);
+            j.ajouter(remise(3), 3)?;
+            assert_eq!(Journal::ouvrir(&chemin)?.maillons().len(), 2);
+        }
+        // Une ligne altérée avant la coupure n'est jamais réparée, et le fichier n'est pas touché.
+        let altere = format!("{}{}", bon.replacen("dupont", "durand", 1), "moitie");
+        std::fs::write(&chemin, &altere).map_err(|e| Erreur::new(e.to_string()))?;
+        assert!(Journal::ouvrir(&chemin).is_err());
+        assert_eq!(std::fs::read_to_string(&chemin).map_err(|e| Erreur::new(e.to_string()))?, altere);
+        Ok(())
+    }
+
+    /// Une écriture qui échoue (`/dev/full` : « No space left on device ») rend l'erreur, et ce journal n'inscrit plus
+    /// rien : la remise suivante de la même tournée ne se colle pas à une ligne coupée.
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn ecriture_echouee_plus_rien_inscrit_par_ce_journal() -> Result<(), Erreur> {
+        let d = tempfile::tempdir().map_err(|e| Erreur::new(e.to_string()))?;
+        let chemin = d.path().join("journal.txt");
+        let mut j = Journal::ouvrir(&chemin)?;
+        j.ajouter(remise(1), 1)?;
+        let bon = std::fs::read(&chemin).map_err(|e| Erreur::new(e.to_string()))?;
+        j.chemin = PathBuf::from("/dev/full");
+        assert!(j.ajouter(remise(2), 2).is_err_and(|e| e.to_string().contains("No space left")));
+        j.chemin.clone_from(&chemin);
+        assert!(j.ajouter(remise(3), 3).is_err_and(|e| e.to_string().contains("tournée suivante")));
+        assert_eq!(std::fs::read(&chemin).map_err(|e| Erreur::new(e.to_string()))?, bon);
+        assert_eq!(j.tete().0, 1, "la remise ratée n'est pas comptée");
+        assert_eq!(Journal::ouvrir(&chemin)?.maillons().len(), 1);
         Ok(())
     }
 
