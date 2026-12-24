@@ -93,7 +93,7 @@ def scene_deux():
     cx, cy = (W - cw) // 2, 640
     d0 = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     for nom in fichiers:
-        assert 40 + d0.textlength(nom, font=mono) + 40 + d0.textlength("en clair", font=mono_b) + 40 <= cw, nom
+        assert 40 + d0.textlength(nom, font=mono) + 40 + d0.textlength("lisible", font=mono_b) + 40 <= cw, nom
 
     def carte(t):
         lu = [(t - 70 - 12 * k) for k in range(len(fichiers))]
@@ -107,7 +107,7 @@ def scene_deux():
                 a = m.lisse(lu[k] / 8)
                 d.rounded_rectangle((20, y - 14, cw - 20, y + 60), 12, fill=(208, 108, 138, int(70 * a)))
             d.text((40, y), nom, font=mono, fill=CREME)
-            etat = "LU" if lu[k] > 0 else "en clair"
+            etat = "LU" if lu[k] > 0 else "lisible"
             d.text((cw - 40, y), etat, font=mono_b, fill=ROSE if lu[k] > 0 else GRIS, anchor="ra")
         return np.array(im)
 
@@ -170,7 +170,7 @@ def lignes_courtes(lignes):
             texte = texte.partition(" · ")[0]
         elif texte.startswith("client:"):
             texte = texte.split(",")[0].split(" Debian")[0]  # « client: OpenSSH_10.0p2 »
-        elif "réussies" in texte:  # « banc : 211 vérifications réussies, 211 attendues », sans le mot répété
+        elif "réussies" in texte:  # « banc : 216 vérifications réussies, 216 attendues », sans le mot répété
             texte = texte.replace(" vérifications réussies", " réussies")
         sortie.append((tag, texte))
     return sortie
@@ -211,7 +211,7 @@ def scene_cinq(g):
     mot = m.bloc([("Plisur", ImageFont.truetype(m.POLICES + "InterDisplay-Bold.otf", 150), CREME, 0)], 900, ombre=False)
     f_accroche = ImageFont.truetype(m.POLICES + "Inter-Medium.otf", 46)
     accroche = m.bloc([("Le serveur SFTP", f_accroche, OR, 0)], 900, ombre=False)
-    accroche2 = m.bloc([("qui ne garde rien en clair.", f_accroche, OR, 0)], 900, ombre=False)
+    accroche2 = m.bloc([("qui n'a pas la clé.", f_accroche, OR, 0)], 900, ombre=False)
     preuves = m.bloc([("Post-quantique, libre et vérifiable", PETIT, LAVANDE, 0)], 1000, ombre=False)
     signe = m.bloc([("Guillaume Piron", PETIT, GRIS, 0)], 900, ombre=False)
     poses = [(mot, centre_x(mot), 1110), (accroche, centre_x(accroche), 1320), (accroche2, centre_x(accroche2), 1376),
