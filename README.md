@@ -89,13 +89,13 @@ flowchart TD
 | [`plisur_sftp`](crates/plisur_sftp) | cœur du sous-système SFTP : vue virtuelle, règles de dépôt et de lecture, refus du reste | tests unitaires, fuzzing de session |
 | [`plisur_stockage`](crates/plisur_stockage) | chiffrement à la réception vers des clés `age` post-quantiques, manifeste séparé, contrôle des fichiers déjà chiffrés | test « le clair ne touche jamais le disque » |
 | [`plisur_serveur`](crates/plisur_serveur) | programme `plisur-sftp`, branché sur le stockage chiffré, enfermé par Landlock et seccomp avant la première requête | banc de bout en bout ; accès hors espace refusé par le noyau, `execve` et socket tuent le processus |
-| [`plisur_admin`](crates/plisur_admin) | programme `plisur-admin` : comptes, relations, `sshd_config` complet, `verifier`, fermeture et réouverture | 40 vérifications sur un vrai OpenSSH 10 |
+| [`plisur_admin`](crates/plisur_admin) | programme `plisur-admin` : comptes, relations, `sshd_config` complet, `verifier`, fermeture et réouverture | 42 vérifications sur un vrai OpenSSH 10 |
 | [`plisur_signature`](crates/plisur_signature) | signature hybride Ed25519 + ML-DSA-65, les deux exigées ; seul crate qui touche à ML-DSA (AWS-LC) | tests de signature et de refus |
 | [`plisur_client`](crates/plisur_client) | client `plisur` (Windows, Linux ; macOS construit et testé, pas encore essayé à la main) : identité née sur le poste (`age1pq`, signature hybride), cartes de contact, numéro de sécurité, contacts vérifiés ; une clé qui change bloque l'envoi | tests et essai de bout en bout de la ligne de commande |
 | [`plisur_facteur`](crates/plisur_facteur) | programme `plisur-facteur` (son propre UID, sans réseau) : remise vers le destinataire, accusé signé, journal chaîné | 43 vérifications avec de vrais UID, dont le cloisonnement par le noyau |
 | [`paquet/`](paquet/lisez_moi.md) | paquets `.deb` (Debian, Ubuntu) et `.rpm` (Fedora) : programmes, minuteries systemd durcies (facteur chaque minute, autocontrôle chaque heure), installation sans toucher OpenSSH, retrait sans perte | 51 vérifications sur Debian 13, Ubuntu 26.04 et Fedora 43 propres (`cargo xtask paquets`), 9 sous systemd, 14 sur une vraie machine Debian 13 (`banc/machine.ps1`) |
 
-**En chiffres :** 409 tests automatisés, rejoués à chaque modification · 214 vérifications de bout en bout dans un
+**En chiffres :** 410 tests automatisés, rejoués à chaque modification · 216 vérifications de bout en bout dans un
 conteneur Debian 13 avec OpenSSH 10.0p2, en local et dans l'intégration continue de ce dépôt ([workflow Banc](../../actions/workflows/banc.yml)) · des
 milliards d'entrées aléatoires envoyées aux lecteurs (fuzzing, en local : [`fuzz/resultats.md`](fuzz/resultats.md)), aucun plantage · `clippy` en mode strict, `cargo-deny`, gitleaks,
 semgrep et trivy à chaque modification.
@@ -113,10 +113,11 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 | 0. Conception | état de l'art, 17 failles étudiées, modèle de menaces, architecture, 32 exigences, conformité CRA, NIS 2, RGPD | ✅ fait |
 | 1. Serveur minimal | banc ✅, protocole ✅, stockage chiffré ✅, administration ✅, remise et accusés signés ✅, mode B ✅, diagnostic ✅, enfermement Landlock et seccomp ✅, essais de vrais clients ✅ ([tableau](docs/17_compatibilite_clients.md)), paquets et minuteries du facteur ✅ ; reste : FileZilla, à mesurer à l'écran | ✅ fait (23/12) |
 | 2. Client en ligne de commande | clés, contacts vérifiés, envoi, réception, kit de récupération, agent de réception automatique pour les ERP | ✅ fait (22/12) |
-| 3. Client Windows | fenêtre (Envoyer, Reçus, Accusés, Contacts) utilisable au clavier et au lecteur d'écran, écarts restants dans [#14](../../issues/14), glisser-déposer, clés protégées par DPAPI, installeur MSI essayé sur un Windows neuf ✅ ; restent : signature de l'installeur (après la première version publique), écarts avec la maquette ([doc 18](docs/18_parcours_de_bout_en_bout.md) § 4) | 🔨 23/12 |
+| 3. Client Windows | fenêtre utilisable au clavier et au lecteur d'écran, de l'installation au premier fichier sans terminal ✅, écarts restants dans [#14](../../issues/14), glisser-déposer, clés protégées par DPAPI, installeur MSI essayé sur un Windows neuf ✅ ; restent : clés protégées par le TPM, signature de l'installeur (après la première version publique), écarts avec la maquette ([doc 18](docs/18_parcours_de_bout_en_bout.md) § 4) | 🔨 24/12 |
 | 4. Durcissement | banc d'attaque rejouant les failles du doc 02 ✅, fuzzing local des lecteurs, chaque nuit ✅, charge et disque plein ✅, sauvegarde et restauration ✅, sonde externe ✅, certificats SSH de courte durée ✅ (option, `plisur-admin autorite`) | ✅ fait (23/12) ; le fuzzing continue chaque nuit |
 | 5. Audit externe et pilote | test d'intrusion par un prestataire indépendant, pilote chez trois structures | printemps 2027 |
-| 6. Première version publique | versions signées, SBOM, dépôt apt signé | juin 2027 |
+| Version 0.9, à essayer | paquets et installeurs construits par le dépôt, sommes signées, pour les testeurs ; pas pour de vrais documents | [jalon](../../milestones), visé fin décembre 2026 |
+| 6. Première version publique (1.0) | audit passé, versions signées, SBOM, dépôt apt signé | juin 2027 |
 
 ## Le produit, côté client
 
@@ -128,7 +129,7 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 
 Le parcours de bout en bout (site, téléchargement, installation, premier échange, accusés) est décrit dans
 [`docs/18`](docs/18_parcours_de_bout_en_bout.md) ; il n'y a pas d'espace client à pirater : rien n'est vendu, les
-téléchargements seront publics et signés (aucune version publiée avant la phase 6). La présentation (13 diapositives avec l'oral) et la vidéo de 41 s sont
+téléchargements seront publics et signés (aucune version n'est encore publiée). La présentation (13 diapositives avec l'oral) et la vidéo de 41 s sont
 refaites par les scripts de [`communication/`](communication/lisez_moi.md) ; la marque est dans
 [`marque/`](marque/lisez_moi.md), l'illustration du gardien dans [`communication/gardien/`](communication/gardien/lisez_moi.md).
 

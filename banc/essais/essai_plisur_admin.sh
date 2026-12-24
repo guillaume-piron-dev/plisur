@@ -148,6 +148,27 @@ sftp -b "$T/lot3" $O dupont@127.0.0.1 > "$T/retabli.out" 2>&1
 s=$?
 [ "$r" = 0 ] && [ "$s" = 0 ]
 verif compte_retabli $? "$(head -n 1 "$T/retablir.out" | cut -c1-90)"
+# Poste perdu : les clés d'un compte se changent sans éditeur. L'ancienne clé SSH ne se connecte plus, la nouvelle
+# dépose ; le dépôt suivant s'ouvre avec la nouvelle clé de réception, pas avec l'ancienne.
+ssh-keygen -q -t ed25519 -N '' -f "$T/dupont_neuf"
+/b/age_essai cle "$T/cabinet_neuf_age" "$T/cabinet_neuf_age.pub"
+printf 'put %s /envoyer/cabinet/facture4.txt\nbye\n' "$T/facture.txt" > "$T/lot4"
+N="-i $T/dupont_neuf -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile=/dev/null -o StrictHostKeyChecking=no"
+"$A" compte destinataires cabinet "$T/cabinet_neuf_age.pub" > "$T/dest.out" 2>&1; d=$?
+"$A" compte cle-ssh dupont "$T/dupont_neuf.pub" > "$T/cle.out" 2>&1; r=$?
+touch "$T/avant_neuf"; sleep 1
+# shellcheck disable=SC2086
+sftp -b "$T/lot4" $O dupont@127.0.0.1 > "$T/ancienne.out" 2>&1; s=$?
+# shellcheck disable=SC2086
+sftp -b "$T/lot4" $N dupont@127.0.0.1 > "$T/neuve.out" 2>&1; n=$?
+[ "$r" = 0 ] && [ "$s" != 0 ] && [ "$n" = 0 ]
+verif cle_ssh_remplacee $? "ancienne refusée, nouvelle acceptée ; $(head -n 1 "$T/cle.out" | cut -c1-80)"
+CHIFFRE=$(find /srv/plisur/comptes/dupont/sortie/cabinet -name '*.age' ! -name '*.manifeste.age' -newer "$T/avant_neuf" | head -n 1)
+[ "$d" = 0 ] && [ -n "$CHIFFRE" ] && /b/age_essai dechiffrer "$T/cabinet_neuf_age" "$CHIFFRE" | cmp -s - "$T/facture.txt" \
+    && ! /b/age_essai dechiffrer "$T/cabinet_age" "$CHIFFRE" > /dev/null 2>&1
+verif cles_reception_remplacees $? "le dépôt suivant ne s'ouvre qu'avec la nouvelle clé"
+"$A" compte cle-ssh dupont "$T/dupont.pub" > /dev/null
+"$A" compte destinataires cabinet "$T/cabinet_age.pub" > /dev/null
 sed -i 's/^PasswordAuthentication no$/PasswordAuthentication yes/' /etc/ssh/sshd_config && kill -HUP "$(cat /run/sshd.pid)"
 sleep 1
 "$A" verifier --sans-fermer > "$T/verif3.out"; r=$?

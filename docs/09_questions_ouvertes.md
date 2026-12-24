@@ -21,6 +21,6 @@ engagent de l'argent, une marque ou un client : elles restent à Guillaume.
 | N° | Sujet | Ma recommandation |
 |---|---|---|
 | Q9 | Nom | ✅ tranché le 23/12/2026 : **Plisur** (confirmé par Guillaume à 9 h 15) ; étude (`docs/22_choix_du_nom.md`) |
-| Q10 | Budget d'audit externe | **ouvert** : aucun budget ; demande de subvention à l'étude (NLnet). Pas de version 1.0 sans audit |
+| Q10 | Budget d'audit externe | **ouvert** : aucun budget ni demande de subvention en cours (NLnet écarté le 24/12 : ses règles excluent un travail fait avec une IA). Pas de version 1.0 sans audit |
 | Q11 | Texte du CLA | **Réglé le 22/12** : plus de vente, donc plus de CLA ; chaque commit porte un `Signed-off-by` (Developer Certificate of Origin) |
 | Q13 | Signature du client Windows | Microsoft Store (gratuit, sans avertissement), SignPath Foundation (gratuit pour le logiciel libre sans double licence, éditeur affiché SignPath Foundation), certificat OV (payant). **Tranché par Guillaume le 22/12 à 20 h 25 : SignPath**, demande déposée après la première version publique ; pas de Store pour l'instant |

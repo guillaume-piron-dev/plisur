@@ -261,10 +261,7 @@ pub fn creer(c: &NouveauCompte, r: &Racines, sys: &mut dyn Systeme) -> Result<Ve
 
 /// Change le plafond de `nom` (EXG-16) ; il vaut dès la session suivante, et dès la tournée suivante à la réception.
 pub fn changer_quota(r: &Racines, nom: &str, quota: u64) -> Result<(), Erreur> {
-    valider_nom(nom)?;
-    let p = Configuration::new(&r.config)
-        .profil(nom)
-        .map_err(|_| Erreur::new(format!("{nom} : compte inconnu ou profil illisible (plisur-admin compte lister)")))?;
+    let p = profil_connu(r, nom)?;
     let texte = texte_profil(&NouveauCompte {
         nom: nom.to_owned(),
         cle_ssh: None,
@@ -275,6 +272,53 @@ pub fn changer_quota(r: &Racines, nom: &str, quota: u64) -> Result<(), Erreur> {
         destinataires: String::new(),
     })?;
     crate::systeme::ecrire_remplacer(&r.fichier("comptes", nom, ".txt"), &texte, 0o644)
+}
+
+/// Profil d'un compte existant, ou une erreur qui dit comment trouver son nom.
+fn profil_connu(r: &Racines, nom: &str) -> Result<Profil, Erreur> {
+    valider_nom(nom)?;
+    Configuration::new(&r.config)
+        .profil(nom)
+        .map_err(|_| Erreur::new(format!("{nom} : compte inconnu ou profil illisible (plisur-admin compte lister)")))
+}
+
+/// Remplace les clés SSH de `nom` par `ligne`, ou l'y ajoute (`ajouter`) ; rend le nombre de clés du compte ensuite.
+///
+/// Un compte à certificats seulement (fichier vide, EXG-24) le reste : lui poser une clé durable ouvrirait ce que
+/// l'administrateur a voulu fermer. À l'ajout, les clés déjà là sont relues comme la nouvelle : une ligne écrite à la
+/// main qui ne passerait pas est refusée au lieu d'être recopiée.
+pub fn changer_cle_ssh(r: &Racines, nom: &str, ligne: &str, ajouter: bool) -> Result<usize, Erreur> {
+    profil_connu(r, nom)?;
+    let nouvelle = cle_ssh(ligne, nom)?;
+    let chemin = r.config.join("cles").join(nom);
+    let actuel = std::fs::read_to_string(&chemin).map_err(|e| Erreur::new(format!("{} : {e}", chemin.display())))?;
+    let actuelles: Vec<&str> = actuel.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    if actuelles.is_empty() {
+        return Err(Erreur::new(format!("{nom} : compte à certificats seulement, aucune clé posée (autorite voir)")));
+    }
+    let mut lignes = Vec::new();
+    if ajouter {
+        for l in actuelles {
+            lignes.push(cle_ssh(l, nom).map_err(|e| Erreur::new(format!("{} : {e}", chemin.display())))?);
+        }
+        if lignes.contains(&nouvelle) {
+            return Err(Erreur::new(format!("{nom} : cette clé est déjà la sienne")));
+        }
+    }
+    lignes.push(nouvelle);
+    crate::systeme::ecrire_remplacer(&chemin, &lignes.concat(), 0o644)?;
+    Ok(lignes.len())
+}
+
+/// Remplace les clés de réception de `nom` ; rend leur nombre. Les dépôts suivants sont chiffrés pour elles ; ceux qui
+/// attendent déjà ne s'ouvrent qu'avec les anciennes (le kit de récupération du destinataire).
+pub fn changer_destinataires(r: &Racines, nom: &str, texte: &str) -> Result<usize, Erreur> {
+    if !profil_connu(r, nom)?.reception {
+        return Err(Erreur::new(format!("{nom} : ce compte ne reçoit pas de fichiers")));
+    }
+    let cles = texte_destinataires(texte)?;
+    crate::systeme::ecrire_remplacer(&r.fichier("destinataires", nom, ".txt"), &cles, 0o644)?;
+    Ok(cles.lines().count())
 }
 
 /// Ce qui attend pour `nom` : octets dans ses boîtes de sortie, octets dans sa boîte d'entrée.
@@ -552,6 +596,45 @@ mod tests {
         assert!(fait.iter().any(|l| l.contains("certificats de l'autorité seulement")), "{fait:?}");
         assert_eq!(std::fs::read_to_string(r.config.join("cles/dupont")).unwrap(), "");
         assert!(sys.utilisateurs.contains_key("dupont"));
+    }
+
+    /// Poste perdu : les clés d'un compte se changent sans éditeur, et rien de faux ne s'écrit.
+    #[test]
+    fn cles_changees_sans_editeur() {
+        let d = tempfile::tempdir().unwrap();
+        let r = racines(d.path());
+        let mut sys = Faux::default();
+        creer(&receveur("cabinet"), &r, &mut sys).unwrap();
+        creer(&deposant("dupont"), &r, &mut sys).unwrap();
+        let cles = || std::fs::read_to_string(r.config.join("cles/cabinet")).unwrap();
+        let reception = || std::fs::read_to_string(r.config.join("destinataires/cabinet.txt")).unwrap();
+
+        assert_eq!(changer_cle_ssh(&r, "cabinet", &cle(2), true).unwrap(), 2);
+        assert!(changer_cle_ssh(&r, "cabinet", &cle(2), true).is_err(), "déjà là");
+        assert_eq!(cles().lines().count(), 2);
+        assert_eq!(changer_cle_ssh(&r, "cabinet", &cle(3), false).unwrap(), 1);
+        assert_eq!(cles(), cle_ssh(&cle(3), "cabinet").unwrap(), "les anciennes ne servent plus");
+
+        let (avant, neuve) = (reception(), age_pq());
+        assert_eq!(changer_destinataires(&r, "cabinet", &format!("# poste neuf\n{neuve}\n")).unwrap(), 1);
+        assert_eq!(reception(), format!("{neuve}\n"));
+        assert_ne!(reception(), avant);
+
+        let (c, x) = (cles(), reception());
+        assert!(changer_cle_ssh(&r, "cabinet", "command=\"id\" ssh-ed25519 AAAA", false).is_err());
+        assert!(changer_cle_ssh(&r, "inconnu", &cle(4), false).is_err());
+        assert!(changer_cle_ssh(&r, "../cabinet", &cle(4), false).is_err());
+        assert!(changer_destinataires(&r, "cabinet", "").is_err());
+        assert!(changer_destinataires(&r, "cabinet", "AGE-SECRET-KEY-1").is_err());
+        assert!(changer_destinataires(&r, "dupont", &neuve).is_err(), "dupont ne reçoit pas");
+        assert_eq!((cles(), reception()), (c, x), "un refus n'écrit rien");
+
+        // Une ligne à options écrite à la main n'est pas recopiée ; un compte à certificats seulement le reste.
+        std::fs::write(r.config.join("cles/dupont"), format!("command=\"id\" {}\n", cle(1))).unwrap();
+        assert!(changer_cle_ssh(&r, "dupont", &cle(5), true).is_err());
+        std::fs::write(r.config.join("cles/dupont"), "").unwrap();
+        assert!(changer_cle_ssh(&r, "dupont", &cle(5), false).is_err());
+        assert_eq!(std::fs::read_to_string(r.config.join("cles/dupont")).unwrap(), "");
     }
 
     #[test]
