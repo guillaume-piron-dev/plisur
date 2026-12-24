@@ -9,9 +9,14 @@ seul h1, aucun style ni script en ligne, aucune ressource d'un autre site, liens
 Variables d'environnement (toutes exigées dès que PLISUR_DOMAINE est donné : aucune valeur d'attente ne part en ligne) :
   PLISUR_DEPOT      propriétaire/dépôt sur GitHub (code, versions, signalement des failles)
   PLISUR_DOMAINE    domaine du site, sans https:// : adresses canoniques, plan du site, CNAME, security.txt, dépôt apt
-  PLISUR_EMPREINTE  empreinte de la clé qui signe les versions (publication/creer_cle.sh l'affiche)
   PLISUR_EDITEUR    éditeur et directeur de la publication, tels qu'ils doivent paraître (mentions légales)
   PLISUR_CONTACT    adresse de contact pour les données personnelles (mentions légales)
+Facultatives :
+  PLISUR_CHEMIN     dossier du site quand il n'est pas à la racine du domaine (« /plisur » pour
+                    https://compte.github.io/plisur/) : liens, images et adresses canoniques ; pas de CNAME
+  PLISUR_EMPREINTE  empreinte de la clé qui signe les versions (publication/creer_cle.sh l'affiche) ; avant la première
+                    version, la page « Télécharger » dit qu'elle est à paraître
+  PLISUR_GOOGLE     jeton de Google Search Console (balise google-site-verification de l'accueil)
 Sans PLISUR_DOMAINE, le site se construit avec des valeurs d'attente bien visibles : aperçu seulement.
 """
 import html
@@ -26,6 +31,10 @@ ICI = Path(__file__).resolve().parent
 RACINE = ICI.parent
 SORTIE = ICI / "public"
 DOMAINE = os.environ.get("PLISUR_DOMAINE", "")
+CHEMIN = os.environ.get("PLISUR_CHEMIN", "").rstrip("/")
+GOOGLE = os.environ.get("PLISUR_GOOGLE", "")
+SITE = f"https://{DOMAINE}{CHEMIN}"
+FACULTATIVES = {"PLISUR_EMPREINTE": "à paraître avec la première version"}
 VARIABLES = {
     "{depot}": ("PLISUR_DEPOT", "PROPRIETAIRE/DEPOT"),
     "{domaine}": ("PLISUR_DOMAINE", "DOMAINE"),
@@ -35,10 +44,14 @@ VARIABLES = {
 }
 VALEURS = {}
 for _cle, (_env, _attente) in VARIABLES.items():
+    if DOMAINE and not os.environ.get(_env) and _env in FACULTATIVES:
+        VALEURS[_cle] = FACULTATIVES[_env]
+        continue
     if DOMAINE and not os.environ.get(_env):
         print(f"site : {_env} manque (exigée dès que PLISUR_DOMAINE est donnée)", file=sys.stderr)
         sys.exit(1)
     VALEURS[_cle] = os.environ.get(_env, _attente)
+VALEURS["{chemin}"] = CHEMIN
 DEPOT = VALEURS["{depot}"]
 
 MENU = [
@@ -53,6 +66,7 @@ IMAGES = [
     "marque/svg/plisur_nom_sombre.svg",
     "marque/svg/plisur_favicon.svg",
     "marque/png/plisur_icone_app_256.png",
+    "communication/gardien/plisur_partage_1280x640.png",
 ]
 
 
@@ -89,7 +103,17 @@ def rendre(nom, meta, contenu, gabarit):
         f'<a href="{href}"{courant if cle == meta.get("menu") else ""}>{texte}</a>' for cle, href, texte in MENU
     )
     adresse = "/" if nom == "index" else f"/{nom}.html"
-    canonique = f'<link rel="canonical" href="https://{DOMAINE}{adresse}">\n' if DOMAINE and nom != "404" else ""
+    canonique = ""
+    if DOMAINE and nom != "404":
+        canonique = (
+            f'<link rel="canonical" href="{SITE}{adresse}">\n'
+            f'<meta property="og:url" content="{SITE}{adresse}">\n'
+            f'<meta property="og:image" content="{SITE}/images/plisur_partage_1280x640.png">\n'
+            '<meta property="og:image:alt" content="Plisur : une silhouette encapuchonnée devant une serrure éclairée">\n'
+            '<meta name="twitter:card" content="summary_large_image">\n'
+        )
+    if GOOGLE and nom == "index":
+        canonique += f'<meta name="google-site-verification" content="{html.escape(GOOGLE, quote=True)}">\n'
     jsonld = ""
     if "jsonld" in meta:
         donnees = remplacer(json.dumps(meta["jsonld"], ensure_ascii=False))
@@ -125,7 +149,7 @@ def security_txt():
         f"Contact: https://github.com/{DEPOT}/security/advisories/new\n"
         f"Expires: {expire.strftime('%Y-%m-%dT%H:%M:%SZ')}\n"
         f"Policy: https://github.com/{DEPOT}/blob/main/SECURITY.md\n"
-        f"Canonical: https://{DOMAINE or VALEURS['{domaine}']}/.well-known/security.txt\n"
+        f"Canonical: https://{DOMAINE or VALEURS['{domaine}']}{CHEMIN}/.well-known/security.txt\n"
         "Preferred-Languages: fr, en\n"
     )
 
@@ -136,6 +160,11 @@ def liens_internes(pages, fichiers):
             cible = "index.html" if href == "/" else href.lstrip("/")
             if cible not in fichiers:
                 erreur(f"{nom} : lien interne cassé {href}")
+
+
+def sous_chemin(texte):
+    """Les liens et images internes, écrits depuis la racine (« /aide.html »), ramenés sous PLISUR_CHEMIN."""
+    return re.sub(r'(\s(?:href|src|srcset)=")/(?!/)', rf"\g<1>{CHEMIN}/", texte)
 
 
 def main():
@@ -151,7 +180,7 @@ def main():
         contenu = contenu.replace("{clients}", (ICI / "pages" / "_clients.inc").read_text(encoding="utf-8").strip())
         pages[nom] = rendre(nom, meta, contenu, gabarit)
     for nom, texte in pages.items():
-        (SORTIE / f"{nom}.html").write_text(texte, encoding="utf-8")
+        (SORTIE / f"{nom}.html").write_text(sous_chemin(texte), encoding="utf-8")
     shutil.copy(ICI / "style.css", SORTIE / "style.css")
     for image in IMAGES:
         shutil.copy(RACINE / image, SORTIE / "images" / Path(image).name)
@@ -163,9 +192,10 @@ def main():
     liens_internes(pages, fichiers)
     robots = "User-agent: *\nAllow: /\n"
     if DOMAINE:
-        (SORTIE / "CNAME").write_text(DOMAINE + "\n", encoding="utf-8")
+        if not CHEMIN:
+            (SORTIE / "CNAME").write_text(DOMAINE + "\n", encoding="utf-8")
         adresses = "".join(
-            f"<url><loc>https://{DOMAINE}{'/' if n == 'index' else f'/{n}.html'}</loc></url>"
+            f"<url><loc>{SITE}{'/' if n == 'index' else f'/{n}.html'}</loc></url>"
             for n in sorted(pages) if n != "404"
         )
         (SORTIE / "sitemap.xml").write_text(
@@ -173,14 +203,18 @@ def main():
             f'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">{adresses}</urlset>\n',
             encoding="utf-8",
         )
-        robots += f"Sitemap: https://{DOMAINE}/sitemap.xml\n"
-    (SORTIE / "robots.txt").write_text(robots, encoding="utf-8")
+        robots += f"Sitemap: {SITE}/sitemap.xml\n"
+    if not CHEMIN:  # les robots ne lisent que celui de la racine du domaine
+        (SORTIE / "robots.txt").write_text(robots, encoding="utf-8")
     restes = sorted({m for p in pages.values() for m in re.findall(r"\{[a-z_]+\}", p)})
     if restes:
         erreur(f"variables non remplacées : {', '.join(restes)}")
     attente = "" if DOMAINE else " (aperçu : valeurs d'attente, PLISUR_DOMAINE non donnée)"
     print(f"site : {len(pages)} pages dans {SORTIE}{attente}")
 
+
+if CHEMIN and not re.fullmatch(r"(/[A-Za-z0-9._-]+)+", CHEMIN):
+    erreur(f"PLISUR_CHEMIN invalide : {CHEMIN} (attendu : /dossier)")
 
 if __name__ == "__main__":
     main()

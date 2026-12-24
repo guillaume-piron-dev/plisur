@@ -3,7 +3,8 @@
 # signé par la clé des versions), puis publié. Aussi chaque mois : security.txt doit expirer moins d'un an après sa
 # date (RFC 9116), il est donc régénéré avant.
 # Les valeurs du site sont des variables du dépôt (Settings → Secrets and variables → Actions → Variables) :
-# PLISUR_DOMAINE, PLISUR_EMPREINTE, PLISUR_EDITEUR, PLISUR_CONTACT. Seulement dans le dépôt public (son nom est vérifié) : aucun coût ailleurs.
+# PLISUR_DOMAINE, PLISUR_EDITEUR, PLISUR_CONTACT, et au besoin PLISUR_CHEMIN, PLISUR_EMPREINTE, PLISUR_GOOGLE. Sans
+# PLISUR_DOMAINE, rien ne se lance. Seulement dans le dépôt public (son nom est vérifié) : aucun coût ailleurs.
 # Actions épinglées par SHA complet.
 name: Site
 on:
@@ -26,7 +27,7 @@ concurrency:
 jobs:
   construire:
     name: Construire le site
-    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' && vars.PLISUR_DOMAINE != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -40,9 +41,11 @@ jobs:
           PLISUR_EMPREINTE: ${{ vars.PLISUR_EMPREINTE }}
           PLISUR_EDITEUR: ${{ vars.PLISUR_EDITEUR }}
           PLISUR_CONTACT: ${{ vars.PLISUR_CONTACT }}
+          PLISUR_CHEMIN: ${{ vars.PLISUR_CHEMIN }}
+          PLISUR_GOOGLE: ${{ vars.PLISUR_GOOGLE }}
         run: |
-          if [ -z "$PLISUR_DOMAINE" ]; then echo "::error::variable du dépôt PLISUR_DOMAINE manquante"; exit 1; fi
           python3 site/construire.py
+          python3 -I site/verifier_accessibilite.py
       - name: Dépôt apt de la dernière version, s'il est signé par la clé des versions
         env:
           GH_TOKEN: ${{ github.token }}

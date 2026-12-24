@@ -19,9 +19,9 @@
 <div class="large">
 <h2 id="serveur">Le serveur</h2>
 <div class="cartes">
-<div class="carte"><h3>Debian 13, Ubuntu 26.04</h3><p>Le dépôt apt signé, mis à jour avec le reste du système. Comparez l'empreinte affichée par la deuxième ligne à celle publiée plus bas avant d'aller plus loin :</p><pre class="terminal">sudo curl -fsSL --create-dirs -o /etc/apt/keyrings/plisur.asc https://{domaine}/depot_apt/plisur.asc
+<div class="carte"><h3>Debian 13, Ubuntu 26.04</h3><p>Le dépôt apt signé, mis à jour avec le reste du système. Comparez l'empreinte affichée par la deuxième ligne à celle publiée plus bas avant d'aller plus loin :</p><pre class="terminal">sudo curl -fsSL --create-dirs -o /etc/apt/keyrings/plisur.asc https://{domaine}{chemin}/depot_apt/plisur.asc
 gpg --show-keys /etc/apt/keyrings/plisur.asc
-echo "deb [signed-by=/etc/apt/keyrings/plisur.asc] https://{domaine}/depot_apt stable main" \
+echo "deb [signed-by=/etc/apt/keyrings/plisur.asc] https://{domaine}{chemin}/depot_apt stable main" \
   | sudo tee /etc/apt/sources.list.d/plisur.list
 sudo apt update &amp;&amp; sudo apt install plisur</pre><p>Ou le <code>.deb</code> de la page des versions.</p></div>
 <div class="carte"><h3>Fedora 43</h3><p>Le <code>.rpm</code> de la page des versions, vérifié comme plus bas, puis <code>sudo dnf install ./plisur-*.rpm</code>.</p></div>
