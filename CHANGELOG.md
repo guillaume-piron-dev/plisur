@@ -3,10 +3,29 @@
 Ce qui change pour qui installe ou utilise Plisur. Le détail de chaque choix est dans
 [`docs/decisions.md`](docs/decisions.md). Les versions suivront [SemVer](https://semver.org/lang/fr/).
 
-## Non publié
+## 0.9.0-rc1, candidate
 
-Aucune version n'est encore publiée. Le code de `main` se construit et s'essaie depuis le dépôt
-([CONTRIBUTING](CONTRIBUTING.md)).
+Première version à essayer, avant tout audit extérieur : ne lui confiez pas de vrais documents. Elle sert à trouver ce
+qui manque avant la 1.0 ; dites-le dans un ticket, une faille en
+[signalement privé](SECURITY.md).
+
+### Ce qu'elle contient
+- Serveur SFTP pour OpenSSH 10 (Debian 13, Ubuntu 26.04, Fedora 43, ou image de conteneur) : chaque fichier est chiffré
+  pour son destinataire dès sa réception, échange de clés post-quantique exigé, programmes enfermés par le noyau.
+- Client pour Windows et Linux : fenêtre et ligne de commande, accusés de réception signés, contacts vérifiés.
+- Administration : comptes, relations, dérogations datées, sauvegarde, journal chaîné, autocontrôle.
+
+### Ce qu'il faut savoir
+- Aucun audit extérieur. Un attaquant qui tient déjà le serveur peut lire les dépôts simples (mode A) qui arrivent pendant
+  ce temps ([modèle de menaces](docs/03_modele_de_menaces.md)).
+- Le client macOS se construit et passe ses tests, mais personne ne l'a essayé sur un vrai Mac : il n'est pas livré.
+- L'installeur Windows n'a pas de signature Authenticode : Windows affichera un avertissement. Vérifiez `SHA256SUMS`
+  ([guide de l'administrateur, § 2](docs/guides/guide_administrateur.md)).
+- Le dépôt apt arrivera avec la première version qui n'est pas une candidate.
+
+## Avant la candidate
+
+Ce qui a changé depuis la publication du code, le 24/12/2026.
 
 ### Ajouté
 - Client : de l'installation au premier fichier sans terminal (mise en route guidée, onglet Serveur, relève avec un kit de
