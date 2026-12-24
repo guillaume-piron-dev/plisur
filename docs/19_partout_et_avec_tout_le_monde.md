@@ -67,7 +67,7 @@ Ce que ça dit :
 
 ## 3. Un système à l'heure fausse
 
-**Fait le 22/12** (ticket #35). Règle : on ne refuse rien à cause de l'heure, sauf là où l'heure fait la sécurité ;
+**Fait le 22/12**. Règle : on ne refuse rien à cause de l'heure, sauf là où l'heure fait la sécurité ;
 une heure fausse est dite, avec l'écart mesuré et ce qu'il faut faire.
 
 | Ce qui lit l'heure | Si l'heure est fausse | Ce que fait Plisur |

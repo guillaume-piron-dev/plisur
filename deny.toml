@@ -11,7 +11,7 @@ ignore = [
     { id = "RUSTSEC-2026-0374", reason = "non maintenu, utilisé seulement à la compilation par les macros i18n d'age" },
     # Client graphique (Slint 1.19.1, 22/12) : six crates « non maintenues » dans les dépendances de Slint, aucune faille
     # publiée. À revoir à chaque mise à jour de Slint (doc 19) ; une faille, elle, reste une erreur.
-    { id = "RUSTSEC-2026-0543", reason = "chrono non maintenu, utilisé par i-slint-core (dates) et par plisur_interface pour le seul décalage du fuseau (#13) ; aucune faille" },
+    { id = "RUSTSEC-2026-0543", reason = "chrono non maintenu, utilisé par i-slint-core (dates) et par plisur_interface pour le seul décalage du fuseau ; aucune faille" },
     { id = "RUSTSEC-2026-0441", reason = "pin-utils non maintenu, par spin_on (Slint, compilation et rendu) ; aucune faille" },
     { id = "RUSTSEC-2026-0192", reason = "ttf-parser non maintenu, par les décorations Wayland de winit ; aucune faille" },
     { id = "RUSTSEC-2026-0371", reason = "zbus_names non maintenu, accessibilité Linux (AT-SPI, accesskit) ; aucune faille" },

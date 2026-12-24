@@ -1,4 +1,4 @@
-//! Dérogation D9 (doc 11, doc 04 § 4, ticket #44) : un accès sans post-quantique, compte par compte, pour un
+//! Dérogation D9 (doc 11, doc 04 § 4) : un accès sans post-quantique, compte par compte, pour un
 //! partenaire qui ne peut vraiment pas mettre à jour son client (OpenSSH 9.5 livré avec Windows, logiciel métier sur
 //! libssh2 : doc 17).
 //!

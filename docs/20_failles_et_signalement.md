@@ -43,7 +43,7 @@ soumis à NIS2 attendent d'un fournisseur (doc 07 § 2).
 5. **Avertir les utilisateurs connus** : la sonde externe (`sonde/`) et `plisur-admin verifier` disent déjà une
    configuration qui dérive ; l'avis s'y réfère quand c'est utile.
 6. **Garder la trace** : un fichier par faille dans `revues/` (dates, décisions, échanges), pour le § 4 et pour
-   l'audit externe (#20).
+   l'audit externe.
 
 ## 4. Une faille exploitée
 

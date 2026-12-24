@@ -12,7 +12,7 @@
 //!   chaque déposant.
 //! - [`cle`] : la clé de signature des accusés.
 //! - [`tournee`] : la remise elle-même, reprenable après une coupure à n'importe quelle étape.
-//! - [`conservation`] : les durées de conservation (fichiers oubliés, maillons et accusés anciens), ticket #38.
+//! - [`conservation`] : les durées de conservation (fichiers oubliés, maillons et accusés anciens).
 //!
 //! Le facteur et son journal sont Linux seulement (doc 19) : sur un autre système, son programme s'arrête en le
 //! disant. Les accusés et la partie publique de la clé, eux, se lisent partout : le client Plisur de Windows, Linux

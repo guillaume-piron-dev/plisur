@@ -11,7 +11,7 @@ set -eu
 DUREE=${1:-57600}
 FORK=${2:-3}
 NIGHTLY=nightly-2026-12-14
-# Moteur série de curve25519-dalek, comme Plisur livré (#16) : cargo-fuzz remplace les drapeaux de .cargo/config.toml
+# Moteur série de curve25519-dalek, comme Plisur livré : cargo-fuzz remplace les drapeaux de .cargo/config.toml
 # par les siens, mais garde la variable RUSTFLAGS qu'il trouve.
 RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }--cfg curve25519_dalek_backend=\"serial\""
 export RUSTFLAGS

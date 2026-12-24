@@ -30,7 +30,7 @@ $wsb = Join-Path $Travail "plisur.wsb"
   <LogonCommand><Command>powershell.exe -NoProfile -ExecutionPolicy Bypass -File C:\entree\dedans.ps1</Command></LogonCommand>
 </Configuration>
 "@ | Set-Content -Encoding utf8 $wsb
-# Une seule Windows Sandbox à la fois : on n'en lance pas une seconde, et celle-ci est arrêtée si elle ne finit pas (#52).
+# Une seule Windows Sandbox à la fois : on n'en lance pas une seconde, et celle-ci est arrêtée si elle ne finit pas.
 $wsbCli = Get-Command wsb -ErrorAction SilentlyContinue
 function Bacs { if ($wsbCli) { @([regex]::Matches((& wsb list 2>&1 | Out-String), '[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}') | ForEach-Object Value) } else { @() } }
 if (@(Bacs).Count -gt 0) { throw "une Windows Sandbox tourne déjà : rien lancé" }

@@ -124,7 +124,7 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 <p align="center"><sub>Le vrai client Windows, installé à partir du guide seul sur un Windows 11 neuf (Windows Sandbox) : une facture déposée avec WinSCP, reçue et ouverte.</sub></p>
 
 <p align="center"><img src="docs/medias/site_accueil.png" alt="Page d'accueil du site de Plisur"></p>
-<p align="center"><sub>Le site : page d'accueil (<a href="site/lisez_moi.md"><code>site/</code></a>, responsive, sans vente), pas encore en ligne.</sub></p>
+<p align="center"><sub>Le site : page d'accueil (<a href="site/lisez_moi.md"><code>site/</code></a>, responsive, sans vente), <a href="https://guillaume-piron-dev.github.io/plisur/">en ligne</a> depuis le 24/12/2026.</sub></p>
 
 Le parcours de bout en bout (site, téléchargement, installation, premier échange, accusés) est décrit dans
 [`docs/18`](docs/18_parcours_de_bout_en_bout.md) ; il n'y a pas d'espace client à pirater : rien n'est vendu, les
@@ -168,7 +168,7 @@ Le dossier de conception est en français, dans l'ordre de lecture :
 | [05 Choix cryptographiques](docs/05_choix_cryptographiques.md) | ML-KEM, `age1pq`, signatures, récupération |
 | [06 Exigences de sécurité](docs/06_exigences_de_securite.md) | 32 exigences vérifiables |
 | [07 Conformité](docs/07_conformite_cra_nis2_rgpd.md) | Cyber Resilience Act, NIS 2, RGPD |
-| [08 Plan de réalisation](docs/08_plan_de_realisation.md) | phases et lots |
+| [08 Plan de réalisation](docs/08_plan_de_realisation.md) | phases et lots ; ce qui change d'une version à l'autre : [CHANGELOG](CHANGELOG.md) |
 | [10 Autocontrôle et zéro confiance](docs/10_autocontrole_et_zero_confiance.md) | contrôles multiples, preuves ancrées hors du serveur |
 | [11 Constats du banc](docs/11_constats_banc.md) | ce que le vrai OpenSSH 10 a appris au projet |
 | [Décisions](docs/decisions.md) · [Dépendances](docs/dependances.md) · [Sources](docs/sources.md) | le journal des choix et ce sur quoi ils reposent |
@@ -187,7 +187,7 @@ Merci de **ne pas ouvrir de ticket public** pour une vulnérabilité : la marche
 
 ## Licence
 
-Le code est sous [AGPL-3.0-or-later](LICENSE) ; la bibliothèque du format d'enveloppe sera sous Apache-2.0. Plisur
+Le code est sous [AGPL-3.0-or-later](LICENSE) . Plisur
 n'est pas vendu : aucune licence commerciale (décision du 22/12/2026, [`docs/decisions.md`](docs/decisions.md)). Les contributions sont
 ouvertes, sous le Developer Certificate of Origin (`git commit -s`, [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 Les images du Gardien ([`communication/gardien/`](communication/gardien/lisez_moi.md)) et celles qui en sont tirées viennent d'un tableau de

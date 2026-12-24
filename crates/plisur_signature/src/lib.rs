@@ -6,7 +6,7 @@
 //! `aws-lc-rs`, compilé hors mode FIPS (même code que son module validé FIPS 140-3, sans en être une validation).
 //! Ed25519 reste chez `ed25519-dalek`, vérification stricte.
 
-// #16 (docs/decisions.md, 23/12/2026) : Ed25519 sur le moteur série de curve25519-dalek, le seul relu. Le drapeau vient
+// Ed25519 (docs/decisions.md, 23/12/2026) sur le moteur série de curve25519-dalek, le seul relu. Le drapeau vient
 // de `.cargo/config.toml` ; une variable RUSTFLAGS le remplace et doit le reprendre. Pas pour rustdoc (`cfg(doc)`), qui
 // ne reçoit pas ces drapeaux et ne produit pas de code.
 #[cfg(all(not(curve25519_dalek_backend = "serial"), not(doc)))]

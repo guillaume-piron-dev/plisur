@@ -134,7 +134,7 @@ n=$(remettre_et_comparer "$T/gros.bin"); rc=$?
 verif reprise_envoi_sans_recollage $? "sftp $r, $n remis (identique s'il y en a), 0 partiel : $(tail -n 1 "$T/reput.out" | cut -c1-80)"
 
 # 8. Le client Plisur (mode B, russh) : perte de signal en plein envoi, abandon dans les délais, puis reprise sur une
-#    ligne dégradée sans renvoyer ce qui est parti ; le fichier arrive identique (ticket #28).
+#    ligne dégradée sans renvoyer ce qui est parti ; le fichier arrive identique.
 install -m 0755 /b/plisur /usr/local/bin/plisur
 P="$T/postes"
 for n in martin bureau; do plisur --dossier "$P/$n" identite creer --nom "$n" > /dev/null; done

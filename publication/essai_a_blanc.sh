@@ -1,5 +1,5 @@
 #!/bin/sh
-# Essai à blanc de la signature d'une version (#22), sans la clé de Guillaume.
+# Essai à blanc de la signature d'une version, sans la clé de Guillaume.
 #
 #   sh publication/essai_a_blanc.sh <dossier des fichiers d'une version> [<dossier où copier le dépôt apt signé>]
 #

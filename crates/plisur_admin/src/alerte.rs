@@ -1,4 +1,4 @@
-//! Alerte à l'administrateur (ticket #33). Quand `plisur-admin verifier --alerter` voit un écart critique, il le dit par
+//! Alerte à l'administrateur. Quand `plisur-admin verifier --alerter` voit un écart critique, il le dit par
 //! ce qui existe déjà sur le serveur, sans rien ouvrir sur le réseau : le journal système (syslog local, gravité
 //! « crit ») et la messagerie locale (`/usr/sbin/sendmail`, un courriel à root), si elle est installée. Une même
 //! situation (les mêmes contrôles en échec) n'est signalée qu'une fois par jour ; l'état est gardé dans [`ETAT`].

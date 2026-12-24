@@ -5,7 +5,7 @@
 # empreinte d'hôte fausse et un serveur sans échange post-quantique, envoie en mode B par SFTP, reprend après une
 # coupure ; le facteur remet ; cabinet reçoit, vérifie et ouvre, sans doublon à la seconde réception. Prérequis, montés
 # en lecture seule dans /b : plisur, plisur-admin, plisur-sftp, plisur-facteur et l'exemple age_essai (un lecteur age
-# sans code de Plisur, pour la sortie sans Plisur, #62). Chaque vérification écrit
+# sans code de Plisur, pour la sortie sans Plisur). Chaque vérification écrit
 # « VERIF <nom> OK|ECHEC <détail> ».
 set -u
 verif() { if [ "$2" = 0 ]; then echo "VERIF $1 OK $3"; else echo "VERIF $1 ECHEC $3"; fi; }
@@ -162,7 +162,7 @@ remis_ok=$(grep -c '^REMIS    envoi .* remis à cabinet, accusés signés vérif
 verif accuses_signes_rapproches $? "$(head -n 1 "$T/accuses.out") ; $remis_ok envois remis, le dépôt mode A à part"
 [ "$remis_ok" = 3 ] || cat "$T/accuses.out"
 
-# 7 ter. dupont range les accusés de ses envois remis (ticket #38) : retirés du poste avec leurs lignes de depots.txt,
+# 7 ter. dupont range les accusés de ses envois remis : retirés du poste avec leurs lignes de depots.txt,
 #    jamais retéléchargés tant que le serveur les garde.
 n_avant=$(ls "$D/accuses" | wc -l)
 plisur --dossier "$D" accuses ranger 0 > "$T/ranger.out" 2>&1
@@ -175,7 +175,7 @@ n_apres=$(ls "$D/accuses" | wc -l)
     && [ "$n_apres" -lt "$n_avant" ] && [ "$(ls "$C/dupont/accuses" | wc -l)" -gt 0 ]
 verif accuses_ranges_pas_retelecharges $? "$(tail -n 1 "$T/ranger.out" | cut -c1-60)… ; $n_avant → $n_apres sur le poste, gardés sur le serveur"
 
-# 8 bis (préparation). Une copie de ce qui attend cabinet, comme sur une clé USB, pour `plisur ouvrir --depuis` (#46).
+# 8 bis (préparation). Une copie de ce qui attend cabinet, comme sur une clé USB, pour `plisur ouvrir --depuis`.
 mkdir -p "$T/cle_usb" && cp -p "$C/cabinet/entree/"* "$T/cle_usb/" && chmod -R a+rX "$T/cle_usb"
 
 # 8. cabinet reçoit, vérifie et ouvre : les trois envois signés et le dépôt mode A à l'identique, puis tout est effacé
@@ -199,14 +199,14 @@ r=$?
     && [ "$(ls "$T/arrivee" | wc -l)" = 4 ]
 verif seconde_reception_sans_doublon $? "$(head -n 1 "$T/recevoir2.out")"
 
-# 9 bis. Effacées du serveur, les copies chiffrées gardées sur le poste sont vidées : la garde reste, la place revient (#51).
+# 9 bis. Effacées du serveur, les copies chiffrées gardées sur le poste sont vidées : la garde reste, la place revient.
 gardes=$(find "$K/recus/ouverts" -type f | wc -l)
 pleines=$(find "$K/recus/ouverts" -type f -size +0 | wc -l)
 [ "$gardes" -gt 0 ] && [ "$pleines" = 0 ]
 verif copies_videes_apres_effacement $? "$gardes repère(s) gardé(s), $pleines copie(s) pleine(s)"
 
 # 9 ter. Ouvrir depuis un dossier (la copie de la clé USB) : ouvert à l'identique et noté dans l'historique des reçus,
-#    comme une réception par le serveur (#46).
+#    comme une réception par le serveur.
 avant=$(wc -l < "$K/historique_recus.txt")
 plisur --dossier "$K" ouvrir --depuis "$T/cle_usb" --vers "$T/depuis_usb" > "$T/usb.out" 2>&1
 r=$?
@@ -222,7 +222,7 @@ r=$?
 [ "$r" != 0 ] && grep -q 'le serveur refuse le compte « dupont » avec votre clé SSH' "$T/intrus.out" && [ ! -e "$T/intrus" ]
 verif cle_ssh_inconnue_refusee $? "$(head -c 90 "$T/intrus.out")"
 
-# 11. Sans Plisur (#62, guide du destinataire § 9) : la copie de ce que le serveur avait remis à cabinet (8 bis), ouverte
+# 11. Sans Plisur (guide du destinataire § 9) : la copie de ce que le serveur avait remis à cabinet (8 bis), ouverte
 #     avec la seule ligne « age: » du kit et un lecteur age sans code de Plisur (l'exemple age_essai ; l'outil age de
 #     référence a été essayé à part, le 24/12), puis remise en ordre par le script du guide, tel quel. L'envoi choisi,
 #     archives.tar (12 morceaux), a été coupé puis repris : un morceau peut y être arrivé deux fois.

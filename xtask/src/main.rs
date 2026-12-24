@@ -112,7 +112,7 @@ fn main() -> ExitCode {
     }
 }
 
-/// Un très gros fichier (ticket #30, 10 Gio par défaut) déposé, remis et déchiffré : en local seulement, jamais dans
+/// Un très gros fichier (10 Gio par défaut) déposé, remis et déchiffré : en local seulement, jamais dans
 /// l'intégration continue (disque et minutes). `cargo xtask gros [Mio]`.
 fn gros(racine: &Path, mio: Option<&str>) -> Result<(), String> {
     let mio = match mio {
@@ -134,9 +134,10 @@ fn gros(racine: &Path, mio: Option<&str>) -> Result<(), String> {
     compter(&texte, "essai_gros_fichier.sh", 2).map(|_| ())
 }
 
-/// Racine du dépôt : le dossier parent de `xtask/`.
+/// Racine du dépôt : le dossier parent de `xtask/`. `cargo xtask` la donne au lancement ; celle de la compilation ne sert
+/// qu'à un `xtask` lancé sans cargo (deux copies du dépôt peuvent partager le même dossier de compilation).
 fn racine() -> PathBuf {
-    let ici = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+    let ici = std::env::var_os("CARGO_MANIFEST_DIR").map_or_else(|| env!("CARGO_MANIFEST_DIR").into(), PathBuf::from);
     ici.parent().map(Path::to_path_buf).unwrap_or(ici)
 }
 
@@ -228,7 +229,7 @@ fn banc(racine: &Path) -> Result<(), String> {
             c.args(["--sysctl", "net.netfilter.nf_conntrack_tcp_loose=0"]);
         }
         if script == "essai_charge_disque.sh" {
-            // Un petit disque à remplir : /srv/plisur sur un tmpfs de 96 Mio (disque plein, ticket #30).
+            // Un petit disque à remplir : /srv/plisur sur un tmpfs de 96 Mio (disque plein).
             c.args(["--tmpfs", "/srv/plisur:rw,size=96m,mode=0755"]);
         }
         c.arg("-v").arg(format!("{VOL_BIN}:/b:ro")).arg("-v").arg(montage(&essais, "/e:ro"));
@@ -516,7 +517,7 @@ fn conteneur(racine: &Path) -> Result<(), String> {
         attendre_journal(SERVEUR_A, "\"evenement\":\"remise\"", 1).is_ok(),
         "une ligne JSON par maillon dans docker logs",
     ));
-    // Sans systemd, demarrage.sh applique les durées de conservation (ticket #38) au premier tour, puis chaque jour.
+    // Sans systemd, demarrage.sh applique les durées de conservation au premier tour, puis chaque jour.
     r.push_str(&verif(
         "conservation_dans_le_conteneur",
         attendre_journal(SERVEUR_A, "REGLAGES ", 1).is_ok(),
@@ -793,7 +794,39 @@ fn paquets(racine: &Path) -> Result<(), String> {
         total = total.saturating_add(compter(&texte, nom, 17)?);
     }
     println!("\npaquets : {total} vérifications réussies, 51 attendues");
-    if total == 51 { Ok(()) } else { Err(format!("paquets : {total} sur 51")) }
+    if total != 51 {
+        return Err(format!("paquets : {total} sur 51"));
+    }
+    sortir_paquets(racine)
+}
+
+/// Copie les paquets essayés, et leurs empreintes, du volume Docker vers `paquets/` dans le dossier de compilation.
+fn sortir_paquets(racine: &Path) -> Result<(), String> {
+    let volume = format!("{VOL_PAQUETS}:/p");
+    lancer(
+        docker().args(["run", "--rm", "--network", "none", "-v", &volume, IMAGE, "sh", "-c"]).arg(
+            "cd /p && rm -f SHA256SUMS && sha256sum *.deb *.rpm > /tmp/s && mv /tmp/s SHA256SUMS && chmod 0644 SHA256SUMS",
+        ),
+        "empreintes des paquets",
+    )?;
+    let cible = std::env::var_os("CARGO_TARGET_DIR").map_or_else(|| racine.join("target"), |d| racine.join(d));
+    let dossier = cible.join("paquets");
+    // Rien que les paquets de cette construction : ceux d'avant ne sont plus dans SHA256SUMS.
+    if dossier.exists() {
+        std::fs::remove_dir_all(&dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
+    }
+    std::fs::create_dir_all(&dossier).map_err(|e| format!("{} : {e}", dossier.display()))?;
+    // `docker cp` lit un volume par un conteneur jamais lancé : les fichiers arrivent au nom de qui lance la commande.
+    let id = sortie(docker().args(["create", "-v", &volume, IMAGE]), "conteneur de copie")?;
+    let id = id.trim();
+    let copie = lancer(docker().args(["cp", "-q", &format!("{id}:/p/.")]).arg(&dossier), "copie des paquets");
+    let _ = docker().args(["rm", id]).stdout(Stdio::null()).status();
+    copie?;
+    println!("\npaquets copiés dans {}", dossier.display());
+    for e in std::fs::read_dir(&dossier).map_err(|e| format!("{} : {e}", dossier.display()))?.flatten() {
+        println!("  {}", e.file_name().to_string_lossy());
+    }
+    Ok(())
 }
 
 /// Lance un serveur depuis l'image, avec ses volumes neufs ; `essais` ajoute de quoi l'essayer (jamais en vrai).
@@ -1041,7 +1074,7 @@ fn docker() -> Command {
     Command::new("docker")
 }
 
-/// Pourquoi Docker ne répond pas (#56). Sous WSL, `docker` peut exister sans moteur joignable alors que Docker Desktop
+/// Pourquoi Docker ne répond pas. Sous WSL, `docker` peut exister sans moteur joignable alors que Docker Desktop
 /// tourne sous Windows : la distribution n'est pas reliée à Docker Desktop. Le dire, avec les deux façons d'en sortir,
 /// plutôt que « absent ou arrêté ».
 fn docker_injoignable() -> String {

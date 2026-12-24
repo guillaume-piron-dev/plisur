@@ -1,4 +1,4 @@
-//! Import des comptes depuis un fichier exporté de l'annuaire (#41, doc 16 § 2) : Active Directory, LDAP ou un
+//! Import des comptes depuis un fichier exporté de l'annuaire (doc 16 § 2) : Active Directory, LDAP ou un
 //! tableur. Aucune liaison avec l'annuaire (elle ouvrirait le serveur à l'annuaire) : un fichier, lu une fois.
 //!
 //! Format : CSV, séparateur `;` ou `,` (celui de la ligne d'en-tête), champs entre guillemets à la façon d'Excel et

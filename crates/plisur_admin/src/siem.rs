@@ -1,4 +1,4 @@
-//! Sorties pour les outils de supervision (tickets #39 et #40) : le bulletin de `verifier` en JSON, le journal des
+//! Sorties pour les outils de supervision : le bulletin de `verifier` en JSON, le journal des
 //! remises en lignes JSON pour un SIEM, et les mêmes bulletins vers le syslog local (`/dev/log`), où l'agent déjà
 //! installé (Wazuh, Splunk, Elastic…) les lit.
 //!

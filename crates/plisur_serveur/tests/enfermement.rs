@@ -175,7 +175,7 @@ fn enfant_enferme() {
             // un signal vers soi reste permis (raise, abort)
             rustix::process::test_kill_process(rustix::process::getpid()).unwrap();
         }
-        // #55 : l'appel getrandom est refusé (EPERM) depuis avant l'enfermement ; le repli sur /dev/urandom, ouvert par
+        // L'appel getrandom est refusé (EPERM) depuis avant l'enfermement ; le repli sur /dev/urandom, ouvert par
         // l'amorçage d'enfermer, sert encore une fois Landlock posé
         "alea_repli" => {
             let mut a = [0u8; 32];

@@ -4,7 +4,8 @@ Pour la personne (ou le service) qui reçoit des fichiers déposés par des part
 cabinet, une comptabilité, un service achats. Vous installez le client Plisur sur votre poste ; c'est là, et nulle part
 ailleurs, que vos fichiers redeviennent lisibles.
 
-Ce guide n'a pas encore été suivi d'un bout à l'autre sur une machine neuve. Ses commandes sont essayées par le banc du
+Le parcours Windows de ce guide (§ 1 à 5) a été suivi sur un Windows 11 neuf le 23/12, avec un vrai serveur en conteneur.
+Le reste (envoyer, export des accusés, ouvrir sans Plisur) ne l'a pas encore été d'un bout à l'autre. Ses commandes sont essayées par le banc du
 client (`banc/essais/essai_client_plisur.sh`, 16 vérifications) et, sous Windows, par le parcours des guides dans
 Windows Sandbox (identité, carte, clé SSH, kit, réception d'un fichier déposé avec WinSCP). [banc : client, 16 vérifications sur 16 ;
 essai : Windows 11 neuf, parcours des guides]
@@ -20,6 +21,11 @@ essai : Windows 11 neuf, parcours des guides]
   Deux programmes sont installés : `plisur-interface` (la fenêtre : Envoyer, Reçus, Envoyés, Accusés, Contacts, Clé
   et récupération) et `plisur` (la ligne de commande de ce guide).
 - **Linux** : les programmes `plisur` et `plisur-interface` des versions publiées (compilés pour glibc 2.28 et plus).
+- **macOS** : le client se compile et passe ses tests sur un vrai Mac (celui de l'intégration continue), mais personne
+  dans le projet ne l'a encore essayé à la main ([#18](../../../../issues/18)). Aucun paquet : `cargo build --release -p
+  plisur_client -p plisur_interface` depuis le code.
+- **Avant la première version publiée** : aucun fichier à télécharger. Le client se construit depuis le code, avec les
+  prérequis de [CONTRIBUTING](../../CONTRIBUTING.md).
 
 Le client range ses données dans le dossier de données de votre compte ; `--dossier <d>` ou la variable
 `PLISUR_DOSSIER` en choisit un autre.
@@ -190,7 +196,7 @@ réception. Selon la raison :
   avec le texte de `plisur diagnostic` ;
 - « en-tête age trop long » : l'en-tête du fichier chiffré dépasse 64 Kio ou 256 lignes, ce qu'aucun envoi de Plisur
   ne produit ;
-  le fichier n'est pas déchiffré. Prévenez votre administrateur, avec le texte de `plisur diagnostic` (#60) ;
+  le fichier n'est pas déchiffré. Prévenez votre administrateur, avec le texte de `plisur diagnostic` ;
 - « nom de fichier dangereux », « nom refusé » : le nom donné par l'expéditeur n'est pas sûr sur tous les systèmes ;
   demandez-lui de renommer le fichier et de le renvoyer ;
 - `ATTENTE … incomplet` : tous les morceaux ne sont pas encore arrivés ; rien à faire, la prochaine réception le

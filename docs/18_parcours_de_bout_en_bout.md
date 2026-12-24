@@ -10,7 +10,7 @@ manque, et quand il était prévu de s'en charger. Les manques ont été planifi
 
 > **Les tableaux des § 1 et § 2 sont l'état du 22/12 à 4 h 50**, gardés tels quels pour montrer d'où l'on partait.
 > Depuis, les manques qu'ils listent ont été faits : vérification des
-> téléchargements (§ 3, point 4), alerte, JSON et SIEM (#33, #39, #40), `plisur-admin migrer` (#32), installeur MSI par
+> téléchargements (§ 3, point 4), alerte, JSON et SIEM, `plisur-admin migrer`, installeur MSI par
 > utilisateur essayé sur un Windows neuf, écrans testés, `plisur diagnostic` côté client. L'état courant est dans le
 > [README](../README.md) ; ce qui reste à faire, dans les tickets ouverts.
 
@@ -37,10 +37,10 @@ crée les clés d'essai au moment de l'essai.
 | 2 | Vérifier ce qu'il a téléchargé | — | — | sommes signées par la clé de Guillaume, attestation de provenance, mode d'emploi pas à pas | 26/12 |
 | 3 | Installer | paquets `.deb` et `.rpm` | 51 sur 51 sur Debian 13, Ubuntu 26.04 et Fedora 43 propres ; 14 sur 14 sur une vraie machine Debian 13 (constat C9, 22/12) | le dépôt apt signé | 25/12 ; 26/12 |
 | 4 | Brancher OpenSSH | `plisur-admin ssh installer` (avec un client SSH post-quantique pour l'administrer ensuite depuis Windows : constat C13 ; refusé si plus aucun administrateur ne pourrait se reconnecter : constat C14) | banc d'administration, 40 sur 40 ; reconnexion de l'administrateur vérifiée sur chaque machine propre | guide écrit le 23/12 ([`guides/guide_administrateur.md`](guides/guide_administrateur.md)) ; côté partenaire et destinataire, guides suivis seuls sur un Windows 11 neuf (23/12, 4 sur 4, serveur en conteneur) ; guide de l'administrateur suivi mot pour mot sur une Debian 13 neuve (23/12, 12 sur 12, `banc/essais/essai_guide_admin.sh` : chaque commande lue dans le guide lui-même, dépôt d'un partenaire remis chiffré) | fait (23/12) |
-| 5 | Créer comptes et relations | `plisur-admin` ; import d'un export de l'annuaire, `compte importer` (#41) ; comptes à certificats seulement (EXG-24) | banc d'administration (import : tout ou rien, essai, relance) ; banc de l'autorité | — | fait (23/12) |
-| 6 | Surveiller | `verifier` chaque heure | plus de 30 contrôles ; 9 sur 9 sous systemd | alerte (#33), JSON (#39), SIEM (#40) | 24/12, 25/12 |
-| 7 | Passer à la version suivante | réinstallation sans perte | essai du paquet | passage d'une version à une **autre**, `plisur-admin migrer` (#32) | 22/12 ; 25/12 |
-| 8 | Sauvegarder, restaurer | `plisur-admin sauvegarde`, `restaurer` (#31) | banc, 9 sur 9 ; restauration sur un serveur où le paquet vient de créer sa clé des accusés (23/12) | — | fait |
+| 5 | Créer comptes et relations | `plisur-admin` ; import d'un export de l'annuaire, `compte importer` ; comptes à certificats seulement (EXG-24) | banc d'administration (import : tout ou rien, essai, relance) ; banc de l'autorité | — | fait (23/12) |
+| 6 | Surveiller | `verifier` chaque heure | plus de 30 contrôles ; 9 sur 9 sous systemd | alerte, JSON, SIEM | 24/12, 25/12 |
+| 7 | Passer à la version suivante | réinstallation sans perte | essai du paquet | passage d'une version à une **autre**, `plisur-admin migrer` | 22/12 ; 25/12 |
+| 8 | Sauvegarder, restaurer | `plisur-admin sauvegarde`, `restaurer` | banc, 9 sur 9 ; restauration sur un serveur où le paquet vient de créer sa clé des accusés (23/12) | — | fait |
 | 9 | Retirer | retrait et purge sans perte | essai du paquet | — | fait |
 
 ## 2. L'utilisateur du client Windows
@@ -52,7 +52,7 @@ crée les clés d'essai au moment de l'essai.
 | 3 | Premier lancement : son identité naît sur le poste | prévu | — | preuve réseau coupé ; clé illisible pour un autre compte Windows | 24/12 ; 25/12 |
 | 4 | Garder son kit de récupération | ligne de commande : kit écrit à la création, `plisur kit verifier`, `--kit` (22/12) | test « poste perdu, identité neuve, kit » ; banc | l'écran vérifie que le kit est vraiment gardé (resaisie de quelques mots) ; essai « poste perdu » sur machine | 23/12 ; 25/12 |
 | 5 | Ajouter un contact, vérifier son empreinte | maquette | — | écran testé ; alerte quand une clé change | 24/12 |
-| 6 | Envoyer (glisser-déposer) ; la liaison coupe | maquette, #28 | — | écran testé ; vraie coupure pendant l'envoi | 24/12 ; 25/12 |
+| 6 | Envoyer (glisser-déposer) ; la liaison coupe | maquette | — | écran testé ; vraie coupure pendant l'envoi | 24/12 ; 25/12 |
 | 7 | Recevoir, ouvrir | maquette | — | Mark-of-the-Web posé et vérifié | 24/12 |
 | 8 | Quand ça échoue | — | — | chaque erreur dite en français avec l'action à faire : serveur injoignable, empreinte du serveur changée, contact non vérifié, fichier altéré, disque plein | chaque créneau du 24/12 |
 | 9 | Mettre à jour le client | — | — | **aucune connexion de vérification sans accord** ; voie Store : mises à jour par le Store ; sinon un bouton « Vérifier » qui lit une liste signée | 24/12 |
@@ -124,12 +124,12 @@ Chaque niveau attrape ce que le précédent ne voit pas.
    accusés relevés et vérifiés à l'écran ; un devis renvoyé par Cabinet, relevé et ouvert à l'écran à l'identique.
    Chaque champ et chaque bouton a un nom accessible ; l'indication des champs est lue comme aide. Écarts relevés :
    focus perdu après « Marquer vérifié », liste des accusés sans nom ni éléments, contact choisi non annoncé,
-   messages d'état à vérifier avec le Narrateur (ticket #47) ; dossier des reçus qui ne suit pas `--dossier`
-   (ticket #48) ; choix du serveur seulement en ligne de commande et heures en temps universel (déjà notés au
+   messages d'état à vérifier avec le Narrateur ; dossier des reçus qui ne suit pas `--dossier`
+   ; choix du serveur seulement en ligne de commande et heures en temps universel (déjà notés au
    point 4). **Narrateur fait le 23/12** (16 h 19 à 16 h 31, avec l'accord de Guillaume ; ce qu'il annonce relevé par un journal des événements d'accessibilité) : onglets, boutons et champs nommés et annoncés ; « Afficher dans le dossier » ouvre l'Explorateur sur le fichier. **Trouvé** : dans les listes, la flèche changeait la ligne à l'écran sans qu'aucun événement ne parte, le Narrateur ne lisait rien. **Corrigé le jour même** : le focus suit la ligne choisie dans les quatre listes, chacune dit « n sur N » ; focus rendu au contact après « Marquer vérifié » et « Ajouter la carte » ; liste des accusés navigable ; messages d'état et avis de connexion lente annoncés d'eux-mêmes (tests d'écran `le_focus_suit_la_ligne_choisie_pour_le_lecteur_d_ecran` et `focus_rendu_au_contact_accuses_au_clavier_et_messages_annonces`). **Vérifié sur le vrai Windows le 23/12 à 17 h 44**, avec le
    programme du MSI 602e397e et le journal d'accessibilité : Tab pose le focus sur la ligne choisie, chaque flèche le
    déplace (un événement de focus par ligne, avec son libellé), Tab en sort vers « Ouvrir », Maj+Tab y revient. Reste
-   à l'écouter avec la voix du Narrateur, de jour ; Début et Fin ne font rien dans la barre d'onglets (le `TabWidget` de Slint, ticket #47) ; corrigé le 24/12 (#14, test d'écran `debut_et_fin_dans_la_barre_d_onglets_et_pas_ailleurs`), à réécouter avec le Narrateur.
+   à l'écouter avec la voix du Narrateur, de jour ; Début et Fin ne font rien dans la barre d'onglets (le `TabWidget` de Slint) ; corrigé le 24/12 (test d'écran `debut_et_fin_dans_la_barre_d_onglets_et_pas_ailleurs`), à réécouter avec le Narrateur.
 6. **Machines propres** : machines virtuelles Hyper-V neuves (`banc/machine.ps1`). Une Debian 13 (constat C9 : identifiants systemd et réseau privé du facteur ;
    **faite le 22/12**, `banc/machine.ps1`, 11 sur 11 ; **refaite le soir sur une machine neuve, 13 sur 13, puis 14 sur 14 avec la reconnexion de l'administrateur (constat C14)**, dont la
    conservation par son service durci sous un vrai systemd). **Passage à la version suivante** (22/12 au soir,

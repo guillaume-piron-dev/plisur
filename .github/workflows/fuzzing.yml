@@ -15,7 +15,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   NIGHTLY: nightly-2026-12-14
-  # Moteur série de curve25519-dalek, comme Plisur livré (#16) : cargo-fuzz garde cette variable.
+  # Moteur série de curve25519-dalek, comme Plisur livré : cargo-fuzz garde cette variable.
   RUSTFLAGS: '--cfg curve25519_dalek_backend="serial"'
   CARGO_FUZZ_VERSION: "0.13.2"
 

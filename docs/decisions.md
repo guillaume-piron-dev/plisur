@@ -2,8 +2,8 @@
 
 > Plisur s'appelait « Coffre » (nom de travail) jusqu'au 23/12/2026 : ce qui est écrit avant cette date garde l'ancien nom ([choix du nom](22_choix_du_nom.md)).
 
-> Dans la documentation, le code et les essais, un numéro de ticket sans lien (#N) et un commit antérieur à la
-> publication (24/12/2026) renvoient au dépôt de travail, qui reste privé. Les tickets encore ouverts ont été repris ici
+> Dans ce journal et dans `revues/`, un numéro de ticket sans lien (#N) et un commit antérieur à la publication
+> (24/12/2026) renvoient au dépôt de travail, qui reste privé. Les tickets encore ouverts ont été repris ici
 > sous de nouveaux numéros ; ceux-là sont cités avec un lien.
 
 Une ligne par décision réversible prise sans demander (voir `CLAUDE.md`, « Mode de travail »). Les décisions de

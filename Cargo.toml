@@ -14,7 +14,7 @@ publish = false
 unsafe_code = "forbid"
 missing_docs = "warn"
 # `cargo fuzz` compile avec `--cfg fuzzing` : les points d'entrée des cibles (`plisur_client::pour_le_fuzzing`).
-# `curve25519_dalek_backend` : le moteur de curve25519-dalek, exigé série par plisur_signature (#16).
+# `curve25519_dalek_backend` : le moteur de curve25519-dalek, exigé série par plisur_signature.
 unexpected_cfgs = { level = "warn", check-cfg = [
     "cfg(fuzzing)",
     'cfg(curve25519_dalek_backend, values("serial", "fiat", "simd", "unstable_avx512"))',

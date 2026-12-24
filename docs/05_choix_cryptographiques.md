@@ -64,7 +64,7 @@ age n'authentifie pas l'expéditeur : quiconque connaît la clé publique du des
 | Récupération | **kit de récupération obligatoire** : une seconde identité `age1pq` imprimée (QR code + texte), ajoutée comme destinataire de tous les fichiers ; test de récupération guidé à l'installation |
 | Vérification des contacts | empreinte courte (comme les « numéros de sécurité » de Signal) à comparer de vive voix ; une clé de contact qui change bloque l'envoi jusqu'à nouvelle vérification |
 | Annuaire d'organisation | option : le cabinet signe les clés de ses collaborateurs avec une clé d'organisation gardée hors ligne ; le client fait confiance à cette signature |
-| Clé de signature du serveur (accusés) | hybride Ed25519 + ML-DSA-65 depuis le 22/12 ; fichier 0400 au facteur, passé par `LoadCredential=` (scellement TPM par `systemd-creds` envisagé) ; `plisur-admin facteur rotation` (ticket #34), que `verifier` réclame au-delà d'un an ; empreinte publiée |
+| Clé de signature du serveur (accusés) | hybride Ed25519 + ML-DSA-65 depuis le 22/12 ; fichier 0400 au facteur, passé par `LoadCredential=` (scellement TPM par `systemd-creds` envisagé) ; `plisur-admin facteur rotation`, que `verifier` réclame au-delà d'un an ; empreinte publiée |
 
 ## 6. Aléa, mémoire, temps
 
@@ -96,7 +96,7 @@ passer pour le serveur pendant la connexion SSH. En **mode B**, il ne verrait qu
 falsifié serait trahi par la signature hybride du manifeste. En **mode A**, où le serveur chiffre, il lirait le fichier
 en clair. Le client Plisur utilise donc le mode B par défaut ; le mode A reste pour les clients SFTP ordinaires.
 
-### Réalisé le 22/12/2026 : accusés hybrides et rotation de la clé (ticket #34)
+### Réalisé le 22/12/2026 : accusés hybrides et rotation de la clé
 
 **Bibliothèque : `aws-lc-rs` 1.20** (AWS-LC, dérivée de BoringSSL), pour ML-DSA-65 seulement ; Ed25519 reste chez
 `ed25519-dalek`. Raisons : AWS-LC a un module validé FIPS 140-3 et des validations CAVP pour ML-DSA, et son API
@@ -180,7 +180,7 @@ an.
   réception sans doublon, clé SSH inconnue…), perte de signal sur une ligne dégradée (`essai_reseau.sh`), client
   statique depuis Debian 11, Ubuntu 20.04, AlmaLinux 8 et Alpine contre le serveur en conteneur.
 
-### Réalisé le 22/12/2026 : envoi en mode B par morceaux, manifeste signé (`plisur_client::envoi`, ticket #28)
+### Réalisé le 22/12/2026 : envoi en mode B par morceaux, manifeste signé (`plisur_client::envoi`)
 
 - **Format** retenu pour le client : texte ligne à ligne, champs dans un ordre fixe, bornés, relus strictement et
   réécrits pour comparaison (comme les accusés) ; ni CBOR ni désérialisation générique (R-02).

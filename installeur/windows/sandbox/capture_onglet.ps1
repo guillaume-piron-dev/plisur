@@ -1,7 +1,7 @@
 ﻿# Lance plisur-interface, choisit un onglet (et une ligne de liste) par l'accessibilité de Windows (UI Automation,
 # comme un lecteur d'écran), puis capture la fenêtre. Montre aussi ce qu'UI Automation lit dans la fenêtre.
 # Chaque étape est notée, horodatée, dans <Png>.etapes.txt ; la sortie d'erreur de Plisur va dans <Png>.stderr.txt :
-# si la capture s'arrête en chemin, la dernière étape notée dit où (#52).
+# si la capture s'arrête en chemin, la dernière étape notée dit où.
 # Usage : capture_onglet.ps1 -Exe <exe> -Dossier <d> -Onglet 1 -Ligne 0 -Png <sortie.png> (onglets comptés depuis 0)
 param([string]$Exe, [string]$Dossier, [int]$Onglet, [int]$Ligne = -1, [string]$Png, [string]$Cherche = "")
 $Etapes = "$Png.etapes.txt"

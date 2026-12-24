@@ -133,7 +133,7 @@ Match Group plisur-comptes
   le workflow « Banc ».
 - `KexAlgorithms` n'est pas réglable par compte dans OpenSSH. La dérogation pour un client sans post-quantique passe
   donc par une **seconde instance** de `sshd` sur un autre port, réservée au groupe `plisur-compat`, qui accepte en plus
-  `curve25519-sha256`. **Réalisé le 22/12 (#44)** : `plisur-admin derogation activer --port <n>` écrit sa
+  `curve25519-sha256`. **Réalisé le 22/12** : `plisur-admin derogation activer --port <n>` écrit sa
   configuration (`/etc/ssh/sshd_config_plisur_compat` : mêmes réglages, fermeture et révocations comprises, post-quantique
   proposé d'abord, `SetEnv PLISUR_TRANSPORT=classique`, bannière d'avertissement) et démarre l'unité
   `plisur-sshd-compat.service`, livrée désactivée ; `plisur-admin compte compat <compte> oui|non` ouvre ou ferme l'accès
@@ -146,7 +146,7 @@ Match Group plisur-comptes
 
 ```
 /etc/plisur/
-    conservation.txt            durées de conservation en jours : fichiers = 30, traces = 365 (ticket #38)
+    conservation.txt            durées de conservation en jours : fichiers = 30, traces = 365
     cles/<compte>               clés SSH publiques autorisées (root:<compte> 0640)
     comptes/<compte>.txt        profil : reception = oui|non, plisur = oui|non, taille_max_depot = <octets>
     destinataires/<compte>.txt  clés age1pq publiques du compte (pour le chiffrement à la réception)

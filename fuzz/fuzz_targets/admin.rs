@@ -1,4 +1,4 @@
-//! Ce que `plisur-admin` lit de fichiers écrits à la main ou exportés d'ailleurs (#9) : l'export d'un annuaire
+//! Ce que `plisur-admin` lit de fichiers écrits à la main ou exportés d'ailleurs : l'export d'un annuaire
 //! (`compte importer`), `derogation.txt`, `revoques.txt`, la configuration d'OpenSSH qu'il relit, la liste des
 //! destinataires d'un compte ; et l'anonymisation du diagnostic, qui ne doit laisser passer aucun nom de compte. Le
 //! premier octet choisit le lecteur ; le reste est l'entrée. Linux seulement, comme `plisur-admin`.

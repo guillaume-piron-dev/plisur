@@ -1,4 +1,4 @@
-//! L'heure du serveur (doc 19 § 3, ticket #35). Les accusés, le journal et les dépôts portent l'heure de ce serveur.
+//! L'heure du serveur (doc 19 § 3). Les accusés, le journal et les dépôts portent l'heure de ce serveur.
 //! Une horloge fausse ne ferme jamais le service : ici, l'heure ne fait pas la sécurité (l'ordre des remises est garanti
 //! par la chaîne du journal, pas par l'heure). Mais `verifier` le dit, avec l'écart mesuré et ce qu'il faut faire.
 

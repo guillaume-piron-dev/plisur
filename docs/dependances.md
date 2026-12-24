@@ -8,30 +8,19 @@ couverte par un audit importé (Mozilla, Google, Bytecode Alliance, ISRG, Zcash,
 mise à jour de dépendance se décide donc, elle n'arrive plus seule. Point de départ : 105 crates auditées par ces
 organisations, 1 en partie, 585 en exemption (tout l'arbre du 23/12).
 
-Audits faits par nous dans `supply-chain/audits.toml`, chacun avec ce qui a été lu et comparé, le 23/12 :
-`hkdf` 0.13.0 (RFC 5869), `hmac` 0.13.0 (RFC 2104), `zeroize` 1.9.2 (chaque bloc unsafe), `age-core` 0.13.0
-(primitives, format, greffons), `seccompiler` 0.5.0 (programme BPF produit, instruction par instruction),
-`chacha20poly1305` 0.11.0 (RFC 8439), `x25519-dalek` 3.0.0, `secrecy` 0.10.3, `aead` 0.6.1, `base64ct` 1.8.3 (tous
-ses unsafe), `ed25519-dalek` 3.0.0 (RFC 8032), `kem` 0.3.0, `universal-hash` 0.6.1, `shake` 0.1.0 (FIPS 202), `signature` 3.0.0, `ed25519`
-3.0.0, `x-wing` 0.1.1 (brouillon X-Wing 06), `hpke` 0.15.3 (RFC 9180, le chemin des clés `age1pq`), `ml-kem` 0.3.7 et
-`module-lattice` 0.2.7 (FIPS 203 ; arithmétique refaite et comparée, `revues/outils/emulation_ml_kem_*.py`), `keccak`
-0.2.2, `sponge-cursor` 0.1.0 et `sha3` 0.12.0 (FIPS 202 ; permutation, éponge et remplissage refaits et comparés,
-`revues/outils/emulation_keccak_sha3.py`), `cpufeatures` 0.3.2 (détection des fonctions du processeur qui choisit les
-chemins AVX2, SHA et AES ; table comparée au SDM d'Intel, `revues/outils/verification_cpufeatures.py`), `poly1305` 0.9.1
-(RFC 8439 ; moteurs logiciel et AVX2 refaits et comparés, `revues/outils/emulation_poly1305_*.py`), `getrandom` 0.4.4
-(l'aléa de toutes nos clés : ses 26 moteurs relus, dont ceux de Linux et de Windows), `sha2` 0.11.3 (FIPS 180-4 ;
-moteurs logiciels, SHA-NI, AVX2, aarch64 et loongarch64 refaits et comparés, `revues/outils/emulation_sha2_*.py`),
-`block-buffer` 0.12.3 (tampon et remplissage des fonctions de hachage, `revues/outils/emulation_block_buffer.py`),
-`salsa20` 0.11.0, `pbkdf2` 0.13.0 et `scrypt` 0.12.0 (phrases de passe d'age ; comparés à hashlib,
-`revues/outils/emulation_scrypt_pbkdf2.py` ; un débordement dans `scrypt::Params::new`, déjà corrigé en amont et pas
-encore publié, sans effet sur Plisur), `inout` 0.2.6 (tampons d'entrée et de sortie du chiffrement sur place, relu). Il
-en reste 553 en exemption,
-dont le reste du chemin cryptographique. En relisant `landlock` 0.4.8, un point trouvé, déjà signalé en amont (#151, correctif #153 en attente) et sans effet sur Plisur ; `landlock` reste donc en exemption jusqu'à la version qui contiendra #153 :
-[revues/2026_12_23_landlock_erratum.md](../revues/2026_12_23_landlock_erratum.md). Et dans `crypto-common` 0.2.2, une panique
+**`supply-chain/audits.toml` est vide, et c'est voulu.** Un audit y serait une attestation, et personne d'extérieur au
+projet n'a encore relu ces crates. Les 585 exemptions disent « acceptée telle quelle », pas « auditée ».
+
+L'agent d'IA qui écrit Plisur a relu en partie une trentaine de crates du chemin cryptographique et de
+l'enfermement. Les outils de comparaison sont dans [`revues/outils/`](../revues/outils) ; une note dit ce qui a été lu
+et ce qui ne l'a pas été pour une partie d'entre elles seulement ([`revues/`](../revues)). Ce sont des relectures, pas des audits : les crates restent en exemption
+(décision du 23/12). Deux points trouvés, sans effet sur Plisur : dans
+`landlock` 0.4.8, déjà signalé en amont (rust-landlock #151, correctif #153 en attente) :
+[revues/2026_12_23_landlock_erratum.md](../revues/2026_12_23_landlock_erratum.md). Dans `crypto-common` 0.2.2, une panique
 sur une API que Plisur n'utilise pas, déjà corrigée en amont mais pas encore publiée : [revues/2026_12_23_crypto_common_u128.md](../revues/2026_12_23_crypto_common_u128.md).
 
-Relectures sans attestation (décision du 23/12) : `age` 0.13.0, destinataire post-quantique et lecture de l'en-tête,
-avec un déni de service possible sur le client, à borner dans Plisur (#60) :
+Relectures les plus récentes : `age` 0.13.0, destinataire post-quantique et lecture de l'en-tête,
+avec un déni de service possible sur le client, borné depuis dans Plisur (en-tête de 64 Kio et 256 lignes au plus) :
 [revues/2026_12_24_age_pq.md](../revues/2026_12_24_age_pq.md). `rustix` 1.1.6, les deux appels que Plisur fait lui-même
 (vidages mémoire interdits, EXG-08) : [revues/2026_12_24_rustix_vidages.md](../revues/2026_12_24_rustix_vidages.md). `aws-lc-rs` 1.20.0, l'enveloppe de ML-DSA-65
 telle que `plisur_signature` l'appelle, avec un essai sur des vecteurs du NIST :
@@ -67,7 +56,7 @@ l'espace de travail, dépendances normales, de construction et de développement
 | `png` | 0.18 | images des écrans sans affichage (`examples/rendu_ecrans.rs`) | `plisur_interface` (outil de développement seulement) | déjà dans l'arbre par Slint ; rien dans le binaire livré (23/12) |
 | `slint-build`, `i-slint-backend-testing` | 1.19.1 | compilation de `ui/plisur.slint` ; tests d'écran sans affichage | `plisur_interface` (compilation, tests) | rien dans le binaire livré ; le code généré garde ses informations de débogage en profil `debug` seulement (les tests en ont besoin) |
 | `winresource` | 0.1 | icône de Plisur et nom du programme dans `plisur-interface.exe` (barre des tâches, explorateur) | `plisur_interface` (compilation seulement, Windows) | rien dans le binaire hormis la ressource ; appelle `rc.exe` du SDK Windows (présent sur les machines Windows de GitHub et avec Visual Studio) ; licence MIT ; tire `toml`, déjà dans l'arbre (23/12) |
-| `chrono` | 0.4.46, sans les fonctions par défaut, `clock` seulement | dates de l'écran à l'heure de ce poste, heure d'été comprise (fuseau du système : base de Windows, `/etc/localtime` et `TZ` ailleurs) (#13) | `plisur_interface` | déjà dans l'arbre par Slint avec la même fonction : aucun crate de plus ; licence MIT ou Apache-2.0 ; le calcul de la date reste celui du client (algorithme de Hinnant), seul le décalage vient de `chrono` (23/12) |
+| `chrono` | 0.4.46, sans les fonctions par défaut, `clock` seulement | dates de l'écran à l'heure de ce poste, heure d'été comprise (fuseau du système : base de Windows, `/etc/localtime` et `TZ` ailleurs) | `plisur_interface` | déjà dans l'arbre par Slint avec la même fonction : aucun crate de plus ; licence MIT ou Apache-2.0 ; le calcul de la date reste celui du client (algorithme de Hinnant), seul le décalage vient de `chrono` (23/12) |
 | `libc` | 0.2 | constante `O_NOFOLLOW` seulement (ouvrir sans suivre un lien symbolique) ; aucun appel, aucun code `unsafe` | `plisur_facteur` | déjà dans l'arbre (par `getrandom`, `tempfile`) |
 | `landlock` | 0.4.8 (projet Landlock, MIT ou Apache-2.0), tire `enumflags2` et `thiserror` 2 | enfermement de `plisur-sftp` dans l'espace du compte (EXG-05) | `plisur_serveur` | ABI 6 demandée au mieux ; sa fonction d'aide `path_beneath_rules` ignore les chemins absents : on ouvre les dossiers nous-mêmes |
 | `seccompiler` | 0.5.0 (Firecracker, Apache-2.0 ou BSD-3-Clause), seulement `libc` | compilation de la liste de refus seccomp et pose des filtres sans `unsafe` chez nous (EXG-01, EXG-07) | `plisur_serveur` | ne bloque pas l'ABI x32 : garde écrite à côté ; liste à revoir à chaque nouvel appel système dangereux du noyau |

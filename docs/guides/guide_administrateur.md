@@ -51,7 +51,29 @@ Sur une installation minimale, installez d'abord les outils : `sudo apt install 
 SHA256` (à comparer à sa ligne de `SHA256SUMS`) ; sous macOS, `shasum -a 256 -c --ignore-missing SHA256SUMS`.
 
 Sous Debian et Ubuntu, le dépôt apt signé fait ces vérifications à chaque mise à jour (commandes sur la page
-« Télécharger »). Avant la première version : construire les paquets depuis le code, `cargo xtask paquets`.
+« Télécharger »).
+
+### Avant la première version : construire les paquets
+
+Sur un poste de travail, pas sur le serveur : il faut Rust (<https://rustup.rs>), `git`, un compilateur C (`gcc` ou
+`clang` ; MSVC sous Windows) et Docker en marche. Le poste peut être sous Linux, Windows ou macOS : les programmes
+sont compilés et essayés dans des conteneurs. Comptez une dizaine de Go de disque et une bonne connexion.
+
+```sh
+git clone https://github.com/guillaume-piron-dev/plisur
+cd plisur
+cargo xtask paquets        # construit, installe et essaie les paquets sur Debian 13, Ubuntu 26.04 et Fedora 43
+```
+
+À la fin, les paquets et leurs empreintes (`SHA256SUMS`) sont dans `target/paquets/` ; le chemin est affiché.
+Copiez-les sur le serveur et vérifiez la copie, dans le dossier où vous les avez mis :
+
+```sh
+scp target/paquets/* admin@serveur.example.fr:         # depuis le poste
+sha256sum --check SHA256SUMS                           # sur le serveur : « OK » pour chaque fichier
+```
+
+Ces paquets ne sont pas signés : `SHA256SUMS` prouve ici que la copie est fidèle, pas d'où elle vient.
 
 ## 3. Installer
 
@@ -219,7 +241,7 @@ et la clé était refusée]
 **Changer les clés de réception d'un destinataire** : remplacez `/etc/plisur/destinataires/<compte>.txt` ; les dépôts
 suivants seront chiffrés pour les nouvelles clés, les anciens restent lisibles par les anciennes seulement. Un compte
 a au plus 32 clés de réception : au-delà, ses dépôts sont refusés, car l'en-tête chiffré dépasserait ce que le client
-accepte d'ouvrir (64 Kio, #60).
+accepte d'ouvrir (64 Kio).
 
 ### Importer les comptes depuis l'annuaire
 
@@ -383,6 +405,11 @@ boîte de root sauf si vous la redirigez vers une vraie adresse (`/etc/aliases`)
 et de Fedora n'en ont pas : surveillez alors le journal système (`--syslog`, gravité `crit`) ou branchez `--json` sur
 votre supervision.
 
+Le service `plisur-verifier` tourne **sans réseau** : un programme qui livre lui-même le message au loin (msmtp, ssmtp)
+y échoue, même s'il marche à la main. Il faut une messagerie qui met en file et livre par son propre service (Postfix,
+Exim). [raisonné d'après l'unité systemd (`PrivateNetwork=yes`), pas encore essayé avec Postfix] Vérifiez en provoquant
+une alerte, ou fiez-vous au journal système, qui marche partout.
+
 ## 10. Sauvegarder, restaurer
 
 ```sh
@@ -438,7 +465,7 @@ La copie est alors comparée en deux époques : avant la marque, jusqu'à la tê
 maillons reçus après la sauvegarde sont dits perdus (AVERT, avec leurs numéros) : ce sont les remises à reconstituer
 d'après les accusés que les déposants ont reçus. Si la tête restaurée n'est pas celle que la copie avait reçue, la
 sauvegarde a été modifiée : CRITIQUE. Une seule restauration est prise en charge par copie : après une seconde,
-ouvrez une nouvelle copie distante et gardez l'ancienne comme pièce. [banc : sauvegarde, 2 vérifications ; #59]
+ouvrez une nouvelle copie distante et gardez l'ancienne comme pièce. [banc : sauvegarde, 2 vérifications]
 
 En conteneur : sauvegardez les quatre volumes, ou ajoutez au lancement un dossier monté
 (`-v /srv/sauvegardes/plisur:/sauvegarde`) et lancez `docker exec plisur plisur-admin sauvegarde /sauvegarde/<date>`.

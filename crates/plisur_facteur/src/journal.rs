@@ -12,7 +12,7 @@
 //! qui citent l'empreinte de leur maillon et sont signés (doc 10 § 4, contrôle 7). Le journal ne contient jamais de
 //! nom de fichier d'origine.
 //!
-//! Les durées de conservation (ticket #38, [`crate::conservation`]) retirent le début du journal. La première ligne
+//! Les durées de conservation ([`crate::conservation`]) retirent le début du journal. La première ligne
 //! devient alors une **ancre** : `ancre <numéro> <empreinte>`, le numéro et l'empreinte du dernier maillon retiré. La
 //! ligne suivante doit porter le numéro d'après et citer cette empreinte : l'ancre ne peut pas être retouchée sans
 //! casser la chaîne. Les numéros continuent après un retrait ; un accusé garde le numéro de son maillon.

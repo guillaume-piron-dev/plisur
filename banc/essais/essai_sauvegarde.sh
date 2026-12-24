@@ -1,10 +1,10 @@
 #!/bin/sh
-# Sauvegarde et restauration (ticket #31) dans l'image du banc, sans réseau : un serveur Plisur qui a remis un dépôt
+# Sauvegarde et restauration dans l'image du banc, sans réseau : un serveur Plisur qui a remis un dépôt
 # (accusé et journal) et en garde un en attente est sauvegardé, effacé jusqu'à l'état d'un serveur neuf (comptes
 # supprimés, nouvelles clés d'hôte, numéros d'utilisateurs décalés), puis restauré ; le dépôt en attente est remis et
 # déchiffré, l'accusé d'avant se vérifie, les clients reconnaissent la clé d'hôte. La copie distante du journal, en
 # avance sur la sauvegarde, reçoit la marque de restauration et se compare en deux époques une fois la restauration
-# confirmée (#59). Prérequis, montés en lecture seule
+# confirmée. Prérequis, montés en lecture seule
 # dans /b : plisur-admin, plisur-sftp, plisur-facteur et l'exemple age_essai. Chaque vérification écrit
 # « VERIF <nom> OK|ECHEC <détail> ».
 set -u
@@ -70,7 +70,7 @@ tar -tf /root/sauvegarde/secrets.tar > "$T/secrets.liste"
   && ! grep -a -q -F "$MARQUE" /root/sauvegarde/donnees.tar /root/sauvegarde/secrets.tar
 verif sauvegarde_secrets_a_part $? "$(wc -l < "$T/donnees.liste") membres de données, $(wc -l < "$T/secrets.liste") secrets à part"
 
-# La copie distante du journal va plus loin que la sauvegarde (#59) : le second dépôt est remis après la sauvegarde,
+# La copie distante du journal va plus loin que la sauvegarde : le second dépôt est remis après la sauvegarde,
 # et la copie a reçu ce maillon, qui sera perdu avec la restauration.
 en plisur-facteur "$F" tournee > "$T/tournee_apres_sauvegarde.out" 2>&1
 "$A" journal exporter > "$T/copie.jsonl" 2> /dev/null
@@ -107,7 +107,7 @@ verif depot_en_attente_remis_apres_restauration $r "$(grep '^BILAN' "$T/tournee2
 en dupont "$A" accuse verifier "$T/accuse1.txt" > "$T/accuse1.out" 2>&1
 verif accuse_d_avant_verifie_apres_restauration $? "$(grep -o 'maillon [0-9]*' "$T/accuse1.out")"
 
-# Copie distante après la restauration (#59) : l'envoi au syslog porte la marque de restauration, puis les maillons.
+# Copie distante après la restauration : l'envoi au syslog porte la marque de restauration, puis les maillons.
 # Un petit récepteur syslog (perl, toujours présent sous Debian) tient lieu de relais.
 perl -MIO::Socket -e 'unlink "/dev/log"; my $s = IO::Socket::UNIX->new(Type => SOCK_DGRAM, Local => "/dev/log")
   or die "$!"; chmod 0666, "/dev/log"; $| = 1; while (defined $s->recv(my $m, 65536)) { print "$m\n" }' \

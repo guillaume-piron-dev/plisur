@@ -1,5 +1,5 @@
 """Vérifie, sans réseau ni dépendance, une partie des critères RGAA 4.1 sur les pages construites (`public/`) et les
-contrastes des couleurs de `style.css`, en clair et en sombre (#37).
+contrastes des couleurs de `style.css`, en clair et en sombre.
 
 Ce qui est vérifié ici, page par page : langue (8.3), titre présent et unique (8.5, 8.6), identifiants uniques (8.2),
 un seul titre de niveau 1 et aucun niveau sauté (9.1), alternative de chaque image (1.1), nom de chaque lien (6.2) et

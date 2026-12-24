@@ -14,7 +14,7 @@ un « oui » de sa part sur le texte exact.
 | `video/son.py` | bande son synthétisée : nappe d'accords, clochettes, cliquetis ; aucune musique sous droits |
 | `video/terminal_banc.py` | image du terminal à partir de la vraie sortie du banc (poste de développement, 24/12/2026, commit 311d23b) |
 | `video/montage_vertical.py` | la même vidéo en vertical (1080 × 1920) pour les Reels et les stories : mêmes scènes, mêmes durées, même son ; le banc réduit au nom de chaque vérification |
-| `promotion/kit.py` | images du kit de lancement (#27) : carrousel Instagram 4:5, carrousel LinkedIn de 8 pages au même format, dessiné pour le téléphone (rien sous 36 px) ; les textes qui les accompagnent partent au nom de Guillaume, qui les publie lui-même |
+| `promotion/kit.py` | images du kit de lancement : carrousel Instagram 4:5, carrousel LinkedIn de 8 pages au même format, dessiné pour le téléphone (rien sous 36 px) ; les textes qui les accompagnent partent au nom de Guillaume, qui les publie lui-même |
 | `presentation/deck.js` | générateur de la présentation (pptxgenjs) |
 | `gardien/` | la série « Gardien » : l'illustration retenue et ce qui en est tiré (médaillon, aperçu de partage, bannière, avatar), tests visuels ; `gardien/lisez_moi.md` |
 

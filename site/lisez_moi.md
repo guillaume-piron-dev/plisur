@@ -34,7 +34,7 @@ avec un domaine, `CNAME` et `sitemap.xml`. Données structurées : `SoftwareAppl
 Essayé le 23/12 dans Chrome, en clair et en sombre, sur ordinateur (1280 px) et téléphone (390 px) : aucune erreur,
 aucune requête refusée, aucun débordement horizontal.
 
-**Accessibilité (RGAA 4.1, #37)** : `python3 -I site/verifier_accessibilite.py` après `construire.py`, sans réseau ni
+**Accessibilité (RGAA 4.1)** : `python3 -I site/verifier_accessibilite.py` après `construire.py`, sans réseau ni
 dépendance. Il vérifie les pages construites (langue, titres uniques, identifiants, niveaux de titres, alternatives
 des images, nom des liens et liens vagues, étiquettes des champs, lien d'évitement, régions, en-têtes de tableaux,
 zoom) et le contraste de chaque couple texte et fond de `style.css`, en clair et en sombre. Le 23/12 : 9 pages, 27

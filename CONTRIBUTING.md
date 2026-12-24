@@ -9,8 +9,10 @@ ouvertes. Une faille de sécurité ne se signale jamais dans un ticket public : 
 
 ### En cinq minutes
 
-1. Installer Rust avec [rustup](https://rustup.rs) (version 1.95 ou plus récente, pour le client graphique ; le projet
-   est essayé avec la 1.99), puis les deux composants de contrôle : `rustup component add rustfmt clippy`. Sous Linux,
+1. Installer un compilateur C (`sudo apt install gcc` sous Debian et Ubuntu, `sudo dnf install gcc` sous Fedora,
+   `xcode-select --install` sous macOS, les outils de génération Visual Studio C++ sous Windows : AWS-LC est en C), puis
+   Rust avec [rustup](https://rustup.rs) (version 1.95 ou plus récente, pour le client graphique ; le projet est essayé
+   avec la 1.99, celle des images de construction, épinglées par empreinte), puis les deux composants de contrôle : `rustup component add rustfmt clippy`. Sous Linux,
    le client graphique demande aussi fontconfig : `sudo apt install pkg-config libfontconfig1-dev` (Debian, Ubuntu),
    `sudo dnf install fontconfig-devel` (Fedora) ; `cargo xtask verifier` le rappelle s'il manque.
 2. Pour le banc de bout en bout (facultatif) : Docker, démarré.
@@ -27,7 +29,7 @@ cargo xtask verifier
 ce qu'il saute et pourquoi, et finit par « tout est vert » ou par l'étape en échec. `cargo xtask verifier --sans-banc`
 s'arrête avant le banc ; `cargo xtask banc` ne lance que lui ; `cargo xtask conteneur` construit l'image du
 serveur (`conteneur/`) et l'essaie de bout en bout ; `cargo xtask paquets` construit le `.deb` et le `.rpm` et les
-essaie sur Debian 13, Ubuntu 26.04 et Fedora 43. Les images des essais sont épinglées par empreinte ; `--dernieres`
+essaie sur Debian 13, Ubuntu 26.04 et Fedora 43, puis les copie dans `target/paquets/`. Les images des essais sont épinglées par empreinte ; `--dernieres`
 prend les dernières (essai de chaque semaine). `cargo xtask versions` reporte les environnements mesurés par les
 essais dans `docs/versions_essayees.md`, que `plisur-admin verifier` compare au serveur. `cargo xtask gros [Mio]` dépose, remet et
 déchiffre un fichier de 10 Gio par défaut : en local seulement (disque et durée), jamais en intégration continue.

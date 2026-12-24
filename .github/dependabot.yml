@@ -1,7 +1,7 @@
 version: 2
 # Une demande par écosystème et par semaine, toutes ses mises à jour ensemble : chaque demande relance toutes les
 # vérifications, cargo vet compris, et elles sont longues.
-# Avant de fusionner : lire Cargo.lock. Si une autre dépendance y redescend, la mise à jour est refaite à la main (#26).
+# Avant de fusionner : lire Cargo.lock. Si une autre dépendance y redescend, la mise à jour est refaite à la main.
 updates:
   - package-ecosystem: github-actions
     directory: /

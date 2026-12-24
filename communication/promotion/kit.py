@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Images du kit de lancement (ticket #27) : carrousel Instagram 4:5 (le gardien, le problème, la réponse) et carrousel
+"""Images du kit de lancement : carrousel Instagram 4:5 (le gardien, le problème, la réponse) et carrousel
 LinkedIn de 8 pages au même format, dessiné pour le téléphone. Les textes à coller sont écrits à la main, dans le
 dossier de livraison.
 

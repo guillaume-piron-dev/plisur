@@ -1,5 +1,5 @@
 #!/bin/sh
-# Graines de la cible « admin » (#9) : un exemple de chaque fichier que lit plisur-admin, précédé de l'octet qui choisit
+# Graines de la cible « admin » : un exemple de chaque fichier que lit plisur-admin, précédé de l'octet qui choisit
 # le lecteur (voir fuzz_targets/admin.rs). Écrit dans fuzz/corpus/admin (hors dépôt).
 set -eu
 cd "$(dirname "$0")"

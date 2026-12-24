@@ -1,4 +1,4 @@
-//! Le facteur, côté administration (lot 1.6, EXG-17, doc 10 § 4 contrôle 7 ; rotation de la clé : ticket #34).
+//! Le facteur, côté administration (lot 1.6, EXG-17, doc 10 § 4 contrôle 7 ; rotation de la clé).
 //!
 //! - [`preparer`] : la clé de signature des accusés (`/etc/plisur/facteur/cle_accuses`, au facteur, 0400) et sa
 //!   partie publique (`cle_accuses.pub`, 0644), le dossier du journal (`/var/lib/plisur/journal`, au facteur, 0750).
@@ -101,7 +101,7 @@ pub fn attendre_verrou(d_journal: &Path, delai: Duration) -> Result<journal::Ver
         std::thread::sleep(Duration::from_millis(200));
     }
 }
-/// Remplace la clé des accusés par une nouvelle clé hybride (ticket #34, doc 05).
+/// Remplace la clé des accusés par une nouvelle clé hybride (doc 05).
 ///
 /// Sous le verrou du journal (aucune tournée pendant ce temps) : l'ancienne partie publique va dans `anciennes/`
 /// avec le numéro du dernier maillon ; la nouvelle clé est écrite à côté puis mise à la place, ce qui efface
@@ -266,7 +266,7 @@ pub fn lire_cles(r: &Racines) -> Cles {
 pub struct BilanJournal {
     /// Maillons gardés, lus (0 si la chaîne est rompue).
     pub maillons: u64,
-    /// Maillons retirés par la conservation (ticket #38) : le numéro de l'ancre, 0 sans ancre.
+    /// Maillons retirés par la conservation : le numéro de l'ancre, 0 sans ancre.
     pub retires: u64,
     /// Empreinte du dernier maillon.
     pub tete: String,
@@ -520,7 +520,7 @@ mod tests {
 
     #[test]
     fn reculs_de_l_heure_vus_sans_faute() {
-        // Horloge en avance d'un an pour la deuxième remise, corrigée pour la troisième (ticket #35).
+        // Horloge en avance d'un an pour la deuxième remise, corrigée pour la troisième.
         let d = tempfile::tempdir().unwrap();
         let journal = d.path().join("journal.txt");
         let mut j = Journal::ouvrir(&journal).unwrap();

@@ -434,7 +434,7 @@ mod linux {
                 .map_err(Erreur::new)?;
                 let (maillons, reste) =
                     copie_journal::a_envoyer(&lu, envoye, copie_journal::LOT).map_err(Erreur::new)?;
-                // Marque laissée par `restaurer` (#59) : elle part avant les maillons, pour que la copie sache où
+                // Marque laissée par `restaurer` : elle part avant les maillons, pour que la copie sache où
                 // commence l'époque d'après la restauration.
                 let marque = match std::fs::read_to_string(copie_journal::RESTAURATION) {
                     Ok(t) => copie_journal::lire_marque(Some(&t)),

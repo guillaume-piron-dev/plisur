@@ -66,7 +66,7 @@ Un logiciel de sécurité publié crée une attente : quelqu'un le croira entret
 | Lecteurs d'entrées | `fuzz/fuzz_long.sh` relancé après chaque changement d'un lecteur | oui |
 | Ce qui est public (docs, site, présentation, vidéo) | avant chaque version : `revues/outils/chiffres.py` (code 1 au moindre chiffre faux), `revues/outils/verifier_commandes.py` (code 1 si une commande citée n'existe plus, ou une de ses options), `revues/outils/relecture.py` (LanguageTool en local), lychee sur les liens ; méthode dans `revues/2026_12_23_relecture_outillee.md` | oui (23/12) |
 | Versions | aucune sans intégration continue verte, banc vert et skill `publication` | à la phase 6 |
-| Comptes GitHub | double authentification sur les comptes qui poussent ; branche `main` protégée (relecture et intégration continue obligatoires) dès la publication | à vérifier le jour de la publication (ticket #26) |
+| Comptes GitHub | double authentification sur les comptes qui poussent ; branche `main` protégée (relecture et intégration continue obligatoires) dès la publication | à vérifier le jour de la publication |
 | Si le projet s'arrête | archiver le dépôt et l'écrire en tête du README : un outil de sécurité qui a l'air entretenu sans l'être est un piège | règle écrite ici |
 
 ## 4. Le cadre de la publication libre

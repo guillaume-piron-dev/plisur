@@ -1,7 +1,8 @@
 # Paquets de Plisur : `.deb` et `.rpm`
 
 `cargo xtask paquets` construit les deux à partir des mêmes programmes, dans des conteneurs, puis les installe et les
-essaie sur trois systèmes propres : Debian 13, Ubuntu 26.04 et Fedora 43 (17 vérifications chacun, 51 en tout).
+essaie sur trois systèmes propres : Debian 13, Ubuntu 26.04 et Fedora 43 (17 vérifications chacun, 51 en tout). Une fois essayés, ils sont copiés avec leurs empreintes
+(`SHA256SUMS`) dans `target/paquets/` ; la suite est au § 2 du guide de l'administrateur.
 
 ## Debian et Ubuntu
 
@@ -16,7 +17,7 @@ eux-mêmes.
 | `plisur-sftp` (shell de connexion des comptes, D8), `plisur-facteur` | `/usr/libexec/plisur/` |
 | `plisur-facteur.service` + `.timer` (tournée chaque minute, service durci : sans réseau, système en lecture seule, clé passée par `LoadCredential`) | `/usr/lib/systemd/system/` |
 | `plisur-verifier.service` + `.timer` (autocontrôle au démarrage puis chaque heure, doc 10 § 4) | idem |
-| `plisur-conservation.service` + `.timer` (durées de conservation chaque jour, ticket #38 ; sous l'UID du facteur, durci comme la tournée) | idem |
+| `plisur-conservation.service` + `.timer` (durées de conservation chaque jour ; sous l'UID du facteur, durci comme la tournée) | idem |
 | `plisur-journal-copie.service` + `.timer` (chaque heure : les maillons pas encore envoyés vers le syslog local, que le relais syslog porte vers une autre machine ; EXG-17, doc 10 § 4) | idem |
 | `plisur-sshd-compat.service` : instance de la dérogation D9, **livrée désactivée** (`plisur-admin derogation activer`) | idem |
 

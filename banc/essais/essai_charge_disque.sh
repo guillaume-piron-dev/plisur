@@ -1,5 +1,5 @@
 #!/bin/sh
-# Charge et disque plein (ticket #30) dans l'image du banc, sans réseau, avec /srv/plisur sur un tmpfs de 96 Mio
+# Charge et disque plein dans l'image du banc, sans réseau, avec /srv/plisur sur un tmpfs de 96 Mio
 # (posé par `cargo xtask banc`) : 50 dépôts simultanés, puis le disque plein pendant un dépôt et pendant une remise.
 # Prérequis, montés en lecture seule dans /b : plisur-admin, plisur-sftp, plisur-facteur et l'exemple age_essai.
 # Chaque vérification écrit « VERIF <nom> OK|ECHEC <détail> ».

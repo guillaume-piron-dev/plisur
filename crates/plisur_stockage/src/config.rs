@@ -66,7 +66,7 @@ pub fn destinataires_depuis_texte(texte: &str) -> Result<Vec<age::pq::Recipient>
 }
 
 /// Nombre le plus grand de clés de réception par compte. Chaque clé ajoute 1 556 octets à l'en-tête age de chaque
-/// dépôt, et le client refuse un en-tête de plus de 64 Kio (#60) : 32 clés en prennent 50 Ko.
+/// dépôt, et le client refuse un en-tête de plus de 64 Kio : 32 clés en prennent 50 Ko.
 pub const DESTINATAIRES_MAX: usize = 32;
 
 fn destinataires_depuis_lignes(lignes: &[String]) -> Result<Vec<age::pq::Recipient>, ErreurStockage> {
