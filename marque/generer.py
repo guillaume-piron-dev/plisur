@@ -232,7 +232,7 @@ def banniere():
     environ) : aucun texte sous 40 px, pour qu'une capitale couvre au moins 16 minutes d'arc à 30 cm."""
     nom, _ = texte_en_trace("Plisur", INTER_GRAS, 176, 590, 250, espacement=-2)
     sous = []
-    for k, ligne in enumerate(["Le serveur SFTP qui ne", "garde rien en clair."]):
+    for k, ligne in enumerate(["Le serveur SFTP qui", "n'a pas la clé."]):
         tr, lg = texte_en_trace(ligne, INTER_MOYEN, 50, 596, 336 + k * 62)
         assert 596 + lg <= 1240, (ligne, lg)
         sous.append(tr)
@@ -249,7 +249,7 @@ def banniere():
               + "".join(etincelle(x, y, r, LUNE, .5) for x, y, r in
                         [(60, 80, 6), (150, 52, 7), (250, 74, 5), (1180, 80, 6),
                          (1100, 150, 5), (1210, 200, 7), (560, 610, 4), (1240, 610, 5)]))
-    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Plisur, le serveur SFTP qui ne garde rien en clair">
+    return f"""<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640" role="img" aria-label="Plisur, le serveur SFTP qui n'a pas la clé">
 <defs><linearGradient id="bn-fond" x1="0" y1="0" x2="1" y2="1">
 <stop offset="0" stop-color="{NUIT}"/><stop offset=".6" stop-color="#2E1D59"/><stop offset="1" stop-color="#5A3687"/></linearGradient>
 <radialGradient id="bn-lueur" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="{ROSE_AUBE}" stop-opacity=".35"/><stop offset="1" stop-color="{ROSE_AUBE}" stop-opacity="0"/></radialGradient></defs>

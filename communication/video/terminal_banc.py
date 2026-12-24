@@ -1,4 +1,4 @@
-# Image de terminal à partir de lignes de la vraie sortie du banc (poste de développement, 24/12/2026, 211
+# Image de terminal à partir de lignes de la vraie sortie du banc (poste de développement, 24/12/2026, 216
 # vérifications), recopiées dans LIGNES et remises en page : un extrait, pas une capture.
 from PIL import Image, ImageDraw, ImageFont
 MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
@@ -12,8 +12,8 @@ LIGNES = [
     ("OK", "aucune_enveloppe_classique · pas de stanza X25519 seule"),
     ("OK", "clair_jamais_sur_disque · 0 occurrence(s) dans tout le système de fichiers"),
     ("OK", "dechiffrement_identique · le destinataire retrouve le fichier octet pour octet"),
-    ("...", "extrait : 6 des 211 vérifications"),
-    ("", "banc : 211 vérifications réussies, 211 attendues"),
+    ("...", "extrait : 6 des 216 vérifications"),
+    ("", "banc : 216 vérifications réussies, 216 attendues"),
 ]
 def terminal(lignes=LIGNES, largeur=2200, taille=30, n=None, curseur=False,
              entete="banc de test · Debian 13 · OpenSSH 10.0p2 · 24/12/2026", taille_entete=None):

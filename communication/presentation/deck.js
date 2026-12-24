@@ -112,7 +112,7 @@ async function construire() {
   let s = pres.addSlide({ masterName: "COUVERTURE", sectionTitle: "Ouverture" });
   medaillon(s, "heros_carre.png", 7.75, 1.05, 4.9, "heros");
   texte(s, "Plisur", { x: 0.8, y: 1.55, w: 6.4, h: 1.2, fontSize: 66, bold: true, color: C.accent6, fontFace: THEME.headFontFace });
-  texte(s, "Le serveur SFTP qui ne garde rien en clair", { x: 0.8, y: 2.85, w: 6.4, h: 1.0, fontSize: 26, color: C.accent5 });
+  texte(s, "Le serveur SFTP qui n'a pas la clé", { x: 0.8, y: 2.85, w: 6.4, h: 1.0, fontSize: 26, color: C.accent5 });
   texte(s, "Vos partenaires déposent. Seul le destinataire peut lire : piraté, le serveur ne livre rien de déjà déposé.", { x: 0.8, y: 4.0, w: 6.2, h: 1.0, fontSize: 18, color: C.background1 });
   texte(s, "Présentation · logiciel libre · décembre 2026", { x: 0.8, y: 6.55, w: 7, h: 0.4, fontSize: 12, color: MUET_SOMBRE });
   s.addNotes(
@@ -330,9 +330,9 @@ async function construire() {
   s.addText("Ne nous croyez pas : vérifiez", { placeholder: "titre" });
   const [lt, ht] = taillePng(img("terminal_banc.png"));
   const tw = 11.9, th = tw * ht / lt;
-  s.addImage({ path: img("terminal_banc.png"), x: 0.7, y: 1.55, w: tw, h: th, objectName: "sortie_banc", altText: "Sortie réelle du banc de test : 211 vérifications réussies" });
+  s.addImage({ path: img("terminal_banc.png"), x: 0.7, y: 1.55, w: tw, h: th, objectName: "sortie_banc", altText: "Sortie réelle du banc de test : 216 vérifications réussies" });
   texte(s, "Sortie réelle du banc de test, sur le poste de développement, le 24/12/2026 (extrait)", { x: 0.7, y: 1.55 + th + 0.1, w: tw, h: 0.3, fontSize: 12, color: MUET_SOMBRE });
-  const preuves = [["1", "vrai client SSH dépose un vrai fichier"], ["0", "occurrence de son contenu sur tout le disque du serveur"], ["211", "vérifications au banc aujourd'hui, rejouées à chaque modification"]];
+  const preuves = [["1", "vrai client SSH dépose un vrai fichier"], ["0", "occurrence de son contenu sur tout le disque du serveur"], ["216", "vérifications au banc aujourd'hui, rejouées à chaque modification"]];
   preuves.forEach(([n, t], i) => {
     const x = 0.7 + i * 4.05;
     texte(s, n, { x, y: 5.95, w: 1.55, h: 0.85, fontSize: 48, bold: true, color: C.accent4, fontFace: THEME.headFontFace, valign: "middle" });
@@ -371,9 +371,9 @@ async function construire() {
   s = pres.addSlide({ masterName: "CLAIR", sectionTitle: "Libre" });
   s.addText("Où en est Plisur", { placeholder: "titre" });
   const jalons = [
-    ["Fait", "décembre 2026", ["Serveur, administration, remise, accusés signés", "Enfermement par le noyau (Landlock, seccomp)", "Applications Windows, Linux et macOS", "Paquets, image de conteneur, guides", "211 vérifications au banc"], HEX.accent3],
-    ["En cours", "janvier 2027", ["Publication du code et de la première version", "Mise en ligne du site", "Essais d'accessibilité (lecteurs d'écran)"], HEX.accent4],
-    ["Pas encore", "dit honnêtement", ["Aucun audit externe : prévu après la publication", "FileZilla non mesuré", "Aucune version publiée : les sources seulement"], HEX.accent2],
+    ["Fait", "décembre 2026", ["Serveur, administration, remise, accusés signés", "Enfermement par le noyau (Landlock, seccomp)", "Applications Windows, Linux et macOS", "Code et site publics, paquets, conteneur", "216 vérifications au banc"], HEX.accent3],
+    ["En cours", "janvier 2027", ["Première version : la 0.9, candidate", "Clé de signature de l'auteur", "Essais d'accessibilité (lecteurs d'écran)"], HEX.accent4],
+    ["Pas encore", "dit honnêtement", ["Aucun audit externe", "FileZilla non mesuré", "Aucune version publiée : les sources seulement"], HEX.accent2],
   ];
   jalons.forEach(([nom, quand, items, couleur], i) => {
     const x = 0.7 + i * 4.05;
@@ -388,8 +388,8 @@ async function construire() {
   s.addNotes(
     "Je vous dois l'état exact du projet.\n\n" +
     "Fait en décembre : le serveur, l'administration, la remise et les accusés signés, l'enfermement de chaque session par le noyau, les applications du destinataire pour Windows, Linux et macOS, les paquets, l'image de conteneur et les guides de l'administrateur et du partenaire. Deux cent onze vérifications au banc, rejouées à chaque modification.\n\n" +
-    "En cours : la publication du code et de la première version, la mise en ligne du site et les essais avec les lecteurs d'écran.\n\n" +
-    "Et ce qui n'est pas fait, je le dis : aucun audit externe n'a encore eu lieu, il est prévu après la publication ; FileZilla n'est pas mesuré ; aucune version n'est encore publiée, seulement les sources. Les constats des essais sont publiés, défauts compris."
+    "En cours : la première version, une candidate 0.9, la clé qui la signera, et les essais avec les lecteurs d'écran.\n\n" +
+    "Et ce qui n'est pas fait, je le dis : aucun audit externe n'a encore eu lieu ; FileZilla n'est pas mesuré ; aucune version n'est encore publiée, seulement les sources. Les constats des essais sont publiés, défauts compris."
   );
 
   // 13 ---------------------------------------------------------------- conclusion
@@ -403,7 +403,7 @@ async function construire() {
     { text: "Vos retours en ticket public, vos failles en signalement privé", options: { bullet: true } },
   ], { x: 0.8, y: 2.6, w: 6.8, h: 2.0, fontSize: 20, color: C.background1, valign: "top", paraSpaceAfter: 12 });
   texte(s, "Guillaume Piron · Montpellier", { x: 0.8, y: 5.2, w: 6.8, h: 0.5, fontSize: 20, bold: true, color: C.accent5 });
-  texte(s, "Le serveur SFTP qui ne garde rien en clair.", { x: 0.8, y: 5.75, w: 6.8, h: 0.45, fontSize: 16, italic: true, color: MUET_SOMBRE });
+  texte(s, "Le serveur SFTP qui n'a pas la clé.", { x: 0.8, y: 5.75, w: 6.8, h: 0.45, fontSize: 16, italic: true, color: MUET_SOMBRE });
   s.addNotes(
     "Ce que je vous propose est simple : essayez-le. Un serveur d'essai se monte en dix minutes, avec le paquet ou le conteneur. Relancez le banc chez vous, en une commande, et regardez par vous-même que le clair n'est nulle part sur le disque.\n\n" +
     "Et dites-moi ce qui manque : en ticket public pour les questions et les idées, en signalement privé pour une faille.\n\n" +

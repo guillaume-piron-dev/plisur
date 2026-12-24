@@ -80,7 +80,7 @@ def carte_gardien():
     medaillon(im, 820, (W // 2, 520))
     d = ImageDraw.Draw(im)
     d.text((W // 2, 1010), "Plisur", font=police("InterDisplay-Bold.otf", 120), fill=CREME, anchor="mm")
-    d.text((W // 2, 1110), "Le serveur SFTP qui ne garde rien en clair", font=police("Inter-Medium.otf", 42), fill=LAVANDE, anchor="mm")
+    d.text((W // 2, 1110), "Le serveur SFTP qui n'a pas la clé", font=police("Inter-Medium.otf", 42), fill=LAVANDE, anchor="mm")
     pied(d)
     return im
 
@@ -155,7 +155,7 @@ def li_couverture():
     d = ImageDraw.Draw(im)
     d.text((W // 2, 930), "Plisur", font=police("InterDisplay-Bold.otf", 130), fill=CREME, anchor="mm")
     f = police("Inter-Medium.otf", 50)
-    for k, ligne in enumerate(lignes(d, "Le serveur SFTP qui ne garde rien en clair", f, W - 2 * MARGE - 80)):
+    for k, ligne in enumerate(lignes(d, "Le serveur SFTP qui n'a pas la clé", f, W - 2 * MARGE - 80)):
         d.text((W // 2, 1040 + k * 62), ligne, font=f, fill=LAVANDE, anchor="mm")
     pied(d, "1/8 · logiciel libre (AGPL)")
     return im
@@ -216,7 +216,7 @@ def li_preuve():
     im, d, y = page_li(7, "Ne nous croyez pas : vérifiez", 7)
     y = paragraphe(d, (MARGE, y), "Le banc de test dépose un vrai fichier avec un vrai client SSH, puis cherche son contenu "
                    "sur tout le disque du serveur. Il ne le trouve pas.", police(*CORPS_LI), LAVANDE, W - 2 * MARGE) + 70
-    d.text((W // 2, y + 70), "214 sur 214", font=police("InterDisplay-Bold.otf", 120), fill=OR, anchor="mm")
+    d.text((W // 2, y + 70), "216 sur 216", font=police("InterDisplay-Bold.otf", 120), fill=OR, anchor="mm")
     d.text((W // 2, y + 170), "vérifications réussies au banc", font=police(*CORPS_LI), fill=CREME, anchor="mm")
     sous_le_pied(paragraphe(d, (MARGE, y + 280), "Chacun peut le relancer chez soi, sous Linux, Windows ou macOS.",
                             police(*CORPS_LI), LAVANDE, W - 2 * MARGE))

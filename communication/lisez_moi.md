@@ -12,7 +12,7 @@ un « oui » de sa part sur le texte exact.
 | `plisur_video_40s.mp4` | vidéo de 41 s, 1920 × 1080, 30 i/s, son stéréo ; non versionnée (trop lourde pour Git) |
 | `video/montage.py` | toute la vidéo, en 2D, à partir de l'illustration du gardien (`gardien/gardien_rendu.webp`) : la constellation, les fichiers qui entrent dans le fermoir, le problème, le terminal du banc, le nom ; encodage par scène |
 | `video/son.py` | bande son synthétisée : nappe d'accords, clochettes, cliquetis ; aucune musique sous droits |
-| `video/terminal_banc.py` | image du terminal à partir de la vraie sortie du banc (poste de développement, 24/12/2026, commit 311d23b) |
+| `video/terminal_banc.py` | image du terminal à partir de la vraie sortie du banc (poste de développement, 24/12/2026, commit 0c1ab42) |
 | `video/montage_vertical.py` | la même vidéo en vertical (1080 × 1920) pour les Reels et les stories : mêmes scènes, mêmes durées, même son ; le banc réduit au nom de chaque vérification |
 | `promotion/kit.py` | images du kit de lancement : carrousel Instagram 4:5, carrousel LinkedIn de 8 pages au même format, dessiné pour le téléphone (rien sous 36 px) ; les textes qui les accompagnent partent au nom de Guillaume, qui les publie lui-même |
 | `presentation/deck.js` | générateur de la présentation (pptxgenjs) |
@@ -83,8 +83,8 @@ c'est le prix de « seul le destinataire peut lire ».
 lire, le reprendre et le maintenir. La politique de traitement des failles est publiée (`SECURITY.md`), avec ses
 délais. Il n'y a pas de support payant ni de garantie contractuelle : c'est un logiciel libre, il faut le dire.
 
-**« C'est certifié ? Audité ? »** Non, et nous ne le prétendons pas. Aucun audit externe n'a encore eu lieu : il est
-prévu après la publication du code. En attendant, le banc (214 vérifications), le fuzzing et les constats des essais
+**« C'est certifié ? Audité ? »** Non, et nous ne le prétendons pas. Aucun audit externe n'a encore eu lieu.
+En attendant, le banc (216 vérifications), le fuzzing et les constats des essais
 sont publics.
 
 **« Le post-quantique, ce n'est pas prématuré ? »** Un fichier volé aujourd'hui peut être gardé et déchiffré plus
@@ -97,7 +97,7 @@ passent par aucun tiers.
 
 Cinq scènes, 41 s, toutes tirées de l'illustration du gardien (série « Gardien ») : la constellation des partenaires
 s'allume, lien après lien, et des fichiers en partent ; le problème (serveur piraté, fichiers lisibles) ; les fichiers
-entrent dans le fermoir-serrure du gardien et en ressortent chiffrés, en or ; la vraie sortie du banc (214
+entrent dans le fermoir-serrure du gardien et en ressortent chiffrés, en or ; la vraie sortie du banc (216
 vérifications, 24/12/2026) ; le gardien qui se range à gauche, avec le nom, l'accroche, « Post-quantique · Logiciel
 libre (AGPL) · Vérifiable » et la signature. Les titres sont incrustés : elle se comprend sans le
 son, comme la regardent la plupart des gens sur LinkedIn.

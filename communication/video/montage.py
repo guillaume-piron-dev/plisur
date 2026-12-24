@@ -344,7 +344,7 @@ def scene_deux():
     fond = cv2.add(np.full((H, W, 3), NUIT[::-1], np.uint8), degager(etoiles_fond(3), [(t1, 90, y1), (t2, 90, y2)]))
     d0 = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
     for nom in fichiers:
-        assert 40 + d0.textlength(nom, font=mono) + 40 + d0.textlength("en clair", font=mono_b) + 40 <= cw, nom
+        assert 40 + d0.textlength(nom, font=mono) + 40 + d0.textlength("lisible", font=mono_b) + 40 <= cw, nom
 
     def carte(t):
         lu = [(t - 70 - 16 * k) for k in range(len(fichiers))]
@@ -358,7 +358,7 @@ def scene_deux():
                 a = lisse(lu[k] / 8)
                 d.rounded_rectangle((20, y - 14, cw - 20, y + 76), 12, fill=(208, 108, 138, int(70 * a)))
             d.text((40, y), nom, font=mono, fill=CREME)
-            etat = "LU" if lu[k] > 0 else "en clair"
+            etat = "LU" if lu[k] > 0 else "lisible"
             d.text((cw - 40, y), etat, font=mono_b, fill=ROSE if lu[k] > 0 else GRIS, anchor="ra")
         return np.array(im)
 
@@ -424,7 +424,7 @@ def scene_quatre():
     gardees = ("kex_mlkem", "enveloppe_post_quantique", "clair_jamais_sur_disque", "dechiffrement_identique")
     verifs = [(tag, texte.partition(" · ")[0]) for tag, texte in LIGNES if tag == "OK" and texte.partition(" · ")[0] in gardees]
     total = [l for l in LIGNES if l[0] == "" and "réussies" in l[1]][0]
-    sur = total[1].split()[2]  # « banc : 211 vérifications… »
+    sur = total[1].split()[2]  # « banc : 216 vérifications… »
     lignes = [LIGNES[0]] + verifs + [("...", f"extrait : {len(verifs)} des {sur} vérifications"), total]
     entete = "banc de test · Debian 13 · 24/12/2026"
     yt = 60 + titre.shape[0] + 10
@@ -454,7 +454,7 @@ def scene_quatre():
 def scene_cinq(g):
     mot = bloc([("Plisur", ImageFont.truetype(POLICES + "InterDisplay-Bold.otf", 150), CREME, 0)], 900, ombre=False)
     f_accroche = ImageFont.truetype(POLICES + "Inter-Medium.otf", 64)
-    accroche = bloc([("Le serveur SFTP qui", f_accroche, OR, 0), ("ne garde rien en clair.", f_accroche, OR, 0)], 900, ombre=False)
+    accroche = bloc([("Le serveur SFTP qui", f_accroche, OR, 0), ("n'a pas la clé.", f_accroche, OR, 0)], 900, ombre=False)
     preuves = bloc([("Post-quantique, libre", PETIT, LAVANDE, 0), ("et vérifiable.", PETIT, LAVANDE, 0)], 900, ombre=False)
     signe = bloc([("Guillaume Piron", PETIT, GRIS, 0)], 900, ombre=False)
     for b in (accroche, preuves):
