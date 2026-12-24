@@ -61,6 +61,12 @@ MENU = [
     ("securite", "/securite.html", "Sécurité"),
     ("aide", "/aide.html", "Aide"),
 ]
+MENU_EN = [
+    ("security", "/en/security.html", "Security"),
+    ("download", "/en/download.html", "Download and verify"),
+]
+# Les pages anglaises (pages/en/) et la page française qui leur correspond.
+ANGLAIS = {"en/index": "index", "en/download": "telecharger", "en/security": "securite"}
 IMAGES = [
     "communication/gardien/plisur_gardien_nom_clair.png",
     "communication/gardien/plisur_gardien_nom_sombre.png",
@@ -98,10 +104,15 @@ def controler(nom, meta, contenu):
 
 def rendre(nom, meta, contenu, gabarit):
     courant = ' aria-current="page"'
+    anglais = nom.startswith("en/")
     liens = "\n".join(
-        f'<a href="{href}"{courant if cle == meta.get("menu") else ""}>{texte}</a>' for cle, href, texte in MENU
+        f'<a href="{href}"{courant if cle == meta.get("menu") else ""}>{texte}</a>' for cle, href, texte in (MENU_EN if anglais else MENU)
     )
     adresse = "/" if nom == "index" else f"/{nom}.html"
+    francais = ANGLAIS[nom] if anglais else nom
+    paire = next((en for en, fr in ANGLAIS.items() if fr == francais), None)
+    adresse_fr = "/" if francais == "index" else f"/{francais}.html"
+    autre = adresse_fr if anglais else f"/{paire or 'en/index'}.html"
     canonique = ""
     if DOMAINE and nom != "404":
         canonique = (
@@ -111,6 +122,16 @@ def rendre(nom, meta, contenu, gabarit):
             '<meta property="og:image:alt" content="Plisur : une silhouette encapuchonnée devant une serrure éclairée">\n'
             '<meta name="twitter:card" content="summary_large_image">\n'
         )
+        if paire:
+            canonique += (
+                f'<link rel="alternate" hreflang="fr" href="{SITE}{adresse_fr}">\n'
+                f'<link rel="alternate" hreflang="en" href="{SITE}/{paire}.html">\n'
+            )
+        if anglais:
+            canonique = canonique.replace(
+                "Plisur : une silhouette encapuchonnée devant une serrure éclairée",
+                "Plisur: a hooded figure in front of a lit keyhole",
+            )
     if GOOGLE and nom == "index":
         canonique += f'<meta name="google-site-verification" content="{html.escape(GOOGLE, quote=True)}">\n'
     jsonld = ""
@@ -124,6 +145,7 @@ def rendre(nom, meta, contenu, gabarit):
         ("{canonique}", canonique),
         ("{jsonld}", jsonld),
         ("{liens}", liens),
+        ("{autre}", autre),
         ("{contenu}", contenu.strip()),
     ]:
         page = page.replace(cle, valeur)
@@ -172,12 +194,14 @@ def main():
         shutil.rmtree(SORTIE)
     (SORTIE / "images").mkdir(parents=True)
     pages = {}
-    for chemin in sorted((ICI / "pages").glob("*.html")):
-        nom = chemin.stem
+    gabarit_en = (ICI / "gabarit_en.html").read_text(encoding="utf-8")
+    (SORTIE / "en").mkdir()
+    for chemin in sorted((ICI / "pages").rglob("*.html")):
+        nom = chemin.relative_to(ICI / "pages").with_suffix("").as_posix()
         meta, contenu = lire_page(chemin)
         controler(nom, meta, contenu)
         contenu = contenu.replace("{clients}", (ICI / "pages" / "_clients.inc").read_text(encoding="utf-8").strip())
-        pages[nom] = rendre(nom, meta, contenu, gabarit)
+        pages[nom] = rendre(nom, meta, contenu, gabarit_en if nom.startswith("en/") else gabarit)
     for nom, texte in pages.items():
         (SORTIE / f"{nom}.html").write_text(sous_chemin(texte), encoding="utf-8")
     shutil.copy(ICI / "style.css", SORTIE / "style.css")

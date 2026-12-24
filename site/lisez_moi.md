@@ -16,6 +16,10 @@ libre et ne se vend pas (décision du 22/12).
 | Aide | `pages/aide.html` |
 | Mentions légales et confidentialité | `pages/mentions_legales.html` |
 | Page introuvable | `pages/404.html` |
+| En anglais : accueil, sécurité, téléchargement | `pages/en/index.html`, `security.html`, `download.html`, gabarit `gabarit_en.html` |
+
+Une page anglaise nomme sa page française dans `ANGLAIS` (`construire.py`), qui relie les deux (`hreflang`) ; un fait
+changé dans l'une se change dans l'autre. L'essentiel seulement est traduit : les guides et le client restent en français.
 
 Le tableau des clients SFTP mesurés (doc 17) est écrit une fois, dans `pages/_clients.inc`, et repris par deux pages.
 

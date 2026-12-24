@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>{titre}</title>
+<meta name="description" content="{description}">
+{canonique}<link rel="icon" href="/favicon.ico" sizes="any">
+<link rel="apple-touch-icon" href="/images/plisur_gardien_180.png">
+<link rel="stylesheet" href="/style.css">
+<meta property="og:title" content="{titre}">
+<meta property="og:description" content="{description}">
+<meta property="og:type" content="website">
+{jsonld}</head>
+<body>
+<a class="evitement" href="#contenu">Skip to content</a>
+<header class="entete">
+<nav class="nav large" aria-label="Main navigation">
+<a class="nav-logo" href="/en/index.html"><picture><source srcset="/images/plisur_gardien_nom_sombre.png" media="(prefers-color-scheme: dark)"><img src="/images/plisur_gardien_nom_clair.png" alt="Plisur, home" width="127" height="44"></picture></a>
+<div class="nav-liens">
+{liens}
+</div>
+<a class="btn btn-p nav-cta" href="/en/download.html">Download</a>
+<details class="menu">
+<summary class="btn">Menu</summary>
+<div class="menu-panneau">
+{liens}
+<a href="/en/download.html">Download</a>
+</div>
+</details>
+</nav>
+</header>
+<main id="contenu">
+{contenu}
+</main>
+<footer class="pied">
+<div class="large">
+<p>Plisur is free software (GNU AGPL-3.0 or later).</p>
+<a href="https://github.com/{depot}">Source code</a>
+<a href="https://github.com/{depot}/blob/main/CONTRIBUTING.md">Contribute</a>
+<a href="/en/security.html#report">Report a vulnerability</a>
+<a href="/mentions_legales.html" hreflang="fr">Legal notice and privacy (in French)</a>
+<a href="{autre}" lang="fr" hreflang="fr">Français</a>
+<span>This site sets no cookies and loads nothing from other sites.</span>
+</div>
+</footer>
+</body>
+</html>

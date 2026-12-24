@@ -70,7 +70,9 @@ sh publication/verifier_reproductible.sh v0.1.0 <dossier des programmes Linux de
 
 Le script refait deux fois la construction des programmes Linux du commit donné, dans deux conteneurs neufs de
 l'image Rust épinglée (celle du banc), à deux chemins et sous deux utilisateurs différents. Il compare les empreintes
-des deux constructions entre elles, puis à celles des programmes du dossier donné. Les sources entrent par
+des deux constructions entre elles, puis à celles des programmes du dossier donné. Pour une version, ce dossier est
+celui des trois programmes du serveur, sortis du paquet (`dpkg-deb -x plisur_<version>_amd64.deb x`, puis `plisur-sftp`,
+`plisur-facteur` et `plisur-admin` copiés ensemble) ; les clients Linux, compilés sur AlmaLinux 8, n'y sont pas. Les sources entrent par
 `git archive`, et rien n'est monté depuis le poste.
 
 La construction officielle (`cargo xtask paquets`, dans le conteneur sous Windows et macOS, ou sous Linux avec

@@ -1,0 +1,60 @@
+<!--meta {"titre": "Free, post-quantum encrypted SFTP server | Plisur", "description": "Partners upload, only the recipient can read: Plisur encrypts every file as it arrives. Free software, hosted by you.", "menu": ""}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Encrypted, post-quantum, free SFTP server</p>
+<h1>Your partners upload. Only the recipient can read.</h1>
+<p class="chapo">Plisur encrypts every file as it arrives, for its recipient. The server does not have the key: if it is breached, it gives away none of the files already stored.</p>
+<div class="boutons">
+<a class="btn btn-p" href="/en/download.html">Download</a>
+<a class="btn" href="https://github.com/{depot}">Read the code</a>
+</div>
+<p class="discret">Hosted by you · free software (AGPL-3.0) · no online account, no third-party service · the guides and the client are in French for now</p>
+</div>
+<figure class="trajet" aria-label="The path of a file">
+<div class="etape"><strong>The sender</strong><span>WinSCP, an sftp script, the partner's ERP</span></div>
+<div class="fleche" aria-hidden="true">↓ SFTP, ML-KEM key exchange (post-quantum)</div>
+<div class="etape etape-plisur"><strong>The Plisur server</strong><span>encrypts on the fly · holds no decryption key · signs the receipt</span></div>
+<div class="fleche" aria-hidden="true">↓ encrypted file, random name</div>
+<div class="etape"><strong>The recipient</strong><span>decrypts on their own computer, with a key that never leaves it</span></div>
+</figure>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="does">
+<div class="large">
+<h2 id="does">What Plisur does, and what it does not</h2>
+<div class="cartes">
+<div class="carte"><h3>Encrypted on arrival</h3><p>The file is encrypted while it is being received: no plaintext file is written to disk, and a test checks this on every change.</p></div>
+<div class="carte"><h3>No decryption key on the server</h3><p>Only the recipient can open stored files. An attacker already in control of the server could read plain uploads arriving at that time; with the Plisur client, the file leaves the sender's computer already encrypted.</p></div>
+<div class="carte"><h3>Signed receipts</h3><p>Each delivery produces a dated receipt, signed twice (Ed25519 and ML-DSA-65).</p></div>
+<div class="carte"><h3>OpenSSH, and nothing else</h3><p>No web portal and no home-made code exposed to the Internet: the only door is OpenSSH 10. Plisur's code runs after authentication, confined by the kernel (Landlock, seccomp).</p></div>
+<div class="carte"><h3>Ordinary SFTP clients</h3><p>Measured: WinSCP 6.7, OpenSSH 9.2 to 10.4, lftp, rclone 1.76. The OpenSSH 9.5 shipped with Windows, curl and paramiko have no post-quantum key exchange and are refused.</p></div>
+<div class="carte"><h3>What it does not do</h3><p>No public link sharing, no cloud storage, no data collection: this is deliberate.</p></div>
+</div>
+</div>
+</section>
+
+<section class="bloc bloc-fonce" aria-labelledby="proof">
+<div class="large cartes">
+<div class="carte-texte">
+<h2 id="proof">Do not take our word for it: check</h2>
+<p>The code is open. The test bench, which anyone can run, uploads a real file with a real SSH client, then searches the whole disk of the server for its content. It does not find it. The recipient gets it back byte for byte.</p>
+<p><a href="https://github.com/{depot}/blob/main/CONTRIBUTING.md">Run the bench yourself (in French)</a></p>
+</div>
+<pre class="terminal" aria-label="Real extract of the test bench, December 2026" lang="fr"><span class="invite">$ cargo xtask banc</span>
+<span class="ok">VERIF</span> enveloppe_post_quantique OK stanza mlkem768x25519
+<span class="ok">VERIF</span> clair_jamais_sur_disque OK 0 occurrence(s) dans tout le système de fichiers
+<span class="ok">VERIF</span> dechiffrement_identique OK le destinataire retrouve le fichier octet pour octet
+<span class="total">banc : 216 vérifications réussies, 216 attendues</span></pre>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="together">
+<h2 id="together">Work with us</h2>
+<p class="chapo">Plisur is led by one person, written with an AI assistant, and no outside human has reviewed it yet. Before it protects real documents, it needs fresh eyes.</p>
+<div class="cartes">
+<div class="carte"><h3>Review the security</h3><p>Confinement, on-the-fly encryption, OpenSSH configuration, threat model. Vulnerabilities are <a href="/en/security.html#report">reported privately</a>.</p></div>
+<div class="carte"><h3>Try it and break it</h3><p>Other systems, other SFTP clients. <code>cargo xtask verifier</code> runs everything on Linux, Windows or macOS.</p></div>
+<div class="carte"><h3>Say what is missing</h3><p>Issues in English are welcome, and so are translations of the guides.</p></div>
+</div>
+<div class="boutons"><a class="btn btn-p" href="https://github.com/{depot}">The repository on GitHub</a><a class="btn" href="https://github.com/{depot}/blob/main/README.en.md">Overview in English</a></div>
+</section>

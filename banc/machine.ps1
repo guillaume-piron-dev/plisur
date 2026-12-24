@@ -16,6 +16,8 @@ param(
     [string]$Essai = "essai_machine.sh",
     [int]$Attendues = 14,
     [Alias("Fichier")][string]$Ancien = "",
+    # Un .deb ou .rpm donné (téléchargé d'une version, par exemple), au lieu de celui de `cargo xtask paquets`.
+    [string]$Paquet = "",
     # debian ou fedora : groupe d'administration (sudo, wheel) et paquet copié (.deb, .rpm).
     [ValidateSet("debian", "fedora")][string]$Famille = "debian"
 )
@@ -76,6 +78,7 @@ New-Item -ItemType Directory -Force $depot | Out-Null
 docker run --rm -v plisur_xtask_paquets:/p:ro -v plisur_xtask_bin:/b:ro -v "${depot}:/o" debian:13 sh -c "cp /p/$motif /b/age_essai /o/" 2>&1 | Out-Null
 # Comptes Plisur seulement après ssh installer : l'administrateur garde l'accès par le groupe sudo (bloc « Match Group »).
 Distant $ip "grep -qx 'AllowGroups plisur-comptes $admin' /etc/ssh/sshd_config || echo 'AllowGroups plisur-comptes $admin' | sudo tee -a /etc/ssh/sshd_config > /dev/null; sudo usermod -p '*' essai; sudo mkdir -p /p /pa /b /e /r; sudo chown essai /p /pa /b /e /r; rm -f /p/* /pa/* /b/* /e/* /r/*" | Out-Null
+if ($Paquet) { Remove-Item (Join-Path $depot $motif); Copy-Item (Resolve-Path $Paquet) $depot }
 $deb = Get-ChildItem $depot -Filter $motif | Select-Object -First 1
 cmd /c "`"$Ssh\scp.exe`" $o `"$($deb.FullName)`" essai@${ip}:/p/ && `"$Ssh\scp.exe`" $o `"$depot\age_essai`" essai@${ip}:/b/ && `"$Ssh\scp.exe`" $o `"$ici\essais\essai_paquet_systemd.sh`" `"$ici\essais\essai_machine.sh`" `"$ici\essais\essai_mise_a_jour.sh`" `"$ici\essais\essai_machine_ancien.sh`" `"$ici\essais\essai_machine_fedora.sh`" `"$ici\essais\essai_machine_conteneur.sh`" `"$ici\essais\essai_conteneur_preparer.sh`" `"$ici\essais\essai_machine_wayland.sh`" `"$ici\essais\essai_guide_admin.sh`" `"$ici\essais\essai_machine_fedora_port.sh`" `"$ici\..\docs\guides\guide_administrateur.md`" `"$ici\..\docs\guides\guide_partenaire.md`" essai@${ip}:/e/ 2>&1" | Out-Null
 if ($Ancien) { cmd /c "`"$Ssh\scp.exe`" $o `"$Ancien`" essai@${ip}:/pa/ 2>&1" | Out-Null }
