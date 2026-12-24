@@ -45,14 +45,18 @@ de lecture, focus visible au clavier, agrandissement à 200 %.
 
 Une fois le dépôt public (le workflow est sauté avant) :
 
-1. Copier `site/modele_pages.yml` dans `.github/workflows/pages.yml` (il donne lui-même `PLISUR_DEPOT`, le nom du
-   dépôt ; pour construire le site sur un poste : `PLISUR_DEPOT=propriétaire/dépôt python3 site/construire.py`).
+1. Le workflow est `.github/workflows/pages.yml` ; il ne se lance pas tant que `PLISUR_DOMAINE` n'est pas donné. Il
+   donne lui-même `PLISUR_DEPOT`, le nom du dépôt (sur un poste : `PLISUR_DEPOT=propriétaire/dépôt python3
+   site/construire.py`).
 2. Settings → Pages → Source : **GitHub Actions**.
 3. Settings → Secrets and variables → Actions → **Variables** : `PLISUR_DOMAINE` (le domaine, sans `https://`),
-   `PLISUR_EMPREINTE` (empreinte de la clé des versions, affichée par `publication/creer_cle.sh`), `PLISUR_EDITEUR`
-   et `PLISUR_CONTACT` (mentions légales : **à décider par Guillaume**, c'est son nom qui y paraît). Sans elles, le
-   workflow refuse de publier : aucune valeur d'attente ne part en ligne.
-4. Chez le registraire du domaine : les enregistrements que GitHub indique pour Pages (A et AAAA pour le domaine nu,
+   `PLISUR_EDITEUR` et `PLISUR_CONTACT` (mentions légales : **à décider par Guillaume**, c'est son nom qui y paraît).
+   Sans elles, le workflow refuse de publier : aucune valeur d'attente ne part en ligne. Facultatives :
+   `PLISUR_CHEMIN` (sans domaine propre : domaine `compte.github.io`, chemin `/plisur`), `PLISUR_EMPREINTE` (empreinte
+   de la clé des versions, affichée par `publication/creer_cle.sh`, à donner avant la première version) et
+   `PLISUR_GOOGLE` (jeton de Google Search Console).
+   Sous un chemin, le `robots.txt` lu par les moteurs est celui de la racine du domaine : il doit autoriser le chemin.
+4. Avec un domaine propre, chez le registraire du domaine : les enregistrements que GitHub indique pour Pages (A et AAAA pour le domaine nu,
    ou CNAME pour un sous-domaine), puis Settings → Pages → Custom domain, et **Enforce HTTPS**.
 5. Contrôler : `sh site/verifier_tls.sh <domaine>`.
 
