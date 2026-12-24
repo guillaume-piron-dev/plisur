@@ -935,8 +935,30 @@ pub fn fichier_depose(f: &FenetrePlisur, chemin: &Path) {
     }
 }
 
+/// Nombre d'onglets de la fenêtre (`ui/plisur.slint`).
+const ONGLETS: usize = 6;
+
+/// Début (`dernier` faux) ou Fin (vrai) dans la barre d'onglets : autant de flèches qu'il en faut pour aller au bout,
+/// où la barre s'arrête d'elle-même. Le `TabWidget` de Slint garde pour lui l'onglet visé ; passer par ses flèches
+/// déplace ensemble le cadre de focus et ce que lit le lecteur d'écran, et Espace ouvre comme d'habitude. Si le focus
+/// est ailleurs (un bouton), ces flèches n'y font rien.
+fn viser_onglet_du_bout(f: &FenetrePlisur, dernier: bool) {
+    use slint::platform::{Key, WindowEvent};
+    let fleche: slint::SharedString = if dernier { Key::RightArrow } else { Key::LeftArrow }.into();
+    for _ in 1..ONGLETS {
+        // Une erreur ici ne coûte que le déplacement : rien à annoncer.
+        let _ = f.window().dispatch_event_with_result(WindowEvent::KeyPressed { text: fleche.clone() });
+    }
+}
+
 /// Branche les actions de la fenêtre sur la bibliothèque, pour le dossier du client `dossier`.
 pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
+    let faible = f.as_weak();
+    f.on_viser_onglet_du_bout(move |dernier| {
+        if let Some(f) = faible.upgrade() {
+            viser_onglet_du_bout(&f, dernier);
+        }
+    });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
     f.on_creer_identite(move || {

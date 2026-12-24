@@ -685,6 +685,83 @@ fn focus_rendu_au_contact_accuses_au_clavier_et_messages_annonces() {
     }
 }
 
+/// Un caractère tapé au clavier.
+fn taper(f: &FenetrePlisur, c: &str) {
+    f.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: c.into() });
+    f.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: c.into() });
+    slint::platform::update_timers_and_animations();
+}
+
+#[test]
+fn debut_et_fin_dans_la_barre_d_onglets_et_pas_ailleurs() {
+    use slint::platform::{Key, PointerEventButton};
+    let dossier = tempfile::tempdir().unwrap();
+    let f = fenetre(&pleine());
+    plisur_interface::brancher(&f, dossier.path());
+
+    // La barre d'onglets est la première à prendre le focus ; flèche puis Espace le prouve.
+    touche(&f, Key::Tab);
+    touche(&f, Key::RightArrow);
+    touche(&f, Key::Space);
+    assert_eq!(f.get_onglet(), 1, "la barre d'onglets a le focus");
+
+    // Fin et Début visent, comme les flèches ; Espace ouvre.
+    touche(&f, Key::End);
+    assert_eq!(f.get_onglet(), 1, "Fin vise sans ouvrir");
+    touche(&f, Key::Space);
+    assert_eq!(f.get_onglet(), 5, "Fin vise le dernier onglet");
+    touche(&f, Key::Home);
+    touche(&f, Key::Space);
+    assert_eq!(f.get_onglet(), 0, "Début vise le premier onglet");
+    // La flèche repart de l'onglet visé, pas de celui d'avant.
+    touche(&f, Key::End);
+    touche(&f, Key::LeftArrow);
+    touche(&f, Key::Space);
+    assert_eq!(f.get_onglet(), 4, "la flèche repart du dernier onglet");
+
+    // Un champ de saisie garde Début et Fin : le curseur va au bout du texte, l'onglet ne change pas.
+    f.set_onglet(0);
+    f.set_fichier("bc".into());
+    let champ = ElementQuery::from_root(&f)
+        .match_predicate(|e| {
+            e.accessible_role() == Some(AccessibleRole::TextInput) && e.accessible_value().is_some_and(|v| v == "bc")
+        })
+        .find_first()
+        .expect("champ du fichier à envoyer");
+    champ.mock_single_click(PointerEventButton::Left);
+    touche(&f, Key::Home);
+    taper(&f, "a");
+    assert_eq!(f.get_fichier(), "abc", "Début dans le champ");
+    touche(&f, Key::Home);
+    touche(&f, Key::End);
+    taper(&f, "d");
+    assert_eq!((f.get_fichier().as_str(), f.get_onglet()), ("abcd", 0), "Fin dans le champ");
+
+    // Une liste aussi, et l'onglet montré reste le même.
+    f.set_onglet(1);
+    tab_jusqu_a(&f, FenetrePlisur::get_recu_focus, "des reçus");
+    touche(&f, Key::End);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus(), f.get_onglet()), (2, 2, 1), "Fin dans la liste");
+    touche(&f, Key::Home);
+    assert_eq!((f.get_recu_choisi(), f.get_recu_focus(), f.get_onglet()), (0, 0, 1), "Début dans la liste");
+
+    // Sur un bouton (après la liste), Début et Fin ne font rien, comme avant.
+    touche(&f, Key::Tab);
+    assert_eq!(f.get_recu_focus(), -1);
+    touche(&f, Key::End);
+    touche(&f, Key::Home);
+    assert_eq!((f.get_recu_choisi(), f.get_onglet()), (0, 1), "rien ne bouge depuis un bouton");
+    touche(&f, Key::Backtab);
+    assert_eq!(f.get_recu_focus(), 0, "le focus n'a pas quitté le bouton");
+    // C'était bien un bouton : Espace le presse.
+    let presse = std::rc::Rc::new(std::cell::Cell::new(false));
+    let p = presse.clone();
+    f.on_ouvrir_recu(move || p.set(true));
+    touche(&f, Key::Tab);
+    touche(&f, Key::Space);
+    assert!(presse.get(), "le bouton « Ouvrir le fichier » a le focus");
+}
+
 #[test]
 fn fichier_glisse_sur_la_fenetre() {
     let f = fenetre(&prete());
