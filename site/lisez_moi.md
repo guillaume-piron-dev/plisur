@@ -12,6 +12,7 @@ libre et ne se vend pas (décision du 22/12).
 | Migration FTP | `pages/migration_ftp.html` |
 | Sécurité, signalement des failles | `pages/securite.html` |
 | Télécharger et vérifier | `pages/telecharger.html` |
+| Alternatives (MOVEit, SFTPGo, OpenSSH) | `pages/alternatives.html` |
 | Aide | `pages/aide.html` |
 | Mentions légales et confidentialité | `pages/mentions_legales.html` |
 | Page introuvable | `pages/404.html` |
