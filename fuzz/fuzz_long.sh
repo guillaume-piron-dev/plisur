@@ -4,6 +4,8 @@
 # Priorité minimale (nice 19) : sur le poste de Guillaume, 1 processus par cible (CLAUDE.md, charge du poste).
 # Cibles : variable CIBLES (défaut « paquet session lecteurs ») ; le rapport prend alors leur nom en suffixe.
 # Dictionnaire : fuzz/<cible>.dict s'il existe ; graines de « lecteurs » : sh fuzz/graines_lecteurs.sh d'abord.
+# « enveloppe_age » (sh fuzz/graines_enveloppe_age.sh d'abord) : une entrée de plus de 10 secondes est une faute, le
+# temps de lecture fait partie de ce qu'elle vérifie (libFuzzer attend 20 minutes par défaut).
 # Rapport : fuzz/artifacts/nuit_AAAA_MM_JJ/ (ignoré par git) ; un plantage laisse crash-* dans fuzz/artifacts/<cible>/.
 set -eu
 DUREE=${1:-57600}
@@ -28,13 +30,15 @@ for cible in $CIBLES; do
   mkdir -p "fuzz/corpus/$cible"
   DICT=""
   [ -f "fuzz/$cible.dict" ] && DICT="-dict=fuzz/$cible.dict"
-  nice -n 19 cargo +"$NIGHTLY" fuzz run --target-dir "$CIBLE_DIR" "$cible" "fuzz/corpus/$cible" -- $DICT \
+  TEMPS=""
+  [ "$cible" = enveloppe_age ] && TEMPS="-timeout=10"
+  nice -n 19 cargo +"$NIGHTLY" fuzz run --target-dir "$CIBLE_DIR" "$cible" "fuzz/corpus/$cible" -- $DICT $TEMPS \
     -max_total_time="$DUREE" -fork="$FORK" -rss_limit_mb=2048 -print_final_stats=1 \
     > "$RAPPORT/$cible.log" 2>&1 &
 done
 wait || true
 for cible in $CIBLES; do
-  n=$(ls "fuzz/artifacts/$cible" 2>/dev/null | grep -c '^crash-' || true)
+  n=$(ls "fuzz/artifacts/$cible" 2>/dev/null | grep -cE '^(crash|timeout|oom)-' || true)
   echo "$cible plantages=$n" >> "$RAPPORT/etat.txt"
 done
 echo "fin $(date -Iseconds)" >> "$RAPPORT/etat.txt"

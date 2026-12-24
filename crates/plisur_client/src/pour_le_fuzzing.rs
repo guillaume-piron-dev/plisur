@@ -1,11 +1,13 @@
-//! Points d'entrée des cibles `lecteurs` et `agent_ia` (`fuzz/fuzz_targets/`), compilés seulement sous `cargo fuzz`
-//! (`--cfg fuzzing`) : jamais dans le client livré. Chacun lit son entrée sans jamais paniquer ; s'il l'accepte, il
-//! vérifie qu'elle était dans sa seule écriture (réécrite, puis relue, elle redonne la même chose) et panique sinon :
-//! c'est ce que le fuzzing cherche.
+//! Points d'entrée des cibles `lecteurs`, `agent_ia` et `enveloppe_age` (`fuzz/fuzz_targets/`), compilés seulement
+//! sous `cargo fuzz` (`--cfg fuzzing`) et dans les essais : jamais dans le client livré. Chacun lit son entrée sans
+//! jamais paniquer ; s'il l'accepte, il vérifie qu'elle était dans sa seule écriture (réécrite, puis relue, elle
+//! redonne la même chose) et panique sinon : c'est ce que le fuzzing cherche.
 #![allow(clippy::panic, missing_docs)]
 
-use std::io::Cursor;
+use std::cell::Cell;
+use std::io::{Cursor, Read};
 use std::path::{Component, Path};
+use std::sync::OnceLock;
 
 use base64::Engine as _;
 
@@ -13,7 +15,9 @@ use crate::carte::Carte;
 use crate::envoi::{ENTETE_MORCEAU, Etat, MORCEAUX_MAX};
 use crate::historique::{self, Recu};
 use crate::kit::Kit;
-use crate::ouverture::{self, Lu, TAILLE_MAX_ENTETE, TAILLE_MAX_MORCEAU};
+use crate::ouverture::{
+    self, EN_TETE_AGE_LIGNES_MAX, EN_TETE_AGE_MAX, Lu, MAGIE_AGE, TAILLE_MAX_ENTETE, TAILLE_MAX_MORCEAU,
+};
 use crate::ssh::Serveur;
 use crate::{dossier, nom};
 
@@ -264,5 +268,200 @@ pub fn accuse(texte: &str) {
     match Publique::depuis_texte(&p.texte()) {
         Ok(relue) if relue.texte() == p.texte() => {}
         _ => panic!("clé des accusés réécrite relue autrement"),
+    }
+}
+
+/// Ce qu'on peut lire du flux au-delà de `EN_TETE_AGE_MAX` avant de rendre la main : le tampon de lecture (8 Kio), avec
+/// de la marge. Au-delà, l'en-tête n'est plus borné.
+const AVANCE_MAX: usize = 16 * 1024;
+
+/// Clair de l'enveloppe altérée par [`enveloppe_alteree`].
+const CLAIR_D_ESSAI: &[u8] = b"Plisur : clair d'essai de la cible enveloppe_age\n";
+
+/// L'identité d'essai, créée une fois par processus : jamais écrite, ni dans le dépôt ni ailleurs.
+fn identite_d_essai() -> &'static age::pq::Identity {
+    static IDENTITE: OnceLock<age::pq::Identity> = OnceLock::new();
+    IDENTITE.get_or_init(age::pq::Identity::generate)
+}
+
+fn chiffrer_pour_l_essai(clair: &[u8]) -> Vec<u8> {
+    match crate::envoi::chiffrer_pour(&[identite_d_essai().to_public()], clair) {
+        Ok(chiffre) => chiffre,
+        Err(e) => panic!("chiffrement pour l'identité d'essai : {e}"),
+    }
+}
+
+/// Un flux en mémoire qui compte les octets qu'on lui prend.
+struct Compte<'a> {
+    reste: &'a [u8],
+    lus: &'a Cell<usize>,
+}
+
+impl Read for Compte<'_> {
+    fn read(&mut self, tampon: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.reste.read(tampon)?;
+        self.lus.set(self.lus.get().saturating_add(n));
+        Ok(n)
+    }
+}
+
+/// L'en-tête tient-il dans les bornes ? Écrit autrement que `ouverture::fin_en_tete_age`, pour comparer les deux : une
+/// ligne « --- … » terminée, qui n'est pas la première, dans les premiers 64 Kio et les 256 premières lignes.
+fn en_tete_dans_les_bornes(octets: &[u8]) -> bool {
+    octets
+        .get(..EN_TETE_AGE_MAX)
+        .unwrap_or(octets)
+        .split_inclusive(|&o| o == b'\n')
+        .enumerate()
+        .skip(1)
+        .find(|(_, ligne)| ligne.starts_with(b"--- "))
+        .is_some_and(|(rang, ligne)| ligne.ends_with(b"\n") && rang < EN_TETE_AGE_LIGNES_MAX)
+}
+
+/// Une enveloppe age quelconque, ouverte avec l'identité d'essai comme un fichier reçu (cible `enveloppe_age`) : jamais
+/// de panique ; un en-tête hors des bornes est refusé avant d'appeler age, sans rien lire au-delà de 64 Kio ; dans les
+/// bornes, l'en-tête ne fait pas lire plus loin non plus (à un tampon près) ; le clair n'est jamais plus long que
+/// l'entrée. Rend le clair, si l'enveloppe s'ouvre jusqu'au bout.
+pub fn enveloppe(octets: &[u8]) -> Option<Vec<u8>> {
+    let lus = Cell::new(0usize);
+    let flux = Compte { reste: octets, lus: &lus };
+    let ouverte = ouverture::dechiffreur_du_flux(&[identite_d_essai()], flux, &"essai");
+    if !en_tete_dans_les_bornes(octets) {
+        let attendu = if octets.starts_with(MAGIE_AGE) {
+            "essai : en-tête age trop long (plus de 64 Kio ou de 256 lignes) : refusé"
+        } else {
+            "essai : pas un fichier age"
+        };
+        match ouverte {
+            Err(e) if e.to_string() == attendu => {}
+            Err(e) => panic!("en-tête hors bornes refusé pour une autre raison : {e}"),
+            Ok(_) => panic!("en-tête hors bornes accepté"),
+        }
+        if lus.get() > EN_TETE_AGE_MAX {
+            panic!("en-tête hors bornes : {} octets lus avant le refus", lus.get());
+        }
+        return None;
+    }
+    if lus.get() > EN_TETE_AGE_MAX.saturating_add(AVANCE_MAX) {
+        panic!("en-tête dans les bornes, mais {} octets lus avant de rendre la main", lus.get());
+    }
+    let lecteur = match ouverte {
+        Ok(l) => l,
+        Err(e) if e.to_string().contains("trop long") => panic!("en-tête dans les bornes refusé : {e}"),
+        Err(_) => return None,
+    };
+    let mut clair = Vec::new();
+    let max = u64::try_from(octets.len()).unwrap_or(u64::MAX);
+    let fini = lecteur.take(max).read_to_end(&mut clair).is_ok();
+    if clair.len() >= octets.len() {
+        panic!("clair aussi long que l'enveloppe");
+    }
+    fini.then_some(clair)
+}
+
+/// Un clair quelconque, vraiment chiffré pour l'identité d'essai : il s'ouvre à l'identique. Premier octet impair : le
+/// reste est répété jusqu'à dépasser un bloc de 64 Kio, pour que l'enveloppe en compte deux.
+pub fn enveloppe_valide(octets: &[u8]) {
+    let Some((&choix, reste)) = octets.split_first() else { return };
+    let clair: Vec<u8> = if choix % 2 == 1 {
+        reste.iter().copied().cycle().take(reste.len().saturating_add(64 * 1024)).collect()
+    } else {
+        reste.to_vec()
+    };
+    if enveloppe(&chiffrer_pour_l_essai(&clair)).as_ref() != Some(&clair) {
+        panic!("enveloppe valide mal ouverte (clair de {} octets)", clair.len());
+    }
+}
+
+/// Une enveloppe vraiment chiffrée pour l'identité d'essai, puis altérée : deux octets de position, un octet qui
+/// choisit (remplacer, insérer, couper là et finir par autre chose), et les octets à y mettre. Altérée, elle ne s'ouvre
+/// jamais jusqu'au bout. L'enveloppe est faite une fois par processus : une entrée trouvée ici se rejoue avec une autre
+/// identité, pas à l'octet près.
+pub fn enveloppe_alteree(octets: &[u8]) {
+    static ENVELOPPE: OnceLock<Vec<u8>> = OnceLock::new();
+    let vraie = ENVELOPPE.get_or_init(|| chiffrer_pour_l_essai(CLAIR_D_ESSAI));
+    let [p0, p1, choix, reste @ ..] = octets else { return };
+    let position = usize::from(u16::from_le_bytes([*p0, *p1])).min(vraie.len());
+    let (avant, apres) = vraie.split_at(position);
+    let suite = match choix % 3 {
+        0 => apres.get(reste.len()..).unwrap_or_default(),
+        1 => apres,
+        _ => &[],
+    };
+    let alteree = [avant, reste, suite].concat();
+    let ouverte = enveloppe(&alteree);
+    if alteree == *vraie {
+        if ouverte.as_deref() != Some(CLAIR_D_ESSAI) {
+            panic!("enveloppe intacte mal ouverte");
+        }
+    } else if ouverte.is_some() {
+        panic!("enveloppe altérée à l'octet {position} ouverte jusqu'au bout");
+    }
+}
+
+/// Une grande enveloppe tirée d'une petite entrée : le premier octet dit combien des derniers octets forment un motif,
+/// répété jusqu'à trois fois la borne de l'en-tête. libFuzzer s'en tient à de petites entrées : sans cela, il
+/// n'atteindrait jamais les 64 Kio.
+pub fn enveloppe_longue(octets: &[u8]) {
+    let Some((&n, reste)) = octets.split_first() else { return };
+    let (debut, motif) = reste.split_at(reste.len().saturating_sub(usize::from(n)));
+    let mut longue = debut.to_vec();
+    longue.extend(motif.iter().copied().cycle().take(EN_TETE_AGE_MAX.saturating_mul(3)));
+    enveloppe(&longue);
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::arithmetic_side_effects)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn enveloppe_age_exposee_au_fuzzing() {
+        // Vraiment chiffrée pour l'identité d'essai : ouverte à l'identique, avec un bloc puis deux.
+        assert_eq!(enveloppe(&chiffrer_pour_l_essai(b"bonjour")).unwrap(), b"bonjour");
+        enveloppe_valide(b"\0bonjour");
+        enveloppe_valide(b"\x01bonjour");
+        // Intacte (rien d'inséré), puis altérée dans l'en-tête, insérée, coupée : `enveloppe_alteree` panique si elle
+        // s'ouvre.
+        enveloppe_alteree(&[0, 0, 1]);
+        enveloppe_alteree(b"\x30\0\0A!");
+        enveloppe_alteree(b"\xff\xff\x01queue");
+        enveloppe_alteree(b"\x40\0\x02");
+        // Pas pour nous, pas du age, trop de lignes, trop long.
+        let autre = age::pq::Identity::generate().to_public();
+        assert_eq!(enveloppe(&crate::envoi::chiffrer_pour(&[autre], b"x").unwrap()), None);
+        assert_eq!(enveloppe(b"bonjour\n--- pas age\n"), None);
+        enveloppe_longue(b"\x0aage-encryption.org/v1\n-> x\nAAAA\n");
+        enveloppe_longue(b"\x01age-encryption.org/v1\n-> xA");
+    }
+
+    /// Un en-tête auquel il manque quelque chose, puis un grand reste sans fin de ligne : refusé sans lire ce reste
+    /// (`enveloppe` compte les octets lus et panique au-delà d'un tampon après les 64 Kio).
+    #[test]
+    fn en_tete_incomplet_ne_fait_pas_lire_tout_le_fichier() {
+        let court = "A".repeat(42);
+        let long = "A".repeat(44);
+        for mac in ["", "x", court.as_str(), long.as_str()] {
+            for destinataire in ["-> x\n\n", "-> x\nAAAA\n", "-> x\n", ""] {
+                let mut entree = format!("age-encryption.org/v1\n{destinataire}--- {mac}\n").into_bytes();
+                entree.resize(1024 * 1024, b'A');
+                assert_eq!(enveloppe(&entree), None, "{destinataire:?} {mac:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn bornes_de_l_en_tete_au_plus_juste() {
+        // 256 lignes admises, pas 257 ; un en-tête qui finit au 65 536e octet admis, pas au suivant.
+        let lignes = |n: usize| format!("age-encryption.org/v1\n{}--- x\n", "\n".repeat(n)).into_bytes();
+        assert!(en_tete_dans_les_bornes(&lignes(254)));
+        assert!(!en_tete_dans_les_bornes(&lignes(255)));
+        let taille = |n: usize| format!("{}\n--- x\n", "a".repeat(n)).into_bytes();
+        assert_eq!(taille(EN_TETE_AGE_MAX - 7).len(), EN_TETE_AGE_MAX);
+        assert!(en_tete_dans_les_bornes(&taille(EN_TETE_AGE_MAX - 7)));
+        assert!(!en_tete_dans_les_bornes(&taille(EN_TETE_AGE_MAX - 6)));
+        for entree in [lignes(254), lignes(255), taille(EN_TETE_AGE_MAX - 7), taille(EN_TETE_AGE_MAX - 6)] {
+            assert_eq!(enveloppe(&entree), None);
+        }
     }
 }

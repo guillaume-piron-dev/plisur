@@ -94,7 +94,7 @@ flowchart TD
 | [`plisur_facteur`](crates/plisur_facteur) | programme `plisur-facteur` (son propre UID, sans réseau) : remise vers le destinataire, accusé signé, journal chaîné | 43 vérifications avec de vrais UID, dont le cloisonnement par le noyau |
 | [`paquet/`](paquet/lisez_moi.md) | paquets `.deb` (Debian, Ubuntu) et `.rpm` (Fedora) : programmes, minuteries systemd durcies (facteur chaque minute, autocontrôle chaque heure), installation sans toucher OpenSSH, retrait sans perte | 51 vérifications sur Debian 13, Ubuntu 26.04 et Fedora 43 propres (`cargo xtask paquets`), 9 sous systemd, 14 sur une vraie machine Debian 13 (`banc/machine.ps1`) |
 
-**En chiffres :** 336 tests automatisés, rejoués à chaque modification · 211 vérifications de bout en bout dans un
+**En chiffres :** 346 tests automatisés, rejoués à chaque modification · 211 vérifications de bout en bout dans un
 conteneur Debian 13 avec OpenSSH 10.0p2, en local et dans l'intégration continue de ce dépôt ([workflow Banc](../../actions/workflows/banc.yml)) · des
 milliards d'entrées aléatoires envoyées aux lecteurs (fuzzing, en local : [`fuzz/resultats.md`](fuzz/resultats.md)), aucun plantage · `clippy` en mode strict, `cargo-deny`, gitleaks,
 semgrep et trivy à chaque modification.

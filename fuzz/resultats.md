@@ -58,6 +58,11 @@ pas touché aux lecteurs.
   échange de clés, donc sans authentification : ligne de version, paquet SSH non chiffré, `KEXINIT`. Graines :
   `sh fuzz/graines_audit.sh`.
 - `agent_ia` : messages MCP, réponses de l'IA locale, accusés et clé des accusés vus du client.
+- `enveloppe_age` (#2, depuis le 24/12) : l'enveloppe `age` d'un fichier reçu, telle que le client l'ouvre : entrée
+  quelconque, clair vraiment chiffré pour une identité d'essai créée au lancement (rouvert à l'identique), vraie
+  enveloppe altérée (jamais ouverte jusqu'au bout), en-tête au-delà des bornes (refusé avant d'appeler age). La lecture
+  de l'en-tête reste bornée, le clair n'est jamais plus long que l'entrée, et une entrée de plus de 10 secondes est une
+  faute (`-timeout=10`, posé par `fuzz_long.sh`). Graines : `sh fuzz/graines_enveloppe_age.sh`.
 - `admin` (depuis le 23/12) : ce que `plisur-admin` lit de fichiers écrits à la main ou exportés d'ailleurs : export
   d'un annuaire, `derogation.txt`, `revoques.txt`, configuration d'OpenSSH relue, destinataires d'un compte ; et
   l'anonymisation du diagnostic, qui ne doit laisser passer aucun nom de compte. Graines : `sh fuzz/graines_admin.sh`.
@@ -66,7 +71,8 @@ Chaque cible vérifie, en plus de « ne panique pas », qu'une entrée acceptée
 
 ## Rejouer
 
-`sh fuzz/graines_lecteurs.sh`, `sh fuzz/graines_agent_ia.sh`, `sh fuzz/graines_admin.sh` et `sh fuzz/graines_audit.sh` préparent les graines, puis `sh fuzz/fuzz_long.sh`
+`sh fuzz/graines_lecteurs.sh`, `sh fuzz/graines_agent_ia.sh`, `sh fuzz/graines_admin.sh`, `sh fuzz/graines_audit.sh` et
+`sh fuzz/graines_enveloppe_age.sh` préparent les graines, puis `sh fuzz/fuzz_long.sh`
 (chaîne nightly, voir CONTRIBUTING). Les corpus restent sur le poste (`fuzz/corpus/`, hors dépôt).
 
 ## Reste à faire

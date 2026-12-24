@@ -166,7 +166,7 @@ pub const EN_TETE_AGE_MAX: usize = 64 * 1024;
 pub const EN_TETE_AGE_LIGNES_MAX: usize = 256;
 
 /// Début de tout fichier age.
-const MAGIE_AGE: &[u8] = b"age-encryption.org/";
+pub(crate) const MAGIE_AGE: &[u8] = b"age-encryption.org/";
 
 /// Où finit l'en-tête age qui ouvre `debut` (juste après la ligne du MAC, `--- …`), s'il y finit.
 fn fin_en_tete_age(debut: &[u8]) -> Option<usize> {
@@ -176,28 +176,43 @@ fn fin_en_tete_age(debut: &[u8]) -> Option<usize> {
 }
 
 fn dechiffreur(cles: &Cles<'_>, chemin: &Path) -> Result<Box<dyn std::io::Read>, Erreur> {
-    let illisible = |e: std::io::Error| Erreur::new(format!("{} : {e}", chemin.display()));
-    let mut f = std::fs::File::open(chemin).map_err(illisible)?;
+    let f = std::fs::File::open(chemin).map_err(|e| Erreur::new(format!("{} : {e}", chemin.display())))?;
+    dechiffreur_du_flux(cles, f, &chemin.display())
+}
+
+/// Le déchiffreur d'un flux quelconque ; `nom` désigne ce flux dans les messages d'erreur (le chemin du fichier lu).
+/// Séparé de l'ouverture du fichier pour la cible de fuzzing `enveloppe_age`.
+pub(crate) fn dechiffreur_du_flux<'f>(
+    cles: &Cles<'_>,
+    mut flux: impl std::io::Read + 'f,
+    nom: &dyn std::fmt::Display,
+) -> Result<Box<dyn std::io::Read + 'f>, Erreur> {
     // age n'est appelé que si l'en-tête tient entier dans les EN_TETE_AGE_MAX premiers octets (#60).
     let mut debut = Vec::new();
-    (&mut f).take(u64::try_from(EN_TETE_AGE_MAX).unwrap_or(u64::MAX)).read_to_end(&mut debut).map_err(illisible)?;
-    let lignes = fin_en_tete_age(&debut)
+    (&mut flux)
+        .take(u64::try_from(EN_TETE_AGE_MAX).unwrap_or(u64::MAX))
+        .read_to_end(&mut debut)
+        .map_err(|e| Erreur::new(format!("{nom} : {e}")))?;
+    let en_tete = fin_en_tete_age(&debut)
         .and_then(|fin| debut.get(..fin))
-        .map(|en_tete| en_tete.iter().filter(|&&b| b == b'\n').count());
-    if lignes.is_none_or(|n| n > EN_TETE_AGE_LIGNES_MAX) {
+        .filter(|e| e.iter().filter(|&&b| b == b'\n').count() <= EN_TETE_AGE_LIGNES_MAX);
+    let Some(en_tete) = en_tete else {
         return Err(Erreur::new(if debut.starts_with(MAGIE_AGE) {
-            format!("{} : en-tête age trop long (plus de 64 Kio ou de 256 lignes) : refusé", chemin.display())
+            format!("{nom} : en-tête age trop long (plus de 64 Kio ou de 256 lignes) : refusé")
         } else {
-            format!("{} : pas un fichier age", chemin.display())
+            format!("{nom} : pas un fichier age")
         }));
-    }
+    };
+    // L'en-tête seul d'abord, suivi de quoi lire les 16 octets du nonce : s'il lui manque quelque chose, age le refuse
+    // ici. Sur le flux entier, il chercherait la fin de ligne qui manque dans tout le reste du fichier, en mémoire.
+    age::Decryptor::new_buffered(en_tete.chain(&[0u8; 16][..]))
+        .map_err(|_| Erreur::new(format!("{nom} : pas un fichier age")))?;
     // `new_buffered` lit l'en-tête ligne par ligne ; `new` le relisait à chaque octet demandé par l'analyseur.
-    let entree = std::io::BufReader::new(std::io::Cursor::new(debut).chain(f));
-    let d = age::Decryptor::new_buffered(entree)
-        .map_err(|_| Erreur::new(format!("{} : pas un fichier age", chemin.display())))?;
+    let entree = std::io::BufReader::new(std::io::Cursor::new(debut).chain(flux));
+    let d = age::Decryptor::new_buffered(entree).map_err(|_| Erreur::new(format!("{nom} : pas un fichier age")))?;
     d.decrypt(cles.iter().copied())
-        .map(|r| Box::new(r) as Box<dyn std::io::Read>)
-        .map_err(|_| Erreur::new(format!("{} : pas chiffré pour vous", chemin.display())))
+        .map(|r| Box::new(r) as Box<dyn std::io::Read + 'f>)
+        .map_err(|_| Erreur::new(format!("{nom} : pas chiffré pour vous")))
 }
 
 #[cfg(test)]
