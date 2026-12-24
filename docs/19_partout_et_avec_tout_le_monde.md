@@ -124,13 +124,12 @@ Ce qui était prévu (22/12, 9 h 43) :
    là, sinon dit « sauté »). Rien d'autre à installer que Rust.
 2. **`CONTRIBUTING.md` en français et en anglais** : prérequis par système, cloner, vérifier, carte du code, écrire un
    premier test, règles (pas d'`unsafe`, pas de dépendance sans `docs/dependances.md`, commits signés, DCO).
-3. **`README.en.md`** et un guide du développeur (`docs/developpement.md`).
+3. **`README.en.md`** et le guide du développeur, dans `CONTRIBUTING.md`.
 4. **Un devcontainer** : environnement prêt dans VS Code ou Codespaces.
 5. **Le DCO au lieu du CLA** : plus de vente, donc plus de double licence à protéger.
 6. **La preuve** : essai du nouveau venu, dans un conteneur neuf puis sur un Windows neuf, en suivant le guide seul ;
    ensuite, l'intégration continue le refait par la même commande : Linux à chaque push, Windows et macOS à la demande
-   tant que le dépôt est privé (workflows prêts dans `revues/brouillons/modeles_github/workflows/`, à copier dans
-   `.github` par Guillaume).
+   et sur la branche `macos` (`.github/workflows/rust.yml`).
 
 ## 6. Pour qui n'a pas Debian
 

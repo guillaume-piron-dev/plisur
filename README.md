@@ -32,7 +32,7 @@ aide compte :
 - **administrer pour de vrai** : si vous gérez des échanges SFTP avec des partenaires (PME, infogérance), vos retours sur
   les guides ([administrateur](docs/guides/guide_administrateur.md), [partenaire](docs/guides/guide_partenaire.md), [destinataire](docs/guides/guide_destinataire.md))
   valent autant que du code ;
-- **écrire** : traductions, documentation, client macOS.
+- **écrire** : traductions, documentation ;
 - **macOS** : le client se construit et ses tests passent sur un Mac de l'intégration continue (22/12/2026), mais
   personne ici n'a de Mac pour essayer l'application elle-même. Les corrections pour macOS se proposent sur la branche
   `macos` ; elles n'arrivent sur `main` qu'une fois essayées sur un Mac.
@@ -143,8 +143,8 @@ cargo xtask banc        # le banc seul : un conteneur Debian 13 avec OpenSSH 10,
 
 Sous Windows, `banc\banc.ps1` (construire, demarrer, essayer) fait la même chose pas à pas.
 
-Pour un serveur d'essai à garder ouvert et y déposer vous-même : l'image de conteneur, [`conteneur/lisez_moi.md`](conteneur/lisez_moi.md).
-Le banc complet prend une dizaine de minutes.
+Le banc complet prend une dizaine de minutes. Pour garder un serveur d'essai ouvert et y déposer vous-même des
+fichiers, prenez l'image de conteneur : [`conteneur/lisez_moi.md`](conteneur/lisez_moi.md).
 
 En intégration continue, le même banc tourne sous Linux : voir [`.github/workflows/banc.yml`](.github/workflows/banc.yml).
 
@@ -189,7 +189,7 @@ Merci de **ne pas ouvrir de ticket public** pour une vulnérabilité : la marche
 Le code est sous [AGPL-3.0-or-later](LICENSE) ; la bibliothèque du format d'enveloppe sera sous Apache-2.0. Plisur
 n'est pas vendu : aucune licence commerciale (décision du 22/12/2026, [`docs/decisions.md`](docs/decisions.md)). Les contributions sont
 ouvertes, sous le Developer Certificate of Origin (`git commit -s`, [`CONTRIBUTING.md`](CONTRIBUTING.md)).
-Les images du Gardien ([`communication/gardien/`](communication/gardien/lisez_moi.md)) viennent d'un tableau de
+Les images du Gardien ([`communication/gardien/`](communication/gardien/lisez_moi.md)) et celles qui en sont tirées viennent d'un tableau de
 Guillaume Piron et restent à lui : elles ne sont pas sous AGPL.
 
 ## Comment ce projet est fait

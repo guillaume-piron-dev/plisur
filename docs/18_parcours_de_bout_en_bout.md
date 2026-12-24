@@ -68,11 +68,10 @@ Le destinataire sans compte (un cabinet, par exemple) passe par les étapes 1, 2
 1. Pousser le code : il ne contient aucune clé (§ 0).
 2. Créer la clé de signature des versions sur son poste : une commande, `sh publication/creer_cle.sh` sous WSL
    (préparée le 23/12 ; une dizaine de minutes, phrase de passe et sauvegardes comprises).
-3. Pousser l'étiquette `v<version>` : `publication.yml` (modèle dans `revues/brouillons/modeles_github/workflows/`,
-   à copier dans `.github`) construit le `.deb`, le `.rpm`, l'image du serveur, les clients des trois systèmes et la
+3. Pousser l'étiquette `v<version>` : `publication.yml` (à ajouter dans `.github/workflows` avant la première
+   version, phase 6) construit le `.deb`, le `.rpm`, l'image du serveur, les clients des trois systèmes et la
    nomenclature, en essayant paquets et image de bout en bout au passage, atteste la provenance de chaque fichier et
-   crée un brouillon de version. Il ne tourne pas tant que le dépôt est privé (minutes payantes, et attestations
-   réservées aux dépôts publics sur les offres Free, Pro et Team). Les clients Linux sont compilés sur AlmaLinux 8
+   crée un brouillon de version. Les clients Linux sont compilés sur AlmaLinux 8
    (`publication/client_graphique.Dockerfile`) : glibc 2.28 suffit, essayé sur AlmaLinux 8, Ubuntu 20.04 et
    Debian 12 le 23/12 ; sa fenêtre s'ouvre sous Wayland et crée l'identité au clavier (Fedora 44, 8 sur 8). Répété sur
    le poste le 23/12 : image du serveur reconstruite et essayée, fichiers rassemblés comme le fait le workflow,
@@ -104,7 +103,7 @@ Chaque niveau attrape ce que le précédent ne voit pas.
    aucun texte coupé ni débordement relevé. Écarts avec la première maquette,
    à reprendre : navigation en onglets au lieu de la barre latérale ; couleur d'accent de Windows au lieu du violet de
    la maquette (le violet est pris pour les pastilles d'état) ; pas d'export des accusés en PDF signé ; pas de
-   « Tout enregistrer dans… ». **Repris le 23/12 (#13)** : écrans « Envoyés » et « Clé et récupération » ; Reçus en
+   « Tout enregistrer dans… ». **Repris le 23/12** : écrans « Envoyés » et « Clé et récupération » ; Reçus en
    tableau (fichier, expéditeur, reçu le, état « Nouveau / Ouvert ») ; « Ouvrir le fichier », « Afficher dans le
    dossier », « Enregistrer déchiffré dans… » (un champ plutôt qu'une boîte de dialogue, `decisions.md`) ; heures à
    l'heure du poste (« 23/12/2026 15 h 40 »).

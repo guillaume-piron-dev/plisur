@@ -1,4 +1,4 @@
-# Relecture de sécurité indépendante — client Coffre
+# Relecture de sécurité par un agent d'IA séparé : client Coffre
 
 Relu le 23/12/2026, en lecture seule, sur l'état `cbf770c` du dépôt : `crates/coffre_client` (tous les modules et
 les trois binaires `coffre`, `coffre-agent`, `coffre-mcp`), `crates/coffre_dpapi`, `crates/coffre_interface`

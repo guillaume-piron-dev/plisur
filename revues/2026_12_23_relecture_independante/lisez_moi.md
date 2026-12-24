@@ -25,7 +25,8 @@ Table du 23/12/2026. Depuis : serveur M2 corrigé le 24/12 (aucun lien suivi dan
 | Serveur H3 — dépôt terminé balayé au bout d'une heure | corrigé | verrou partagé tenu par la session jusqu'à la remise, balayage seulement sous verrou exclusif ; tests `depot_tenu_par_la_session_porte_un_verrou`, `depot_tenu_par_une_session_jamais_balaye` ; banc 203/203 (chaîne 70) |
 | Serveur M1 — fermeture impossible, sans alerte | corrigé | syslog et alerte avant l'erreur, constat `fermeture_impossible` ; ancien fichier d'essai de `sshd -t` effacé, effacé aussi après un refus ; pas d'arrêt d'OpenSSH (couperait les administrateurs) |
 | Serveur B3 — sessions ouvertes d'un compte révoqué | corrigé | `compte revoquer` coupe les sessions du compte (`pkill -u`) |
-| Serveur M2, M3, B1, B2, B4 à B7 | à faire | |
+| Serveur M2 — liens suivis dans les dossiers des comptes | corrigé (24/12) | `docs/decisions.md` |
+| Serveur M3, B1, B2, B4 à B7 | à faire | |
 | Client H1 — identifiant d'envoi devenu chemin | corrigé | `identifiant_valide` (32 chiffres hexadécimaux) partout où un identifiant nomme un fichier ; marque crue seulement si elle désigne nos propres noms ; tests `identifiants_hostiles_refuses`, `depot_au_nom_hostile_ignore` |
 | Client H2 — fichier reçu entier en mémoire | corrigé | `telecharger_recu` : par blocs de 64 Kio dans un temporaire privé, taille exacte exigée |
 | Client M2 — textes venus d'ailleurs affichés tels quels | corrigé | `nom::affichable` (contrôles et caractères trompeurs neutralisés, 300 caractères) dans le compte rendu et le journal de l'agent ; déposant d'un manifeste du serveur validé comme nom de compte |
@@ -33,7 +34,7 @@ Table du 23/12/2026. Depuis : serveur M2 corrigé le 24/12 (aucun lien suivi dan
 | Textes F1 — « même piraté, rien à livrer » | corrigé | README, accueil, aide (et données structurées), NIS 2, sécurité : la limite du mode A et de root est dite |
 | Textes F3, F4 — compatibilité | corrigé | README et accueil : WinSCP 6.5+, OpenSSH 9+, lftp, rclone 1.76, clé Ed25519 ; curl, paramiko, libssh2 nommés |
 | Textes F2 — exemple de `conservation.txt` refusé | corrigé | commentaires sur leur propre ligne, règle dite |
-| Textes F5, L3 — révocation promise sans commande | corrigé | `coffre-admin compte revoquer | retablir` ; guide § 6 (révoquer, changer une clé) ; banc `compte_revoque_refuse`, `compte_retabli` |
+| Textes F5, L3 — révocation promise sans commande | corrigé | `coffre-admin compte revoquer \| retablir` ; guide § 6 (révoquer, changer une clé) ; banc `compte_revoque_refuse`, `compte_retabli` |
 | Textes L4 — `verifier` avant `ssh installer` coupe les administrateurs | corrigé | code : pas de fermeture tant que la configuration d'OpenSSH n'est pas celle de Coffre ; guide § 8 (`--sans-fermer`) ; conteneur : `ssh installer` d'abord |
 | Textes F9 — ce que prouve l'accusé | corrigé | guide du partenaire § 7 |
 | Textes F10 — ce que vérifie `ssh installer` | corrigé (texte) | guide § 4 : mot de passe verrouillé seulement, clés Ed25519 à vérifier, `PermitRootLogin no` |
