@@ -97,7 +97,8 @@ flowchart TD
 
 **En chiffres :** 410 tests automatisés, rejoués à chaque modification · 216 vérifications de bout en bout dans un
 conteneur Debian 13 avec OpenSSH 10.0p2, en local et dans l'intégration continue de ce dépôt ([workflow Banc](../../actions/workflows/banc.yml)) · des
-milliards d'entrées aléatoires envoyées aux lecteurs (fuzzing, en local : [`fuzz/resultats.md`](fuzz/resultats.md)), aucun plantage · `clippy` en mode strict, `cargo-deny`, gitleaks,
+milliards d'entrées aléatoires envoyées aux lecteurs (fuzzing, en local : [`fuzz/resultats.md`](fuzz/resultats.md)), aucun plantage · les programmes
+du serveur construits par GitHub sont, octet pour octet, ceux reconstruits sur le poste ([`verifier_reproductible.sh`](publication/verifier_reproductible.sh)) · `clippy` en mode strict, `cargo-deny`, gitleaks,
 semgrep et trivy à chaque modification.
 
 <p align="center"><img src="docs/medias/banc_sortie_reelle.png" width="860" alt="Extrait de la sortie du banc de test, remis en page : échange de clés ML-KEM, enveloppe post-quantique, aucun fichier en clair sur disque, déchiffrement identique"></p>

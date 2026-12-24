@@ -84,6 +84,9 @@ La construction officielle (`cargo xtask paquets`, dans le conteneur sous Window
 
 Un octet différent veut dire que le programme publié ne vient pas de ce commit ainsi construit.
 
+Essayé le 24/12/2026 sur les fichiers de la répétition générale : le `.deb` construit par GitHub et la construction
+refaite deux fois sur le poste donnent les mêmes `plisur-sftp`, `plisur-admin` et `plisur-facteur`.
+
 ## Ni clé, ni nom d'essai, ni chemin du poste dans ce qui s'installe
 
 ```sh

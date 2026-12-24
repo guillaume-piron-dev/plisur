@@ -18,12 +18,14 @@ own code runs only after authentication, confined by Landlock and seccomp.
 - Works with ordinary SFTP clients that support post-quantum key exchange (measured: OpenSSH 10, WinSCP 6.7, lftp,
   rclone 1.76, Microsoft's Win32-OpenSSH 10.4).
 
-**Status**: pre-release, no published version, not audited. Plisur is led by a single person and written with an AI
+Website: <https://guillaume-piron-dev.github.io/plisur/en/index.html>
+
+**Status**: pre-release, no published version, not audited. A 0.9 release candidate is being prepared. Plisur is led by a single person and written with an AI
 assistant (Claude, by Anthropic); no outside human has reviewed it yet. Do not use it to protect real documents before the first audited release.
 In plain deposit mode (A), an attacker already in control of the server during an upload can read that upload (threat
 model, doc 03 § 4).
 
-Server: Linux only (`.deb` for Debian 13 and Ubuntu 26.04, `.rpm` for Fedora 43, a container image for every other Linux; static archive planned). Clients for
+Server: Linux only (`.deb` for Debian 13 and Ubuntu 26.04, `.rpm` for Fedora 43, a container image for every other Linux). Clients for
 Windows, Linux and macOS: Windows and Linux tried end to end (the Windows installer on a fresh Windows 11, not yet
 signed), macOS built and tested by the CI on a real Mac on 2026-12-22, but nobody here has a Mac to try the application itself:
 macOS fixes go to the `macos` branch and reach `main` once someone has tried them on a Mac.
