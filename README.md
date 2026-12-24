@@ -123,7 +123,7 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 <p align="center"><sub>Le vrai client Windows, installé à partir du guide seul sur un Windows 11 neuf (Windows Sandbox) : une facture déposée avec WinSCP, reçue et ouverte.</sub></p>
 
 <p align="center"><img src="docs/medias/site_accueil.png" alt="Page d'accueil du site de Plisur"></p>
-<p align="center"><sub>Le site : page d'accueil (<a href="site/lisez_moi.md"><code>site/</code></a>, responsive, sans vente).</sub></p>
+<p align="center"><sub>Le site : page d'accueil (<a href="site/lisez_moi.md"><code>site/</code></a>, responsive, sans vente), pas encore en ligne.</sub></p>
 
 Le parcours de bout en bout (site, téléchargement, installation, premier échange, accusés) est décrit dans
 [`docs/18`](docs/18_parcours_de_bout_en_bout.md) ; il n'y a pas d'espace client à pirater : rien n'est vendu, les
@@ -142,6 +142,9 @@ cargo xtask banc        # le banc seul : un conteneur Debian 13 avec OpenSSH 10,
 ```
 
 Sous Windows, `banc\banc.ps1` (construire, demarrer, essayer) fait la même chose pas à pas.
+
+Pour un serveur d'essai à garder ouvert et y déposer vous-même : l'image de conteneur, [`conteneur/lisez_moi.md`](conteneur/lisez_moi.md).
+Le banc complet prend une dizaine de minutes.
 
 En intégration continue, le même banc tourne sous Linux : voir [`.github/workflows/banc.yml`](.github/workflows/banc.yml).
 
@@ -186,6 +189,8 @@ Merci de **ne pas ouvrir de ticket public** pour une vulnérabilité : la marche
 Le code est sous [AGPL-3.0-or-later](LICENSE) ; la bibliothèque du format d'enveloppe sera sous Apache-2.0. Plisur
 n'est pas vendu : aucune licence commerciale (décision du 22/12/2026, [`docs/decisions.md`](docs/decisions.md)). Les contributions sont
 ouvertes, sous le Developer Certificate of Origin (`git commit -s`, [`CONTRIBUTING.md`](CONTRIBUTING.md)).
+Les images du Gardien ([`communication/gardien/`](communication/gardien/lisez_moi.md)) viennent d'un tableau de
+Guillaume Piron et restent à lui : elles ne sont pas sous AGPL.
 
 ## Comment ce projet est fait
 

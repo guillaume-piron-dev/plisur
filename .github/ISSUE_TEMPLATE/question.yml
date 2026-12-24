@@ -1,0 +1,16 @@
+name: Poser une question
+description: Comment installer, essayer ou comprendre Plisur. Une faille ne se signale jamais ici (voir SECURITY.md).
+labels: ["question"]
+body:
+  - type: textarea
+    id: question
+    attributes:
+      label: La question
+      description: Ce que vous cherchez à faire, ce que vous avez essayé, et ce qui s'est passé.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version ou commit
+      placeholder: "ex. d996518 (git rev-parse --short HEAD)"

@@ -15,6 +15,9 @@ Chaque constat est relu dans le code avant d'être corrigé ; un constat qui ne 
 
 ## Suivi
 
+Table du 23/12/2026. Depuis : serveur M2 corrigé le 24/12 (aucun lien suivi dans les dossiers des comptes,
+`docs/decisions.md`). Les autres lignes « à faire » restent ouvertes.
+
 | Constat | État | Preuve |
 |---|---|---|
 | Serveur H1 — restauration d'une archive retouchée (droits de `/etc`, setuid) | corrigé | `membres_surs` refuse parents, setuid, setgid hors dossiers, sticky, écriture pour tous, clé privée lisible par d'autres ; `--no-overwrite-dir` ; tests unitaires ; banc 201/201 (chaîne 69) |

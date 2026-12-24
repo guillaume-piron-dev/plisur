@@ -1,7 +1,7 @@
 # Marque Plisur — logos, icônes, palette
 
 Jeu de logos créé le 21/12/2026, redessiné le 23/12/2026 en gardien adulte (le premier, plus enfantin, est dans
-l'historique git). Planche de présentation : artifact « Plisur — jeu de logos » sur claude.ai.
+l'historique git).
 
 ## L'idée
 
@@ -22,7 +22,7 @@ l'historique git). Planche de présentation : artifact « Plisur — jeu de logo
 | `svg/plisur_mono_nuit.svg`, `..._blanc.svg` | une seule couleur : impression, gravure, tampon |
 | `svg/plisur_icone_app.svg` | icône d'application (carré arrondi) |
 | `svg/plisur_favicon.svg`, `svg/plisur_favicon_16.svg` | petites tailles (32 px et 16 px) |
-| `svg/plisur_banniere_github.svg` | aperçu social GitHub 1280 × 640 |
+| `svg/plisur_banniere_github.svg` | ancienne bannière 1280 × 640 (logo plat) ; l'aperçu de partage du dépôt est désormais celui du Gardien, `communication/gardien/plisur_partage_1280x640.png` |
 | `png/` | exports PNG de tout ce qui précède, plusieurs tailles |
 | `ico/plisur.ico` | icône Windows (16 à 256 px), intégrée à `plisur-interface.exe` (`crates/plisur_interface/build.rs`) et posée sur le raccourci et dans « Programmes et fonctionnalités » par le MSI |
 | `ico/favicon.ico` | favicon (16, 32, 48 px) |
