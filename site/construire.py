@@ -109,7 +109,7 @@ def rendre(nom, meta, contenu, gabarit):
             f'<link rel="canonical" href="{SITE}{adresse}">\n'
             f'<meta property="og:url" content="{SITE}{adresse}">\n'
             f'<meta property="og:image" content="{SITE}/images/plisur_partage_1280x640.png">\n'
-            '<meta property="og:image:alt" content="Le renard gardien de Plisur">\n'
+            '<meta property="og:image:alt" content="Plisur : une silhouette encapuchonnée devant une serrure éclairée">\n'
             '<meta name="twitter:card" content="summary_large_image">\n'
         )
     if GOOGLE and nom == "index":
