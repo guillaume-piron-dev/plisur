@@ -78,7 +78,8 @@ Un logiciel de sécurité publié crée une attente : quelqu'un le croira entret
   obligations du doc 07.
 - **Nom** : Plisur, choisi le 23/12/2026 après recherche d'antériorité (INPI, bases européenne et internationale, OMPI ; `docs/22_choix_du_nom.md`) ; le dépôt de la marque en classes 9 et 42 revient à Guillaume.
 - **Cryptologie** : la fourniture d'un moyen de chiffrement en France se déclare à l'ANSSI un mois avant (doc 07 § 3 bis).
-  Avant la publication, faire trancher si une publication gratuite sous AGPL en relève (question écrite, doc 21 § 6).
+  Publié gratuitement sous AGPL le 24/12/2026 : la question écrite à l'ANSSI (doc 21 § 6) part avec le lien du dépôt,
+  relue et envoyée par Guillaume ; la déclaration suit sa réponse.
 - **Droits** : le projet appartient à Guillaume Piron (Untelec). Il a été écrit avec Claude, et c'est dit dans le
   README.
 

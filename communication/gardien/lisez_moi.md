@@ -21,7 +21,7 @@ calme, sérieux, discrétion ; pas un jeu, pas un film.
 | Affiches façon film d'animation (« The Garden », « The Garden of Secrets », « Le Gardien… Coming soon ») | non | faux crédits d'affiche (studio, acteurs, réalisateur inventés), autre titre, ton enfantin, imitation d'un style de studio |
 | Feutrine, crochet, aquarelle | non | chaleureuses, mais trop douces pour cette cible ; à garder en réserve pour un message communautaire |
 | Graffiti | non | hors de la cible |
-| « À finir » (La Petite Encrée) | non | une autre marque |
+| « À finir » | non | porte le nom d'une autre marque |
 
 ## Ce qui en est tiré (`python3 serie.py`, reproductible à l'identique : mêmes pixels)
 
