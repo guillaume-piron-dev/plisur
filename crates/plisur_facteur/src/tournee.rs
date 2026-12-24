@@ -213,7 +213,7 @@ pub fn balayer_interrompus(boite: &Path, maintenant: u64) -> Result<Vec<String>,
         let chemin = boite.join(&nom);
         // Un contenu qu'une session tient encore (verrou partagé posé par `plisur_stockage`) n'est jamais balayé, si
         // vieux soit-il : un dépôt complet peut attendre sa remise jusqu'à la fin de la session, sans écriture
-        // (relecture indépendante du 23/12, H3). Le verrou exclusif est gardé pendant l'effacement.
+        // (relecture par IA du 23/12, H3). Le verrou exclusif est gardé pendant l'effacement.
         let _verrou = if partiel {
             let mut options = OpenOptions::new();
             options.read(true);

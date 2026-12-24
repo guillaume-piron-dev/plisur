@@ -375,7 +375,7 @@ fn depot_interrompu_balaye_apres_une_heure_et_rien_d_autre() {
     assert!(std::fs::read("/etc/hostname").is_ok(), "la cible du lien est intacte");
 }
 
-/// Relecture indépendante du 23/12, H3 : un dépôt complet qui attend sa remise depuis des heures (client qui garde la
+/// Relecture par IA du 23/12, H3 : un dépôt complet qui attend sa remise depuis des heures (client qui garde la
 /// session ouverte) est tenu sous verrou partagé par sa session ; il n'est balayé qu'une fois la session partie.
 #[test]
 fn depot_tenu_par_une_session_jamais_balaye() {

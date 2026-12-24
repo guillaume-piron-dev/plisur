@@ -30,7 +30,7 @@ env:
 jobs:
   paquets:
     name: .deb et .rpm sur trois systèmes, puis l'image du serveur
-    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Seulement dans ce dépôt (gratuit pour un dépôt public), pas dans ses copies (forks).
     # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
     if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
     runs-on: ubuntu-latest

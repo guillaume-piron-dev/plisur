@@ -1,7 +1,7 @@
 # Audit de sécurité. Toutes les actions sont épinglées par SHA complet : un tag peut être déplacé, un SHA non.
 # Les résultats ne sont pas envoyés à l'onglet « Code scanning » : chaque outil fait échouer le job s'il trouve
 # quelque chose.
-name: Securite
+name: Sécurité
 on:
   push:
     branches: [main]
@@ -16,7 +16,7 @@ permissions:
 jobs:
   secrets:
     name: Secrets (gitleaks)
-    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Seulement dans ce dépôt (gratuit pour un dépôt public), pas dans ses copies (forks).
     # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
     if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
     runs-on: ubuntu-latest
@@ -38,7 +38,7 @@ jobs:
 
   sast:
     name: Analyse statique (semgrep)
-    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Seulement dans ce dépôt (gratuit pour un dépôt public), pas dans ses copies (forks).
     # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
     if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
     runs-on: ubuntu-latest
@@ -52,7 +52,7 @@ jobs:
 
   dependances:
     name: Dépendances et configuration (trivy)
-    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Seulement dans ce dépôt (gratuit pour un dépôt public), pas dans ses copies (forks).
     # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
     if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
     runs-on: ubuntu-latest
@@ -71,7 +71,7 @@ jobs:
 
   sbom:
     name: SBOM SPDX (syft)
-    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Seulement dans ce dépôt (gratuit pour un dépôt public), pas dans ses copies (forks).
     # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
     if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
     runs-on: ubuntu-latest

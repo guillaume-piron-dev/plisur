@@ -138,7 +138,7 @@ Hors périmètre : OpenSSH lui-même, le noyau, le client graphique (évaluable 
 
 1. **Qui maintient Plisur si son auteur s'arrête ?** Réponse visée : des contributeurs, par la publication du code
    (décision du 23/12) ; un organisme utilisateur peut aussi financer le maintien.
-2. **Qui l'a évalué ?** Aujourd'hui : relecture indépendante par des agents séparés (23/12), banc d'attaque, fuzzing.
+2. **Qui l'a évalué ?** Aujourd'hui : relecture par des agents d'IA séparés (23/12, pas une revue humaine), banc d'attaque, fuzzing.
    Pas d'audit humain externe : à chercher (NLnet, OSTIF, CSPN).
 3. **Que paie-t-on ?** Rien pour le logiciel (AGPL). Un organisme qui le déploie paie, s'il le veut, du service :
    installation, maintien en condition de sécurité, support.

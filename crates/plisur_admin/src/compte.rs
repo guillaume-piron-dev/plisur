@@ -255,7 +255,7 @@ pub fn creer(c: &NouveauCompte, r: &Racines, sys: &mut dyn Systeme) -> Result<Ve
 
 /// Révoque `nom` (ou le rétablit) dans `revoques.txt`, que `ssh installer` traduit en `Match User … RefuseConnection`
 /// (D10) : le compte est refusé dès la connexion suivante, sans rien effacer de ses fichiers ni de ses accusés. Un compte
-/// inconnu n'est pas révoqué (faute de frappe). Rend vrai si la liste a changé (relecture indépendante du 23/12, F5).
+/// inconnu n'est pas révoqué (faute de frappe). Rend vrai si la liste a changé (relecture par IA du 23/12, F5).
 pub fn revoquer(r: &Racines, nom: &str, revoque: bool) -> Result<bool, Erreur> {
     valider_nom(nom)?;
     if revoque && std::fs::symlink_metadata(r.fichier("comptes", nom, ".txt")).is_err() {

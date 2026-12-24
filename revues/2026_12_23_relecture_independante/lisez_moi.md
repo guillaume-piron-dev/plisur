@@ -1,4 +1,7 @@
-# Relecture indépendante du 23/12/2026
+# Relecture par trois agents d'IA séparés, du 23/12/2026
+
+**Ce n'est pas une revue humaine indépendante** : les trois relecteurs sont des agents d'IA (Claude) lancés à part,
+sans accès au travail en cours. Aucun humain extérieur n'a encore relu Plisur.
 
 Demandée par Guillaume (23/12, 7 h 20). Trois relecteurs séparés, qui n'avaient pas vu le travail, ont lu l'état
 `cbf770c` du dépôt en lecture seule : le code du serveur, le code du client, les textes publics. Leurs rapports sont

@@ -1,4 +1,4 @@
-# Relecture indépendante des textes publics de Coffre
+# Relecture des textes publics de Coffre (agent d'IA séparé)
 
 Relecteur : agent séparé, sans accès au travail antérieur. Date : 23/12/2026. Dépôt lu en lecture seule, dans
 l'état `cbf770c` ; aucun fichier du dépôt n'a été modifié, aucun accès au réseau.

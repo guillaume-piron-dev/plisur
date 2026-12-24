@@ -22,7 +22,8 @@ ce temps ; avec le client Plisur (mode B), le fichier part chiffré du poste et 
 
 ## Travailler avec nous
 
-Plisur est écrit par une seule personne, avec un assistant d'IA ([plus bas](#comment-ce-projet-est-fait)). Avant d'en recommander l'usage, il lui faut des regards extérieurs, et toute
+Plisur est mené par une seule personne et écrit avec un assistant d'IA ([plus bas](#comment-ce-projet-est-fait)) ;
+aucun humain extérieur ne l'a encore relu. Avant d'en recommander l'usage, il lui faut des regards extérieurs, et toute
 aide compte :
 
 - **relire la sécurité** : l'enfermement de `plisur-sftp` (Landlock, seccomp), le chiffrement au fil de l'eau, la
@@ -39,7 +40,7 @@ aide compte :
 Comment : les [tickets marqués « aide bienvenue »](../../issues?q=is%3Aopen+label%3A%22aide+bienvenue%22) sont un bon
 point de départ ; `cargo xtask verifier` relance tout chez vous, sur Linux, Windows ou macOS
 ([CONTRIBUTING.md](CONTRIBUTING.md)) ; une faille se signale en privé ([SECURITY.md](SECURITY.md)), jamais par un ticket
-public. Les contributions seront acceptées, à la publication du dépôt, sous le DCO (`git commit -s`).
+public. Les contributions sont ouvertes, sous le DCO (`git commit -s`).
 
 <p align="center"><img src="docs/medias/video_extrait.gif" width="640" alt="Extrait de la vidéo de présentation : des fichiers partent de la constellation des partenaires, entrent dans le fermoir du gardien et en ressortent chiffrés"></p>
 
@@ -94,12 +95,12 @@ flowchart TD
 | [`paquet/`](paquet/lisez_moi.md) | paquets `.deb` (Debian, Ubuntu) et `.rpm` (Fedora) : programmes, minuteries systemd durcies (facteur chaque minute, autocontrôle chaque heure), installation sans toucher OpenSSH, retrait sans perte | 51 vérifications sur Debian 13, Ubuntu 26.04 et Fedora 43 propres (`cargo xtask paquets`), 9 sous systemd, 14 sur une vraie machine Debian 13 (`banc/machine.ps1`) |
 
 **En chiffres :** 336 tests automatisés, rejoués à chaque modification · 211 vérifications de bout en bout dans un
-conteneur Debian 13 avec OpenSSH 10.0p2, en local, et dans l'intégration continue de ce dépôt dès sa publication · plus de 2,6 milliards d'entrées
-aléatoires envoyées aux lecteurs (fuzzing), aucun plantage · `clippy` en mode strict, `cargo-deny`, gitleaks,
+conteneur Debian 13 avec OpenSSH 10.0p2, en local et dans l'intégration continue de ce dépôt ([workflow Banc](../../actions/workflows/banc.yml)) · des
+milliards d'entrées aléatoires envoyées aux lecteurs (fuzzing, en local : [`fuzz/resultats.md`](fuzz/resultats.md)), aucun plantage · `clippy` en mode strict, `cargo-deny`, gitleaks,
 semgrep et trivy à chaque modification.
 
-<p align="center"><img src="docs/medias/banc_sortie_reelle.png" width="860" alt="Sortie réelle du banc de test : échange de clés ML-KEM, enveloppe post-quantique, aucun fichier en clair sur disque, déchiffrement identique"></p>
-<p align="center"><sub>Sortie réelle du banc de test, sur le poste de développement (24/12/2026, extrait).</sub></p>
+<p align="center"><img src="docs/medias/banc_sortie_reelle.png" width="860" alt="Extrait de la sortie du banc de test, remis en page : échange de clés ML-KEM, enveloppe post-quantique, aucun fichier en clair sur disque, déchiffrement identique"></p>
+<p align="center"><sub>Extrait de la sortie du banc de test (poste de développement, 24/12/2026), remis en page ; journal complet : <a href="../../actions/workflows/banc.yml">workflow Banc</a>.</sub></p>
 
 ## Ce qui est prévu
 
@@ -111,7 +112,7 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 | 0. Conception | état de l'art, 17 failles étudiées, modèle de menaces, architecture, 32 exigences, conformité CRA, NIS 2, RGPD | ✅ fait |
 | 1. Serveur minimal | banc ✅, protocole ✅, stockage chiffré ✅, administration ✅, remise et accusés signés ✅, mode B ✅, diagnostic ✅, enfermement Landlock et seccomp ✅, essais de vrais clients ✅ ([tableau](docs/17_compatibilite_clients.md)), paquets et minuteries du facteur ✅ ; reste : FileZilla, à mesurer à l'écran | ✅ fait (23/12) |
 | 2. Client en ligne de commande | clés, contacts vérifiés, envoi, réception, kit de récupération, agent de réception automatique pour les ERP | ✅ fait (22/12) |
-| 3. Client Windows | fenêtre accessible (Envoyer, Reçus, Accusés, Contacts), glisser-déposer, clés protégées par DPAPI, installeur MSI essayé sur un Windows neuf ✅ ; restent : signature de l'installeur (après la première version publique), écarts avec la maquette ([doc 18](docs/18_parcours_de_bout_en_bout.md) § 4) | 🔨 23/12 |
+| 3. Client Windows | fenêtre (Envoyer, Reçus, Accusés, Contacts) utilisable au clavier et au lecteur d'écran, écarts restants dans [#14](../../issues/14), glisser-déposer, clés protégées par DPAPI, installeur MSI essayé sur un Windows neuf ✅ ; restent : signature de l'installeur (après la première version publique), écarts avec la maquette ([doc 18](docs/18_parcours_de_bout_en_bout.md) § 4) | 🔨 23/12 |
 | 4. Durcissement | banc d'attaque rejouant les failles du doc 02 ✅, fuzzing local des lecteurs, chaque nuit ✅, charge et disque plein ✅, sauvegarde et restauration ✅, sonde externe ✅, certificats SSH de courte durée ✅ (option, `plisur-admin autorite`) | ✅ fait (23/12) ; le fuzzing continue chaque nuit |
 | 5. Audit externe et pilote | test d'intrusion par un prestataire indépendant, pilote chez trois structures | printemps 2027 |
 | 6. Première version publique | versions signées, SBOM, dépôt apt signé | juin 2027 |
@@ -183,9 +184,8 @@ Merci de **ne pas ouvrir de ticket public** pour une vulnérabilité : la marche
 ## Licence
 
 Le code est sous [AGPL-3.0-or-later](LICENSE) ; la bibliothèque du format d'enveloppe sera sous Apache-2.0. Plisur
-n'est pas vendu : aucune licence commerciale (décision du 22/12/2026, [`docs/decisions.md`](docs/decisions.md)). Les contributions seront
-acceptées, à la publication du dépôt, sous le Developer Certificate of Origin (`git commit -s`,
-[`CONTRIBUTING.md`](CONTRIBUTING.md)).
+n'est pas vendu : aucune licence commerciale (décision du 22/12/2026, [`docs/decisions.md`](docs/decisions.md)). Les contributions sont
+ouvertes, sous le Developer Certificate of Origin (`git commit -s`, [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 
 ## Comment ce projet est fait
 
@@ -199,7 +199,8 @@ règles sont dans [`CLAUDE.md`](CLAUDE.md) et [`.claude/skills/`](.claude/skills
 Plisur is an SFTP file transfer server for small and mid-sized companies exchanging files with their partners.
 Only OpenSSH 10 faces the Internet; every file is encrypted, as it arrives, to its recipient's post-quantum `age` key
 (ML-KEM-768 + X25519), and the server holds no key able to read it. Status: server, administration, clients and
-packages working, tested end to end against a real OpenSSH 10 and fuzzed; not audited, not production-ready. The design documents are in French.
+packages working, tested end to end against a real OpenSSH 10 and fuzzed; not audited, not production-ready. It is
+led by a single person and written with an AI assistant (Claude, by Anthropic); no outside human has reviewed it yet. The design documents are in French.
 
 ---
 

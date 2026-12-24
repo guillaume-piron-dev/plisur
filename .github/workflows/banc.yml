@@ -6,8 +6,16 @@ name: Banc
 on:
   push:
     branches: [main]
+    paths-ignore: ["**.md", "docs/**", "site/**", "communication/**", "marque/**", "revues/**"]
+  # Une modification de texte seul (documentation, site, communication) ne relance pas dix minutes de banc.
   pull_request:
+    paths-ignore: ["**.md", "docs/**", "site/**", "communication/**", "marque/**", "revues/**"]
   workflow_dispatch:
+
+# Une PR poussée de nouveau annule son banc en cours ; main n'est jamais annulé.
+concurrency:
+  group: banc-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -19,7 +27,7 @@ env:
 jobs:
   banc:
     name: OpenSSH 10 et Plisur, de bout en bout (cargo xtask banc)
-    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Seulement dans ce dépôt (gratuit pour un dépôt public), pas dans ses copies (forks).
     # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
     if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
     runs-on: ubuntu-latest

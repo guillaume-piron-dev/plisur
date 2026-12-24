@@ -989,7 +989,7 @@ fn recharger() -> Result<String, Erreur> {
 
 /// Le fichier d'essai de `sshd -t` est à nous (nom fixe, dans `/etc/ssh`, qui n'appartient qu'à root) : un reste d'une
 /// installation interrompue est effacé, sans quoi toutes les installations suivantes, fermeture comprise, échoueraient
-/// (relecture indépendante du 23/12, M1). Un lien ou un dossier à ce nom n'est pas le nôtre : refusé.
+/// (relecture par IA du 23/12, M1). Un lien ou un dossier à ce nom n'est pas le nôtre : refusé.
 fn effacer_ancien_essai(essai: &Path) -> Result<(), Erreur> {
     match std::fs::symlink_metadata(essai) {
         Err(_) => Ok(()),

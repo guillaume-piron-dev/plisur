@@ -75,7 +75,7 @@ pub fn amorcer_alea() -> Result<(), String> {
 /// EXG-08 : un dépôt simple (mode A) passe en clair dans la mémoire du processus le temps d'être chiffré. Aucun vidage
 /// mémoire (`RLIMIT_CORE` à 0, plafond compris, pour qu'il ne remonte plus) et processus non « dumpable »
 /// (`PR_SET_DUMPABLE` à 0 : pas de vidage même par systemd-coredump, et ni `ptrace` ni `/proc/<pid>/mem` par un autre
-/// processus du même compte). Relecture indépendante du 23/12, F6. La swap reste l'affaire de l'administrateur (guide § 1).
+/// processus du même compte). Relecture par IA du 23/12, F6. La swap reste l'affaire de l'administrateur (guide § 1).
 pub fn sans_vidage() -> Result<(), String> {
     use rustix::process::{DumpableBehavior, Resource, Rlimit, set_dumpable_behavior, setrlimit};
     setrlimit(Resource::Core, Rlimit { current: Some(0), maximum: Some(0) })
