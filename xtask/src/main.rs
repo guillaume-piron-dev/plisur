@@ -81,7 +81,7 @@ const CAPACITES_SERVEUR: [&str; 10] = [
 const DOSSIERS_SERVEUR: [(&str, &str); 4] =
     [("ssh", "/etc/ssh"), ("config", "/etc/plisur"), ("comptes", "/srv/plisur"), ("journal", "/var/lib/plisur")];
 /// Vérifications attendues : sftp, administration, facteur, réseau, noyau sans Landlock.
-const TOTAL_ATTENDU: usize = 214;
+const TOTAL_ATTENDU: usize = 216;
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -199,7 +199,7 @@ fn banc(racine: &Path) -> Result<(), String> {
     let essais = racine.join("banc").join("essais");
     let mut total = essai_sftp(&essais)?;
     for (script, attendues, reseau) in [
-        ("essai_plisur_admin.sh", 40, false),
+        ("essai_plisur_admin.sh", 42, false),
         ("essai_plisur_facteur.sh", 43, false),
         ("essai_client_plisur.sh", 16, false),
         ("essai_mcp.sh", 10, false),

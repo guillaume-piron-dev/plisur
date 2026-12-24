@@ -41,6 +41,8 @@ mod linux {
   plisur-admin compte importer <fichier.csv> [--essai]   (export de l'annuaire : nom;cle_ssh;certificat;reception;destinataires;plisur;taille_max)
   plisur-admin compte lister
   plisur-admin compte quota <nom> <octets>   (plafond de ce qui attend, à l'envoi et à la réception)
+  plisur-admin compte cle-ssh <nom> <fichier> [--ajouter]   (remplace ses clés et coupe ses sessions ; --ajouter : garde les autres)
+  plisur-admin compte destinataires <nom> <fichier>   (remplace ses clés de réception, pour les dépôts suivants)
   plisur-admin relation ajouter|retirer <de> <vers>
   plisur-admin relation lister <de>
   plisur-admin ssh generer|installer [--port <n>] [--groupe-admin <groupe>]
@@ -207,6 +209,30 @@ mod linux {
                 let quota = octets.parse().map_err(|_| Erreur::new("compte quota : nombre d'octets attendu"))?;
                 compte::changer_quota(&racines, nom, quota)?;
                 println!("OK       {nom} : {quota} octets au plus en attente, à l'envoi comme à la réception");
+                Ok(ExitCode::SUCCESS)
+            }
+            ["compte", "cle-ssh", nom, fichier, suite @ ..] if matches!(suite, [] | ["--ajouter"]) => {
+                exiger_root()?;
+                let ajouter = !suite.is_empty();
+                let texte = lire(fichier)?;
+                let nombre = compte::changer_cle_ssh(&racines, nom, &texte, ajouter)?;
+                println!("OK       {nom} : {nombre} clé(s) SSH, dès la connexion suivante");
+                if !ajouter {
+                    // Une session ouverte avec l'ancienne clé ne repasse pas par OpenSSH : elle est coupée.
+                    match verifier::couper_sessions(nom) {
+                        Ok(true) => println!("OK       sessions ouvertes de {nom} coupées"),
+                        Ok(false) => println!("OK       aucune session ouverte de {nom}"),
+                        Err(e) => println!("AVERT    {e}"),
+                    }
+                }
+                Ok(ExitCode::SUCCESS)
+            }
+            ["compte", "destinataires", nom, fichier] => {
+                exiger_root()?;
+                let texte = lire(fichier)?;
+                let nombre = compte::changer_destinataires(&racines, nom, &texte)?;
+                println!("OK       {nom} : {nombre} clé(s) de réception pour les dépôts suivants");
+                println!("À SAVOIR ce qui attend déjà ne s'ouvre qu'avec les anciennes clés (kit de récupération)");
                 Ok(ExitCode::SUCCESS)
             }
             ["relation", "ajouter", de, vers] => {

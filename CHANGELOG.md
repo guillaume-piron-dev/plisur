@@ -11,6 +11,7 @@ Aucune version n'est encore publiée. Le code de `main` se construit et s'essaie
 ### Ajouté
 - Client : de l'installation au premier fichier sans terminal (mise en route guidée, onglet Serveur, relève avec un kit de
   récupération) ; `plisur identite exporter` écrit les deux fichiers à remettre à l'administrateur.
+- Changer les clés d'un compte sans éditeur : `plisur-admin compte cle-ssh` et `compte destinataires` (poste perdu).
 - Un plafond par compte de ce qui attend, à l'envoi et à la réception (`plisur-admin compte quota`, 50 Gio par défaut),
   64 sessions en même temps par compte, et une réserve de place sur la partition.
 

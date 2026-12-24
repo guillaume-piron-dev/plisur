@@ -238,14 +238,19 @@ Rien n'est effacé : ses dépôts déjà remis restent chez leurs destinataires,
 `relation retirer` ne fait qu'empêcher de nouveaux dépôts vers un destinataire : le compte se connecte encore et lit
 `/accuses` et `/recus`. [banc : plisur-admin, révocation, 2 vérifications]
 
-**Changer la clé SSH d'un compte** : pas encore de commande. Révoquez le compte, puis remplacez à la main la clé dans
-`/etc/plisur/cles/<compte>` (une ligne `ssh-ed25519 <clé> plisur:<compte>`, root, 0644) et rétablissez-le. Pour
-**ajouter** une clé (un destinataire qui relève `/recus` avec WinSCP, guide du destinataire § 9), ajoutez une ligne
-au même format à la fin du fichier, avec des fins de ligne Unix. [essayé le 24/12 dans Windows Sandbox : seconde clé
-ajoutée, `/recus` relevé par WinSCP avec elle ; un fichier écrit avec des fins de ligne Windows visait un autre nom
-et la clé était refusée]
-**Changer les clés de réception d'un destinataire** : remplacez `/etc/plisur/destinataires/<compte>.txt` ; les dépôts
-suivants seront chiffrés pour les nouvelles clés, les anciens restent lisibles par les anciennes seulement. Un compte
+**Changer les clés d'un compte** (poste perdu, poste neuf, clé remplacée) :
+
+```sh
+sudo plisur-admin compte cle-ssh cabinet cabinet_ssh.pub              # l'ancienne clé est refusée, ses sessions coupées
+sudo plisur-admin compte destinataires cabinet cabinet_age.pub        # clés de réception des dépôts suivants
+sudo plisur-admin compte cle-ssh cabinet winscp.pub --ajouter         # une clé de plus, les autres restent
+```
+
+Rien ne s'écrit si une clé est refusée. Si le compte avait été révoqué, rétablissez-le ensuite. Les dépôts qui
+attendent déjà ne s'ouvrent qu'avec les anciennes clés de réception : le destinataire les relève avec son kit de
+récupération. Un compte à certificats seulement (« Certificats de courte durée », plus bas) n'a pas de clé SSH à changer. `--ajouter`
+sert au destinataire qui relève aussi `/recus` avec WinSCP (guide du destinataire § 9). [banc : plisur-admin, clés
+remplacées, 2 vérifications] Un compte
 a au plus 32 clés de réception : au-delà, ses dépôts sont refusés, car l'en-tête chiffré dépasserait ce que le client
 accepte d'ouvrir (64 Kio).
 
