@@ -24,7 +24,7 @@ env:
 
 jobs:
   linux:
-    name: Linux — formatage, clippy strict, tests, cargo-deny
+    name: Linux — formatage, clippy strict, tests, cargo-deny, cargo-vet
     # Seulement dans ce dépôt (gratuit pour un dépôt public), pas dans ses copies (forks).
     # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
     if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
@@ -40,8 +40,26 @@ jobs:
           rustup default "$RUST_VERSION"
       - name: cargo-deny (avis de sécurité, licences, sources, doublons)
         run: cargo install cargo-deny --locked --version 0.22.3
+      - name: cargo-vet (chaque dépendance auditée ou inscrite en exemption)
+        run: cargo install cargo-vet --locked --version 0.10.5
       - name: cargo xtask verifier --sans-banc
         run: cargo xtask verifier --sans-banc
+
+  versions_minimales:
+    name: Linux — versions minimales de Rust déclarées (1.89, 1.95)
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaînes Rust minimales
+        run: rustup toolchain install 1.89.0 1.95.0 --profile minimal
+      - name: Tout sauf le client graphique, avec Rust 1.89
+        run: cargo +1.89.0 check --workspace --exclude plisur_interface --locked
+      - name: Client graphique, avec Rust 1.95
+        run: cargo +1.95.0 check -p plisur_interface --locked
 
   autres_systemes:
     name: ${{ matrix.os }} — formatage, clippy strict, tests
