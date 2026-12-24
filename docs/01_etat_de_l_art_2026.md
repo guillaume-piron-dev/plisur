@@ -60,7 +60,7 @@ convient pour le **client** de bureau ; elle ne doit pas porter la partie expos�
 
 | Famille | Exemples | Limite par rapport à notre objectif |
 |---|---|---|
-| MFT d'entreprise | MOVEit, GoAnywhere, Cleo, CrushFTP, Wing FTP, ShareFile | énorme surface (web, consoles, AS2, scripts) ; le serveur voit tout en clair ; historique de failles (doc 02) |
+| MFT d'entreprise | MOVEit, GoAnywhere, Cleo, CrushFTP, Wing FTP, ShareFile | énorme surface (web, consoles, AS2, scripts) ; le serveur peut tout lire (il détient la clé quand il chiffre son disque) ; historique de failles (doc 02) |
 | Serveur SFTP open source | SFTPGo (SFTP, FTPS, HTTPS, WebDAV, interface web) | très complet donc large surface ; avis de sécurité réguliers en 2026 ; le serveur voit les fichiers en clair |
 | OpenSSH + `internal-sftp` + chroot | solution « artisanale » des administrateurs | solide, mais rien pour le chiffrement de bout en bout, ni pour les petites structures sans administrateur |
 | Partage chiffré de bout en bout | Send et dérivés, Lufi, SkySend, sE2EEnd, Tresorit, Proton Drive | navigateur, liens partagés, pas de SFTP, pas de dépôt depuis les outils existants |

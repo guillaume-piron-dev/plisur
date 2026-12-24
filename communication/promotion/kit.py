@@ -99,7 +99,7 @@ def carte_probleme():
         d.text((MARGE + 50, y), an, font=f_an, fill=OR)
         y = paragraphe(d, (MARGE + colonne, y), nom, f_nom, CREME, W - 2 * MARGE - colonne) + 34
     y += 50
-    paragraphe(d, (MARGE, y), "Sur le serveur, les fichiers étaient en clair : ils ont été lus et volés.",
+    paragraphe(d, (MARGE, y), "Le serveur pouvait lire les fichiers qu'il gardait : ils ont été volés.",
                police("InterDisplay-Bold.otf", 56), ROSE, W - 2 * MARGE)
     pied(d)
     return im

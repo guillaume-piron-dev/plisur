@@ -53,7 +53,7 @@ crochets sont pour l'orateur seulement.
 | 1. Plisur | 1 | une phrase : vos partenaires déposent, seul le destinataire peut lire |
 | 2. La vidéo | 1 | l'idée en images ; ne rien dire pendant |
 | 3. La même porte | 2 | ses fichiers arrivent par un serveur ouvert sur Internet, qui les garde |
-| 4. Serveur piraté | 2 | les attaques passent par une faille du logiciel, et les fichiers étaient en clair |
+| 4. Serveur piraté | 2 | les attaques passent par une faille du logiciel, et le serveur pouvait lire les fichiers |
 | 5. Pourquoi maintenant | 2 | NIS 2 (loi Résilience), les attaques, le post-quantique ; jamais « conforme » |
 | 6. Seul le destinataire peut lire | 2 | trois rôles : déposer, chiffrer sans garder de clé, lire sur son poste |
 | 7. Les partenaires | 1,5 | ils ne changent rien |

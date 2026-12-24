@@ -81,7 +81,7 @@ def scene_un(g):
 
 def scene_deux():
     t1 = m.bloc([("Depuis 2023, quatre logiciels de transfert très répandus ont été piratés.", TITRE, CREME, 0)], LARGE)
-    t2 = m.bloc([("Sur le serveur, les fichiers étaient en clair.", TITRE, ROSE, 0)], LARGE)
+    t2 = m.bloc([("Le serveur pouvait lire tous les fichiers.", TITRE, ROSE, 0)], LARGE)
     fond = fond_nuit(3, [(t1, X, 170), (t2, X, 1360)])
     # Noms courts, comme dans la vidéo 16:9 : en 40 px, un nom long ne tient pas dans la carte.
     fichiers = ["facture-12.pdf", "livraisons.csv", "plans-v4.dwg", "paie-nov.xlsx", "commande-193.xml"]

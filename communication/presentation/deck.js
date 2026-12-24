@@ -182,11 +182,11 @@ async function construire() {
   carte(s, 0.7, 4.75, 11.9, 1.6, true);
   texte(s, [
     { text: "À chaque fois, l'attaquant est passé par une faille du logiciel, pas par le chiffrement. ", options: { color: C.background1 } },
-    { text: "Sur le serveur, les fichiers étaient en clair : ils ont été lus et volés.", options: { bold: true, color: C.accent6 } },
+    { text: "Le serveur pouvait lire les fichiers qu'il gardait : ils ont été volés.", options: { bold: true, color: C.accent6 } },
   ], { x: 1.05, y: 4.9, w: 11.2, h: 1.3, fontSize: 20, valign: "middle" });
   s.addNotes(
     "Depuis 2023, quatre logiciels de transfert très répandus ont été attaqués à grande échelle : MOVEit Transfer en 2023, GoAnywhere la même année, la gamme Cleo fin 2024, CrushFTP en 2024 et 2025. Les références CVE sont à l'écran : ce sont des faits publics.\n\n" +
-    "Le point commun : l'attaquant n'a pas cassé le chiffrement. Il est entré par une faille du logiciel, et sur le serveur, les fichiers étaient en clair. Des centaines d'organisations ont vu leurs fichiers lus et volés.\n\n" +
+    "Le point commun : l'attaquant n'a pas cassé le chiffrement. Il est entré par une faille du logiciel, et le serveur pouvait lire les fichiers qu'il gardait, même chiffrés sur son disque, puisqu'il en avait la clé. Des centaines d'organisations ont vu leurs fichiers lus et volés.\n\n" +
     "[Ne pas dénigrer ces éditeurs : tout logiciel peut avoir une faille. La vraie question est ce qu'une faille permet de prendre.]"
   );
 
