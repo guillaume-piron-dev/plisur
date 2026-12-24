@@ -28,6 +28,8 @@ essai : Windows 11 neuf, parcours des guides]
 - **Avant la première version publiée** : aucun fichier à télécharger. Le client se construit depuis le code, avec les
   prérequis de [CONTRIBUTING](../../CONTRIBUTING.md).
 
+Les images de ce guide viennent de la 0.9.0-rc1 construite par GitHub, sur un Windows 11 neuf ; les noms sont des exemples.
+
 Le client range ses données dans le dossier de données de votre compte ; `--dossier <d>` ou la variable
 `PLISUR_DOSSIER` en choisit un autre.
 
@@ -37,6 +39,8 @@ Au premier lancement, la fenêtre vous guide : un bandeau « Mise en route » di
 votre kit, votre serveur), et « Y aller » mène au bon champ. « Plus tard » le cache jusqu'au prochain lancement.
 [test d'écran : `mise_en_route_guidee_au_clavier`]
 
+<img src="images/mise_en_route.png" width="720" alt="La fenêtre au premier lancement : « Mise en route, étape 1 sur 3 : créer votre identité », un champ pour votre nom et le bouton « Créer mon identité ».">
+
 1. **Votre identité** : tapez votre nom, puis « Créer mon identité ». Elle naît sur ce poste : une clé de réception `age`
    post-quantique et une clé de signature (Ed25519 et ML-DSA-65). Sous Windows, ces clés sont protégées par DPAPI. Rien
    n'est créé sur le serveur. Un **kit de récupération** naît avec elle.
@@ -45,6 +49,8 @@ votre kit, votre serveur), et « Y aller » mène au bon champ. « Plus tard » 
 3. **Vérifiez-la** : « Vérifier ce kit » ; le chemin de la copie est déjà rempli.
 4. Rangez-la loin de ce poste : elle est en clair, qui la lit peut ouvrir vos fichiers. Puis « Effacer le kit d'ici »,
    possible une fois une copie vérifiée.
+
+<img src="images/cle_et_recuperation.png" width="720" alt="L'onglet « Clé et récupération » : le nom et l'empreinte de l'identité, l'avis « Le kit est encore sur ce poste », les boutons « Enregistrer une copie », « Effacer le kit d'ici » et « Vérifier ce kit ».">
 
 Au terminal :
 
@@ -99,6 +105,8 @@ plisur serveur choisir sftp.example.fr 22 cabinet SHA256:…
 plisur serveur voir
 plisur diagnostic --reseau
 ```
+
+<img src="images/serveur.png" width="720" alt="L'onglet « Serveur » : « Enregistrer mes clés » pour l'administrateur, puis l'adresse, le port, le compte et l'empreinte du serveur, « Essayer la connexion » et « Enregistrer ce serveur » (valeurs d'exemple).">
 
 Le client n'accepte jamais une clé de serveur « à la première vue » : une empreinte fausse est refusée, avant toute
 authentification. Le message montre alors l'empreinte que ce serveur présente : ne la recopiez pas, demandez la bonne à
@@ -171,7 +179,15 @@ Le même kit rouvre aussi une copie chiffrée gardée ailleurs : `plisur ouvrir 
 
 ## 6. Envoyer à votre tour (mode B)
 
-Le client chiffre et signe le fichier sur votre poste, pour un contact que vous avez vérifié :
+Le client chiffre et signe le fichier sur votre poste, pour un contact que vous avez vérifié.
+
+Dans la fenêtre, onglet **Contacts** : ajoutez la carte qu'il vous a remise, choisissez son nom, comparez le numéro de
+sécurité avec lui de vive voix, tapez celui qu'il vous lit, puis « Marquer vérifié ». Ensuite, onglet **Envoyer** : le
+contact, son compte sur le serveur, le fichier, « Envoyer ».
+
+<img src="images/contacts.png" width="720" alt="L'onglet « Contacts » : à gauche, un contact vérifié et un contact à vérifier ; à droite, le numéro de sécurité à comparer, le champ « numéro qu'il vous lit » et le bouton « Marquer vérifié ».">
+
+Au terminal :
 
 ```sh
 plisur contact ajouter <carte du contact>
