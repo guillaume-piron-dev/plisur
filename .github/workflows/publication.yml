@@ -1,0 +1,199 @@
+# Construit une version (publication/lisez_moi.md) : une étiquette v<version> donne un BROUILLON de version, jamais publié
+# tout seul. À la demande (sans étiquette), tout est construit et vérifié, rien n'est créé : répétition générale.
+# Aucune clé ici : chaque fichier reçoit une attestation de provenance (Sigstore, liée à ce workflow) ; la signature se
+# fait ensuite sur le poste du mainteneur (publication/preparer_version.ps1), qui vérifie d'abord ces attestations.
+# Pas de client macOS tant que personne ne l'a essayé sur un vrai Mac (README).
+# Actions épinglées par SHA complet ; seul le dernier job peut écrire, et il n'exécute aucun code du dépôt.
+name: Publication
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publication-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  RUST_VERSION: "1.99"
+
+jobs:
+  version:
+    name: L'étiquette et le code disent la même version
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: v
+        run: |
+          versions=$(sed -n 's/^version = "\(.*\)"/\1/p' crates/*/Cargo.toml | sort -u)
+          if [ "$(wc -l <<< "$versions")" != 1 ] || ! [[ "$versions" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]]; then
+            echo "::error::les crates n'ont pas une seule version bien formée : $versions"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$versions" ]; then
+            echo "::error::étiquette $GITHUB_REF_NAME, mais le code est en $versions"; exit 1
+          fi
+          echo "version=$versions" >> "$GITHUB_OUTPUT"
+
+  linux:
+    name: Paquets, image du serveur et clients Linux, essayés
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust épinglée
+        run: |
+          rustup toolchain install "$RUST_VERSION" --profile minimal
+          rustup default "$RUST_VERSION"
+      - name: .deb et .rpm, essayés sur trois systèmes
+        run: cargo xtask paquets
+        env:
+          PLISUR_CONTENEUR: "1"
+      - name: Image du serveur et client statique, essayés avec des clients de 2020 à 2026
+        run: cargo xtask conteneur
+        env:
+          PLISUR_CONTENEUR: "1"
+      - name: Clients Linux, compilés sur AlmaLinux 8 (glibc 2.28)
+        run: docker build -f publication/client_graphique.Dockerfile -o type=local,dest=clients .
+      - name: Rassembler
+        run: |
+          mkdir livrables "plisur-clients-$V"
+          cp target/paquets/*.deb target/paquets/*.rpm livrables/
+          # GitHub remplacerait « ~ » (0.9.0~rc1) par un point dans le nom des fichiers ; la version du paquet ne change pas.
+          for f in livrables/*~*; do [ -e "$f" ] && mv -- "$f" "${f//\~/-}"; done
+          docker run --rm --network none -v plisur_xtask_bin:/b:ro --entrypoint cat plisur-serveur:xtask /b/plisur-musl \
+            > "livrables/plisur-$V-linux-x86_64-statique"
+          docker tag plisur-serveur:xtask "plisur-serveur:$V"
+          docker save "plisur-serveur:$V" -o "livrables/plisur-serveur-$V-image.tar"
+          cp clients/plisur* clients/besoins.txt LICENSE "plisur-clients-$V/"
+          chmod 0755 "plisur-clients-$V"/plisur*
+          tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git log -1 --format=%ct)" \
+            -czf "livrables/plisur-clients-$V-linux-x86_64.tar.gz" "plisur-clients-$V"
+          ls -l livrables
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: livrables-linux
+          path: livrables/
+          if-no-files-found: error
+          retention-days: 7
+
+  windows:
+    name: Installeur Windows (MSI)
+    needs: version
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Chaîne Rust et WiX épinglés
+        shell: pwsh
+        run: |
+          rustup toolchain install $env:RUST_VERSION --profile minimal
+          rustup default $env:RUST_VERSION
+          dotnet tool install --global wix --version 5.0.2
+      - name: Programmes et MSI
+        shell: pwsh
+        run: |
+          installeur\windows\construire.ps1 -Version $env:V -Sortie livrables
+          Remove-Item livrables\* -Exclude *.msi
+          Get-ChildItem livrables
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: livrables-windows
+          path: livrables/
+          if-no-files-found: error
+          retention-days: 7
+
+  nomenclature:
+    name: Nomenclature (SBOM SPDX)
+    needs: version
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          format: spdx-json
+          output-file: plisur-${{ needs.version.outputs.version }}.spdx.json
+          upload-artifact: false
+          upload-release-assets: false
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: livrables-nomenclature
+          path: plisur-*.spdx.json
+          if-no-files-found: error
+          retention-days: 7
+
+  controle:
+    name: Ni clé, ni nom d'essai, ni chemin de construction
+    needs: [linux, windows]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: livrables-*
+          path: recus
+          merge-multiple: true
+      - name: verifier_livrables.sh, dans Debian 13
+        run: |
+          docker run --rm -v "$PWD:/src:ro" -v "$PWD/recus:/l:ro" \
+            debian:13@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c sh -c "
+              apt-get -qq update > /dev/null && DEBIAN_FRONTEND=noninteractive apt-get -qq install -y \
+                --no-install-recommends dpkg-dev rpm2cpio cpio msitools binutils unzip xz-utils > /dev/null \
+              && sh /src/publication/verifier_livrables.sh /src /l/*.deb /l/*.rpm /l/*.msi /l/*.tar.gz /l/*.tar /l/*-statique"
+
+  brouillon:
+    name: Attestations et brouillon de version
+    if: ${{ github.ref_type == 'tag' }}
+    needs: [version, linux, windows, nomenclature, controle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      V: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: livrables-*
+          path: livrables
+          merge-multiple: true
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: livrables/*
+      - name: Brouillon, à signer sur le poste du mainteneur avant toute publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CANDIDATE: ${{ contains(github.ref_name, '-rc') && '--prerelease' || '' }}
+        run: |
+          printf '%s\n\n%s\n' \
+            "Version à essayer, avant tout audit : ne lui confiez pas de vrais documents." \
+            "Vérifier avant d'installer : page « Télécharger » du site, ou guide de l'administrateur, § 2." > notes.md
+          # shellcheck disable=SC2086
+          gh release create "v$V" -R "$GITHUB_REPOSITORY" --draft $CANDIDATE --verify-tag \
+            --title "Plisur $V" --notes-file notes.md livrables/*

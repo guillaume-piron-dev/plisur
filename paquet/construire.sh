@@ -6,6 +6,8 @@ ICI=$(cd "$(dirname "$0")" && pwd)
 BIN=$1
 SORTIE=$2
 VERSION=${3:-$(sed -n 's/^version = "\(.*\)"/\1/p' "$ICI/../crates/plisur_admin/Cargo.toml" | head -n 1)}
+# Une version candidate (0.9.0-rc1) passe avant la version finale : « ~ » pour dpkg et rpm.
+VERSION=$(echo "$VERSION" | sed 's/-rc/~rc/')
 for f in plisur-admin plisur-sftp plisur-facteur; do
     [ -x "$BIN/$f" ] || { echo "manque $BIN/$f (compiler en release d'abord)" >&2; exit 1; }
 done

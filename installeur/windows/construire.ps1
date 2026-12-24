@@ -8,6 +8,8 @@ $racine = (Resolve-Path (Join-Path $PSScriptRoot "..\..")).Path
 if ($Version -eq "") {
   $Version = (Select-String -Path (Join-Path $racine "crates\plisur_client\Cargo.toml") -Pattern '^version = "([^"]+)"').Matches[0].Groups[1].Value
 }
+# Windows Installer ne connaît que des nombres : 0.9.0-rc1 s'installe comme 0.9.0, le nom du fichier garde tout.
+$numero = ($Version -split '-')[0]
 $cible = if ($env:CARGO_TARGET_DIR) { $env:CARGO_TARGET_DIR } else { Join-Path $racine "target" }
 if ($Sortie -eq "") { $Sortie = Join-Path $cible "installeur" }
 New-Item -ItemType Directory -Force $Sortie | Out-Null
@@ -35,7 +37,7 @@ try {
   cargo build --release --locked -p plisur_interface -p plisur_client --bins
   if ($LASTEXITCODE -ne 0) { throw "compilation" }
   $msi = Join-Path $Sortie "Plisur-$Version-x64.msi"
-  & $Wix build (Join-Path $PSScriptRoot "plisur.wxs") -arch x64 -d "Version=$Version" -d "Binaires=$(Join-Path $cible 'release')" -d "Racine=$racine" -o $msi
+  & $Wix build (Join-Path $PSScriptRoot "plisur.wxs") -arch x64 -d "Version=$numero" -d "Binaires=$(Join-Path $cible 'release')" -d "Racine=$racine" -o $msi
   if ($LASTEXITCODE -ne 0) { throw "wix build" }
   $h = (Get-FileHash $msi -Algorithm SHA256).Hash.ToLower()
   "$h  $(Split-Path $msi -Leaf)" | Set-Content -Encoding ascii "$msi.sha256"

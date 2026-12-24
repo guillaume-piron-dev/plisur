@@ -1,6 +1,6 @@
 [package]
 name = "plisur_client"
-version = "0.1.0"
+version = "0.9.0-rc1"
 description = "Client Plisur : identité sur le poste (age post-quantique, signature Ed25519 + ML-DSA-65), contacts vérifiés"
 edition.workspace = true
 rust-version.workspace = true

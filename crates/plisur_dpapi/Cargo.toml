@@ -1,6 +1,6 @@
 [package]
 name = "plisur_dpapi"
-version = "0.1.0"
+version = "0.9.0-rc1"
 description = "Protection des secrets du client Plisur par Windows (DPAPI, portée de l'utilisateur)"
 edition.workspace = true
 rust-version.workspace = true
