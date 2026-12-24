@@ -68,11 +68,18 @@ else
   code=1
 fi
 if [ -n "$PUBLIES" ]; then
+  # Seulement ceux qui sont dans le dossier : le paquet d'une version ne porte que les trois programmes du serveur (les
+  # clients Linux livrés sont compilés à part, sur AlmaLinux 8).
+  PRESENTS=""
+  for p in $PROGRAMMES; do [ -f "$PUBLIES/$p" ] && PRESENTS="$PRESENTS $p"; done
+  [ -n "$PRESENTS" ] || { echo "aucun programme de Plisur dans $PUBLIES" >&2; exit 2; }
+  ATTENDUS=$(for p in $PRESENTS; do echo "$UN" | grep "  $p\$"; done)
   # Le sha256sum de Git pour Windows marque d'une étoile un fichier lu en binaire (« empreinte *nom ») : retirée,
   # pour comparer au format de la construction (« empreinte  nom »).
-  ILS=$(cd "$PUBLIES" && sha256sum $PROGRAMMES | sed 's/ \*/  /')
-  if [ "$ILS" = "$UN" ]; then
-    echo "programmes de $PUBLIES : identiques à la construction refaite"
+  # shellcheck disable=SC2086
+  ILS=$(cd "$PUBLIES" && sha256sum $PRESENTS | sed 's/ \*/  /')
+  if [ "$ILS" = "$ATTENDUS" ]; then
+    echo "programmes de $PUBLIES ($(echo "$PRESENTS" | wc -w | tr -d ' ')) : identiques à la construction refaite"
   else
     echo "programmes de $PUBLIES : DIFFÉRENTS de la construction refaite :"
     echo "$ILS"
