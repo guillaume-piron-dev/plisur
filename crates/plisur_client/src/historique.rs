@@ -2,9 +2,10 @@
 //! Rien de secret : date, expéditeur, taille, chemin, et deux marques (déposé sans le client ; arrivé par la dérogation
 //! D9). Le fichier est réécrit d'un coup à chaque ouverture, les 1 000 derniers seulement.
 //!
-//! Une ligne par fichier : `plisur-recu v1 <date> <A|B> <PQ|D9> <taille> <envoi> <expéditeur> <chemin>`, les deux
-//! derniers champs en base64 (URL, sans remplissage) : ni espace ni fin de ligne à échapper. Une ligne illisible est
-//! comptée et sautée, jamais devinée.
+//! Une ligne par fichier : `plisur-recu v2 <date> <A|B> <PQ|D9> <taille> <envoi> <expéditeur> <chemin> <envoyé le>`,
+//! l'expéditeur et le chemin en base64 (URL, sans remplissage) : ni espace ni fin de ligne à échapper. Les lignes `v1`,
+//! d'avant, n'ont pas le dernier champ ; elles se lisent toujours. Une ligne illisible est comptée et sautée, jamais
+//! devinée.
 //!
 //! À côté, `recus_ouverts.txt` : les envois des reçus que l'utilisateur a déjà ouverts, affichés ou enregistrés depuis
 //! la fenêtre (état « Ouvert » de l'écran Reçus ; les autres sont « Nouveau »), une ligne `plisur-ouvert v1 <envoi>`
@@ -25,7 +26,10 @@ use crate::ouverture::{Ouvert, Ouverture};
 pub const FICHIER: &str = "historique_recus.txt";
 /// Entrées gardées au plus.
 pub const GARDEES: usize = 1000;
+/// Historique lu au plus : 16 Mio, bien plus que [`GARDEES`] lignes aux chemins les plus longs (4 Kio, en base64).
+const TAILLE_MAX: u64 = 1 << 24;
 const ENTETE: &str = "plisur-recu v1";
+const ENTETE_V2: &str = "plisur-recu v2";
 /// Fichier des reçus déjà ouverts depuis la fenêtre, dans le dossier du client.
 pub const FICHIER_OUVERTS: &str = "recus_ouverts.txt";
 const ENTETE_OUVERT: &str = "plisur-ouvert v1";
@@ -52,6 +56,8 @@ pub struct Recu {
     pub mode_a: bool,
     /// Au moins une partie est arrivée par la dérogation D9, sans échange de clés post-quantique.
     pub classique: bool,
+    /// Quand il a été envoyé ou déposé, si on le sait (secondes depuis 1970, UTC).
+    pub envoye_le: Option<u64>,
 }
 
 impl Recu {
@@ -65,12 +71,14 @@ impl Recu {
             envoi: o.envoi.clone(),
             mode_a: o.mode_a,
             classique: o.classique,
+            envoye_le: o.envoye_le,
         }
     }
 
     pub(crate) fn ligne(&self) -> String {
         format!(
-            "{ENTETE} {} {} {} {} {} {} {}\n",
+            "{} {} {} {} {} {} {} {}{}\n",
+            if self.envoye_le.is_some() { ENTETE_V2 } else { ENTETE },
             self.le,
             if self.mode_a { "A" } else { "B" },
             if self.classique { "D9" } else { "PQ" },
@@ -78,11 +86,18 @@ impl Recu {
             self.envoi,
             URL_SAFE_NO_PAD.encode(self.de.as_bytes()),
             URL_SAFE_NO_PAD.encode(self.chemin.to_string_lossy().as_bytes()),
+            self.envoye_le.map(|e| format!(" {e}")).unwrap_or_default(),
         )
     }
 
     pub(crate) fn depuis_ligne(ligne: &str) -> Option<Recu> {
-        let reste = ligne.strip_prefix(ENTETE)?.strip_prefix(' ')?;
+        let (reste, envoye_le) = match ligne.strip_prefix(ENTETE_V2) {
+            Some(r) => {
+                let (r, envoye) = r.strip_prefix(' ')?.rsplit_once(' ')?;
+                (r, Some(chiffres(envoye)?))
+            }
+            None => (ligne.strip_prefix(ENTETE)?.strip_prefix(' ')?, None),
+        };
         let champs: Vec<&str> = reste.split(' ').collect();
         let [le, mode, transport, taille, envoi, de, chemin] = champs.as_slice() else { return None };
         let texte = |b64: &str| String::from_utf8(URL_SAFE_NO_PAD.decode(b64).ok()?).ok();
@@ -102,6 +117,7 @@ impl Recu {
             envoi: envoi_valide(envoi).then(|| (*envoi).to_owned())?,
             de: texte(de).filter(|d| !d.is_empty() && !d.chars().any(char::is_control))?,
             chemin: PathBuf::from(texte(chemin).filter(|c| !c.is_empty() && !c.chars().any(char::is_control))?),
+            envoye_le,
         };
         // Une seule écriture par contenu.
         (recu.ligne().strip_suffix('\n') == Some(ligne)).then_some(recu)
@@ -129,7 +145,7 @@ pub fn lire(dossier_client: &Path) -> Result<Historique, Erreur> {
     if std::fs::symlink_metadata(&f).is_err() {
         return Ok(Historique::default());
     }
-    Ok(depuis_texte(&dossier::lire_au_plus(&f, 1 << 22)?))
+    Ok(depuis_texte(&dossier::lire_au_plus(&f, TAILLE_MAX)?))
 }
 
 /// Relit le texte de l'historique : une ligne par reçu ; une ligne illisible est comptée et sautée, jamais devinée.
@@ -158,7 +174,7 @@ pub fn noter(dossier_client: &Path, nouveaux: &[Recu]) -> Result<(), Erreur> {
 }
 
 /// Note les fichiers d'une ouverture, par le serveur ou depuis un dossier (clé USB, partage), datés de maintenant :
-/// l'écran Reçus les montre de la même façon, bandeau D9 compris (#46).
+/// l'écran Reçus les montre de la même façon, bandeau D9 compris.
 pub fn noter_ouverture(dossier_client: &Path, ouverture: &Ouverture) -> Result<(), Erreur> {
     let le = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let recus: Vec<Recu> = ouverture.ouverts.iter().map(|o| Recu::de_l_ouvert(o, le)).collect();
@@ -225,6 +241,7 @@ mod tests {
             envoi: format!("{i:032x}"),
             mode_a: i.is_multiple_of(2),
             classique,
+            envoye_le: i.is_multiple_of(3).then_some(1_765_000_000 + i),
         }
     }
 
@@ -239,6 +256,9 @@ mod tests {
             fichiers: Vec::new(),
             mode_a: false,
             classique: true,
+            envoye_le: Some(1_765_000_000),
+            origine: crate::ouverture::Origine::Serveur,
+            deja_ouvert_le: None,
         };
         noter_ouverture(d.path(), &Ouverture::default()).unwrap();
         assert!(!d.path().join(FICHIER).exists(), "rien d'ouvert : rien d'écrit");

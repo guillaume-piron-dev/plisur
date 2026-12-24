@@ -82,17 +82,31 @@ pub fn diagnostiquer(dossier: &Path, reseau: bool) -> Vec<Ligne> {
         "fichier réservé à l'utilisateur (0600)"
     };
     l.push(ligne(Niveau::Ok, "identité", format!("« {} », lisible, {protection}", identite.nom())));
+    let mut kit_verifie = None;
     match identite.carte() {
-        Ok(c) => l.push(ligne(Niveau::Ok, "carte", format!("empreinte {}", c.chiffres()))),
+        Ok(c) => {
+            kit_verifie = crate::kit::copie_verifiee_le(dossier, &crate::envoi::hex(&c.empreinte()));
+            l.push(ligne(Niveau::Ok, "carte", format!("empreinte {}", c.chiffres())));
+        }
         Err(e) => l.push(ligne(Niveau::Echec, "carte", e.to_string())),
     }
     if std::fs::symlink_metadata(dossier.join(crate::kit::FICHIER)).is_ok() {
         l.push(ligne(
             Niveau::Avert,
             "kit",
-            "le kit de récupération est encore sur ce poste : imprimez-le, rangez-le à part, puis effacez ce fichier",
+            "le kit de récupération est encore sur ce poste : mettez-en une copie à part (plisur kit enregistrer), \
+             vérifiez-la, puis plisur kit effacer",
         ));
     }
+    l.push(match kit_verifie {
+        Some(le) => ligne(Niveau::Ok, "kit", format!("copie vérifiée le {}", crate::date::iso_utc(le))),
+        None => ligne(
+            Niveau::Avert,
+            "kit",
+            "aucune copie du kit vérifiée depuis ce poste (plisur kit verifier <fichier>). Sans kit, perdre ce poste, \
+             c'est perdre vos fichiers ; un kit perdu ne se refait pas : il faut une identité neuve",
+        ),
+    });
     if std::fs::symlink_metadata(dossier.join(crate::ssh::FICHIER_CLE_SSH)).is_ok() {
         match crate::ssh::cle_ssh(dossier, identite.nom()) {
             Ok(_) => l.push(ligne(Niveau::Ok, "clé SSH", "présente et lisible")),
@@ -127,9 +141,13 @@ pub fn diagnostiquer(dossier: &Path, reseau: bool) -> Vec<Ligne> {
         Err(e) => l.push(ligne(Niveau::Echec, "contacts", e.to_string())),
     }
     match crate::envoi::Envoi::en_cours(dossier) {
-        Ok(e) if e.is_empty() => l.push(ligne(Niveau::Info, "envois", "aucun envoi en cours")),
-        Ok(e) => l.push(ligne(Niveau::Avert, "envois", format!("{} envoi(s) coupé(s), à reprendre", e.len()))),
-        Err(e) => l.push(ligne(Niveau::Echec, "envois", e.to_string())),
+        (e, 0) if e.is_empty() => l.push(ligne(Niveau::Info, "envois", "aucun envoi en cours")),
+        (e, 0) => l.push(ligne(Niveau::Avert, "envois", format!("{} envoi(s) coupé(s), à reprendre", e.len()))),
+        (e, n) => l.push(ligne(
+            Niveau::Avert,
+            "envois",
+            format!("{} envoi(s) coupé(s), à reprendre ; {n} état(s) illisible(s) dans envois/, sauté(s)", e.len()),
+        )),
     }
     match crate::historique::lire(dossier) {
         Ok(h) if h.illisibles > 0 => l.push(ligne(
@@ -140,7 +158,7 @@ pub fn diagnostiquer(dossier: &Path, reseau: bool) -> Vec<Ligne> {
         Ok(h) => l.push(ligne(Niveau::Info, "reçus", format!("{} dans l'historique", h.recus.len()))),
         Err(e) => l.push(ligne(Niveau::Echec, "reçus", e.to_string())),
     }
-    // La place prise sur le poste (#51), et celle des copies chiffrées gardées pour ne rien retélécharger.
+    // La place prise sur le poste, et celle des copies chiffrées gardées pour ne rien retélécharger.
     let copies = dossier.join(crate::ssh::DOSSIER_BOITE).join(crate::ssh::DOSSIER_OUVERTS);
     l.push(ligne(
         Niveau::Info,
@@ -154,24 +172,16 @@ pub fn diagnostiquer(dossier: &Path, reseau: bool) -> Vec<Ligne> {
     if reseau {
         l.push(match serveur {
             Err(_) => ligne(Niveau::Echec, "réseau", "rien à essayer : aucun serveur choisi"),
-            Ok(s) => {
-                let debut = std::time::Instant::now();
-                match crate::ssh::cle_ssh(dossier, identite.nom())
-                    .and_then(|cle| crate::ssh::Connexion::connecter(&s, &cle))
-                {
-                    Ok(c) => {
-                        c.fermer();
-                        reseau_mesure(debut.elapsed())
-                    }
-                    Err(e) => ligne(Niveau::Echec, "réseau", e.to_string()),
-                }
-            }
+            Ok(s) => match s.essayer(dossier) {
+                Ok(duree) => reseau_mesure(duree),
+                Err(e) => ligne(Niveau::Echec, "réseau", e.to_string()),
+            },
         });
     }
     l
 }
 
-/// Au-delà, l'établissement de la connexion (une dizaine d'allers-retours) dit une liaison lente (#53) : sur le Wi-Fi
+/// Au-delà, l'établissement de la connexion (une dizaine d'allers-retours) dit une liaison lente : sur le Wi-Fi
 /// faible du 23/12 (334 ms par aller-retour), il faut près de trois secondes ; sur un réseau ordinaire, moins d'une.
 pub const CONNEXION_LENTE: std::time::Duration = std::time::Duration::from_secs(3);
 
@@ -267,12 +277,17 @@ mod tests {
         assert!(
             t.contains("« Zoé », lisible")
                 && t.contains("kit de récupération est encore")
+                && t.contains("aucune copie du kit vérifiée")
                 && t.contains("aucun serveur"),
             "{t}"
         );
         assert!(!t.contains("AGE-SECRET") && !t.contains("ed25519:"), "rien de secret : {t}");
         assert!(t.contains("dans le dossier du client, dont 0 octets de copies"), "{t}");
-        let (_, echec) = texte(&diagnostiquer(d.path(), false));
+        let copie = d.path().join("copie.txt");
+        std::fs::copy(d.path().join(crate::kit::FICHIER), &copie).unwrap();
+        crate::kit::verifier_copie(d.path(), &copie, 1_798_000_000).unwrap();
+        let (t, echec) = texte(&diagnostiquer(d.path(), false));
         assert!(!echec, "sans réseau demandé, aucun échec");
+        assert!(t.contains("copie vérifiée le 2026-12-23T04:26:40Z") && !t.contains("aucune copie du kit"), "{t}");
     }
 }

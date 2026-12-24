@@ -10,6 +10,7 @@
 //! <la carte, sans sa première ligne>
 //! verifie: <empreinte, 64 hex> <heure de la vérification, secondes depuis 1970>   (une fois vérifié)
 //! ancienne: <empreinte de la clé d'avant, 64 hex>                                   (après un changement de clé)
+//! compte: <son compte sur le serveur>                                             (après un envoi fini vers ce compte)
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -49,6 +50,8 @@ pub struct Contact {
     pub carte: Carte,
     /// Ce qu'on en sait.
     pub etat: Etat,
+    /// Son compte sur le serveur, d'après le dernier envoi fini vers lui.
+    pub compte: Option<String>,
 }
 
 /// Ce qu'a fait [`Carnet::ajouter`].
@@ -60,6 +63,48 @@ pub enum Ajout {
     Inchange,
     /// Même nom, autre clé : à vérifier de nouveau, envoi bloqué.
     CleChangee,
+    /// Clé déjà connue sous un autre nom : rien d'ajouté. Deux contacts pour une clé, et un fichier reçu porterait l'un
+    /// ou l'autre nom.
+    DejaConnue {
+        /// Le contact qui a cette clé.
+        nom: String,
+    },
+}
+
+impl Ajout {
+    /// Ce qu'il faut dire à l'utilisateur de l'ajout de la carte de `nom`.
+    pub fn message(&self, nom: &str) -> String {
+        let mut t = match self {
+            Ajout::Nouveau => format!(
+                "Contact « {nom} » ajouté, pas encore vérifié : comparez le numéro de sécurité avec lui, de vive voix \
+                 (plisur contact numero \"{nom}\")."
+            ),
+            Ajout::Inchange => format!("Contact « {nom} » déjà connu avec cette carte : rien de changé."),
+            Ajout::CleChangee => format!(
+                "ATTENTION : la clé de « {nom} » a changé. Envoi bloqué jusqu'à une nouvelle vérification : \
+                 appelez-le pour savoir pourquoi, puis comparez le nouveau numéro."
+            ),
+            Ajout::DejaConnue { nom: connu } => format!(
+                "ATTENTION : la carte de « {nom} » porte la clé de votre contact « {connu} ». Rien n'est ajouté : \
+                 c'est la même personne sous un autre nom, ou quelqu'un qui emprunte sa carte. Continuez avec « {connu} »."
+            ),
+        };
+        if matches!(self, Ajout::Nouveau | Ajout::CleChangee) && crate::nom::ecritures_melees(nom) {
+            t.push_str(
+                "\nATTENTION : ce nom mêle des lettres de plusieurs alphabets : il peut imiter celui d'un autre contact.",
+            );
+        }
+        t
+    }
+}
+
+/// Le contact dont la clé a cette empreinte (hexadécimal). Un carnet d'avant peut en avoir deux pour la même : le
+/// vérifié d'abord.
+pub(crate) fn par_empreinte<'c>(contacts: &'c [Contact], empreinte: &str) -> Option<&'c Contact> {
+    let mut les_siens = contacts.iter().filter(|c| hex(&c.carte.empreinte()) == empreinte);
+    let premier = les_siens.next()?;
+    let verifie = |c: &&Contact| matches!(c.etat, Etat::Verifie { .. });
+    if verifie(&premier) { Some(premier) } else { les_siens.find(verifie).or(Some(premier)) }
 }
 
 /// Pourquoi on ne peut pas envoyer à ce contact.
@@ -108,6 +153,11 @@ impl Carnet {
         Ok(Carnet { dossier: d })
     }
 
+    /// Le dossier du client auquel appartient ce carnet.
+    pub(crate) fn dossier_client(&self) -> &Path {
+        self.dossier.parent().unwrap_or(&self.dossier)
+    }
+
     fn fichier(&self, nom: &str) -> PathBuf {
         let h = Sha256::digest(nom.as_bytes());
         self.dossier.join(format!("{}.contact", hex(h.get(..12).unwrap_or_default())))
@@ -121,6 +171,9 @@ impl Carnet {
             Etat::Verifie { le } => texte.push_str(&format!("verifie: {} {le}\n", hex(&contact.carte.empreinte()))),
             Etat::CleChangee { ancienne } => texte.push_str(&format!("ancienne: {ancienne}\n")),
         }
+        if let Some(c) = &contact.compte {
+            texte.push_str(&format!("compte: {c}\n"));
+        }
         dossier::ecrire_prive(&self.fichier(&contact.carte.nom), texte.as_bytes(), false)
     }
 
@@ -131,15 +184,20 @@ impl Carnet {
             "contact",
             ENTETE,
             &["nom", "age", "recuperation", "ed25519", "mldsa65"],
-            &["verifie", "ancienne"],
+            &["verifie", "ancienne", "compte"],
         )?;
         let [nom, age, recuperation, ed, ml] = v.as_slice() else { return Err(Erreur::new("contact illisible")) };
         let carte = Carte::depuis_texte(&format!(
             "{}\nnom: {nom}\nage: {age}\nrecuperation: {recuperation}\ned25519: {ed}\nmldsa65: {ml}\n",
             carte::ENTETE
         ))?;
-        let etat = match options.as_slice() {
-            [Some(verifie), None] => {
+        let [verifie, ancienne, compte] = options.as_slice() else { return Err(Erreur::new("contact illisible")) };
+        let compte = compte.map(str::to_owned);
+        if compte.as_deref().is_some_and(|c| !crate::ssh::compte_valide(c)) {
+            return Err(Erreur::new("contact : compte illisible"));
+        }
+        let etat = match (verifie, ancienne) {
+            (Some(verifie), None) => {
                 let (empreinte, le) =
                     verifie.split_once(' ').ok_or_else(|| Erreur::new("contact : « verifie » illisible"))?;
                 let le = le.parse().map_err(|_| Erreur::new("contact : heure de vérification illisible"))?;
@@ -150,11 +208,11 @@ impl Carnet {
                     Etat::CleChangee { ancienne: empreinte.to_owned() }
                 }
             }
-            [None, Some(ancienne)] => Etat::CleChangee { ancienne: (*ancienne).to_owned() },
-            [None, None] => Etat::NonVerifie,
+            (None, Some(ancienne)) => Etat::CleChangee { ancienne: (*ancienne).to_owned() },
+            (None, None) => Etat::NonVerifie,
             _ => return Err(Erreur::new("contact illisible")),
         };
-        Ok(Contact { carte, etat })
+        Ok(Contact { carte, etat, compte })
     }
 
     /// Le contact de ce nom, s'il existe.
@@ -188,9 +246,19 @@ impl Carnet {
     /// Ajoute la carte d'un correspondant. Pour un nom déjà connu avec une autre clé, la nouvelle carte remplace
     /// l'ancienne, mais l'envoi est bloqué jusqu'à une nouvelle vérification.
     pub fn ajouter(&self, carte: Carte) -> Result<Ajout, Erreur> {
+        // Vérifié ici, pas à la lecture : un contact déjà au carnet doit rester lisible.
+        if carte.nom.chars().any(crate::nom::caractere_invisible) {
+            return Err(Erreur::new("nom de contact refusé : il contient un caractère invisible"));
+        }
+        let empreinte = carte.empreinte();
+        if let Some(c) =
+            self.lister()?.into_iter().find(|c| c.carte.nom != carte.nom && c.carte.empreinte() == empreinte)
+        {
+            return Ok(Ajout::DejaConnue { nom: c.carte.nom });
+        }
         match self.trouver(&carte.nom)? {
             None => {
-                self.ecrire(&Contact { carte, etat: Etat::NonVerifie })?;
+                self.ecrire(&Contact { carte, etat: Etat::NonVerifie, compte: None })?;
                 Ok(Ajout::Nouveau)
             }
             Some(c) if c.carte.empreinte() == carte.empreinte() => Ok(Ajout::Inchange),
@@ -199,7 +267,7 @@ impl Carnet {
                     Etat::CleChangee { ancienne } => ancienne,
                     _ => hex(&c.carte.empreinte()),
                 };
-                self.ecrire(&Contact { carte, etat: Etat::CleChangee { ancienne } })?;
+                self.ecrire(&Contact { carte, etat: Etat::CleChangee { ancienne }, compte: c.compte })?;
                 Ok(Ajout::CleChangee)
             }
         }
@@ -222,14 +290,37 @@ impl Carnet {
                  nouveau, de vive voix ou en personne",
             ));
         }
-        self.ecrire(&Contact { carte: c.carte, etat: Etat::Verifie { le: maintenant } })
+        self.ecrire(&Contact { carte: c.carte, etat: Etat::Verifie { le: maintenant }, compte: c.compte })
+    }
+
+    /// Retient le compte de ce contact sur le serveur, après un envoi fini vers lui.
+    pub(crate) fn noter_compte(&self, nom: &str, compte: &str) -> Result<(), Erreur> {
+        match self.trouver(nom)? {
+            Some(c) if c.compte.as_deref() != Some(compte) => {
+                self.ecrire(&Contact { compte: Some(compte.to_owned()), ..c })
+            }
+            _ => Ok(()),
+        }
+    }
+
+    /// Contrôle le compte qu'un agent IA propose pour ce contact : refusé si un envoi est déjà parti vers un autre (un
+    /// texte lu par l'agent a pu le lui souffler). Rend vrai si aucun envoi n'a encore dit quel est le sien.
+    pub fn compte_propose(&self, nom: &str, compte: &str) -> Result<bool, Erreur> {
+        match self.trouver(nom)?.and_then(|c| c.compte) {
+            None => Ok(true),
+            Some(c) if c == compte => Ok(false),
+            Some(c) => Err(Erreur::new(format!(
+                "« {nom} » reçoit d'habitude sur le compte « {c} », pas « {compte} » : refusé. S'il en a changé, \
+                 faites vous-même le prochain envoi (plisur envoyer, ou la fenêtre)"
+            ))),
+        }
     }
 
     /// La carte d'un contact à qui l'on peut envoyer, ou pourquoi on ne peut pas.
     pub fn pour_envoyer(&self, nom: &str) -> Result<Result<Carte, Refus>, Erreur> {
         Ok(match self.trouver(nom)? {
             None => Err(Refus::Inconnu),
-            Some(Contact { carte, etat: Etat::Verifie { .. } }) => Ok(carte),
+            Some(Contact { carte, etat: Etat::Verifie { .. }, .. }) => Ok(carte),
             Some(Contact { etat: Etat::NonVerifie, .. }) => Err(Refus::NonVerifie),
             Some(Contact { etat: Etat::CleChangee { .. }, .. }) => Err(Refus::CleChangee),
         })
@@ -261,7 +352,10 @@ mod tests {
         // Le bon numéro, tapé avec d'autres espaces.
         carnet.verifier("Bob", &numero.replace(' ', ""), &moi, 10).unwrap();
         assert_eq!(carnet.pour_envoyer("Bob").unwrap(), Ok(bob.clone()));
-        assert_eq!(carnet.lister().unwrap(), vec![Contact { carte: bob, etat: Etat::Verifie { le: 10 } }]);
+        assert_eq!(
+            carnet.lister().unwrap(),
+            vec![Contact { carte: bob, etat: Etat::Verifie { le: 10 }, compte: None }]
+        );
     }
 
     #[test]
@@ -283,6 +377,63 @@ mod tests {
         let actuelle = carnet.trouver("Bob").unwrap().unwrap().carte;
         carnet.verifier("Bob", &carnet.numero("Bob", &moi).unwrap(), &moi, 20).unwrap();
         assert_eq!(carnet.pour_envoyer("Bob").unwrap(), Ok(actuelle));
+    }
+
+    /// Relecture du 23/12, B4 : une clé n'a qu'un nom au carnet ; un nom qui en imite un autre est signalé.
+    #[test]
+    fn une_cle_un_seul_nom() {
+        let d = tempfile::tempdir().unwrap();
+        let carnet = Carnet::ouvrir(d.path()).unwrap();
+        let (moi, bob) = (carte("Alice", 1), carte("Bob", 2));
+        carnet.ajouter(bob.clone()).unwrap();
+        carnet.verifier("Bob", &carnet.numero("Bob", &moi).unwrap(), &moi, 10).unwrap();
+        let sous_un_autre_nom = Carte { nom: "Banque".to_owned(), ..bob.clone() };
+        let r = carnet.ajouter(sous_un_autre_nom.clone()).unwrap();
+        assert_eq!(r, Ajout::DejaConnue { nom: "Bob".to_owned() });
+        assert!(r.message("Banque").contains("votre contact « Bob »") && carnet.trouver("Banque").unwrap().is_none());
+        // Un carnet d'avant qui a déjà les deux : le contact vérifié donne son nom au fichier reçu.
+        carnet.ecrire(&Contact { carte: sous_un_autre_nom, etat: Etat::NonVerifie, compte: None }).unwrap();
+        let contacts = carnet.lister().unwrap();
+        assert_eq!(contacts.len(), 2);
+        assert_eq!(par_empreinte(&contacts, &hex(&bob.empreinte())).unwrap().carte.nom, "Bob");
+        assert!(par_empreinte(&contacts, "00").is_none());
+        // « Bоb » avec un « о » cyrillique.
+        let r = carnet.ajouter(carte("B\u{43e}b", 3)).unwrap();
+        assert!(r == Ajout::Nouveau && r.message("B\u{43e}b").contains("plusieurs alphabets"));
+        assert!(
+            !Ajout::Nouveau.message("Zoé").contains("alphabets") && !Ajout::Nouveau.message("Борис").contains("alph")
+        );
+    }
+
+    /// Relecture du 23/12, B5 : le compte d'un contact est retenu, à travers une vérification et un changement de clé.
+    #[test]
+    fn compte_retenu_et_autre_compte_refuse_a_l_agent() {
+        let d = tempfile::tempdir().unwrap();
+        let carnet = Carnet::ouvrir(d.path()).unwrap();
+        let moi = carte("Alice", 1);
+        carnet.ajouter(carte("Bob", 2)).unwrap();
+        assert!(carnet.compte_propose("Bob", "bob").unwrap(), "premier envoi");
+        carnet.noter_compte("Bob", "bob").unwrap();
+        carnet.verifier("Bob", &carnet.numero("Bob", &moi).unwrap(), &moi, 10).unwrap();
+        assert!(!carnet.compte_propose("Bob", "bob").unwrap());
+        assert!(carnet.compte_propose("Bob", "eve").unwrap_err().to_string().contains("« bob », pas « eve »"));
+        carnet.ajouter(carte("Bob", 9)).unwrap();
+        assert!(carnet.compte_propose("Bob", "eve").is_err());
+        // Fait par la personne elle-même, un envoi vers un autre compte change ce qu'on retient.
+        carnet.noter_compte("Bob", "bob2").unwrap();
+        assert!(!carnet.compte_propose("Bob", "bob2").unwrap());
+        let f = carnet.fichier("Bob");
+        std::fs::write(&f, std::fs::read_to_string(&f).unwrap().replace("compte: bob2", "compte: ../x")).unwrap();
+        assert!(carnet.trouver("Bob").is_err());
+    }
+
+    #[test]
+    fn nom_au_caractere_invisible_refuse() {
+        let d = tempfile::tempdir().unwrap();
+        let carnet = Carnet::ouvrir(d.path()).unwrap();
+        carnet.ajouter(carte("Bob", 2)).unwrap();
+        assert!(carnet.ajouter(carte("Bo\u{ad}b", 3)).unwrap_err().to_string().contains("invisible"));
+        assert_eq!(carnet.lister().unwrap().len(), 1);
     }
 
     #[test]

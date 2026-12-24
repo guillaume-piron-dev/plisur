@@ -1,4 +1,4 @@
-//! Mettre de côté un envoi refusé (#61).
+//! Mettre de côté un envoi refusé.
 //!
 //! Un envoi refusé (signature fausse, expéditeur inconnu, morceau modifié, nom dangereux, en-tête trop long…) reste
 //! chiffré dans la boîte du poste : sans rien d'autre, il serait réessayé et signalé à chaque réception, et un
@@ -12,6 +12,9 @@
 //! Seul l'utilisateur écarte : ni l'agent ni le serveur MCP n'ont cette commande, pour qu'une consigne glissée dans un
 //! document ne fasse pas disparaître un avertissement. Un refus qui peut se lever (un expéditeur pas encore vérifié)
 //! n'est jamais écarté de lui-même.
+//!
+//! Un envoi incomplet dont la suite ne viendra pas (expéditeur qui a abandonné, morceaux effacés du serveur) s'écarte
+//! de la même façon ; la réception note ceux qui attendent dans [`FICHIER_ATTENTES`].
 
 use std::path::Path;
 
@@ -25,15 +28,15 @@ pub const DOSSIER_ECARTES: &str = "ecartes";
 /// Les refus de la dernière ouverture de la boîte, et leurs fichiers : à côté de la boîte (dans le dossier du client),
 /// remplacé à chaque réception.
 pub const FICHIER_REFUS: &str = "refus_recus.txt";
-/// Taille du fichier des refus, au plus, à la lecture.
-const TAILLE_MAX_REFUS: u64 = 1 << 20;
+/// Les envois incomplets de la dernière ouverture de la boîte, notés comme les refus.
+pub const FICHIER_ATTENTES: &str = "attentes_recus.txt";
+/// Taille du fichier des refus, au plus, à la lecture : 64 Mio, de quoi noter les quatre fichiers par morceau d'un
+/// envoi refusé du plus grand nombre de morceaux (100 000).
+const TAILLE_MAX_REFUS: u64 = 1 << 26;
 
-/// Le fichier des refus de `boite` : dans son dossier parent, jamais dans la boîte elle-même.
-fn chemin_note(boite: &Path) -> Result<std::path::PathBuf, Erreur> {
-    boite
-        .parent()
-        .map(|p| p.join(FICHIER_REFUS))
-        .ok_or_else(|| Erreur::new("boîte sans dossier parent : refus pas notés"))
+/// La note `fichier` de `boite` : dans son dossier parent, jamais dans la boîte elle-même.
+fn chemin_note(boite: &Path, fichier: &str) -> Result<std::path::PathBuf, Erreur> {
+    boite.parent().map(|p| p.join(fichier)).ok_or_else(|| Erreur::new("boîte sans dossier parent : refus pas notés"))
 }
 
 /// Un refus noté : ce qui est refusé, pourquoi, et les noms de ses fichiers dans la boîte.
@@ -64,8 +67,11 @@ fn ligne(n: &RefusNote) -> String {
 /// Les refus de cette ouverture de `boite`, avec ceux de leurs fichiers qui sont directement dans la boîte et dont le
 /// nom est sûr. Un refus sans un tel fichier n'est pas noté : il n'y a rien à mettre de côté.
 pub fn refus_de(boite: &Path, ouverture: &Ouverture) -> Vec<RefusNote> {
-    ouverture
-        .refuses
+    a_noter(boite, &ouverture.refuses)
+}
+
+fn a_noter(boite: &Path, refus: &[crate::ouverture::Refus]) -> Vec<RefusNote> {
+    refus
         .iter()
         .filter_map(|r| {
             let fichiers: Vec<String> = r
@@ -106,26 +112,44 @@ pub fn texte_des_notes(notes: &[RefusNote]) -> String {
     notes.iter().map(ligne).collect()
 }
 
-/// Note les refus de cette ouverture de la boîte, à la place de la note précédente.
+/// Note les refus et les envois incomplets de cette ouverture de la boîte, à la place des notes précédentes.
 pub fn noter_refus(boite: &Path, ouverture: &Ouverture) -> Result<(), Erreur> {
-    let texte = texte_des_notes(&refus_de(boite, ouverture));
-    dossier::ecrire_prive(&chemin_note(boite)?, texte.as_bytes(), false)
+    for (fichier, refus) in [(FICHIER_REFUS, &ouverture.refuses), (FICHIER_ATTENTES, &ouverture.attentes)] {
+        let texte = texte_des_notes(&a_noter(boite, refus));
+        dossier::ecrire_prive(&chemin_note(boite, fichier)?, texte.as_bytes(), false)?;
+    }
+    Ok(())
 }
 
 /// Les refus notés à la dernière réception (aucun si la note n'existe pas).
 pub fn refus_notes(boite: &Path) -> Result<Vec<RefusNote>, Erreur> {
-    let f = chemin_note(boite)?;
+    notes(boite, FICHIER_REFUS)
+}
+
+/// Les envois incomplets notés à la dernière réception (aucun si la note n'existe pas).
+pub fn attentes_notees(boite: &Path) -> Result<Vec<RefusNote>, Erreur> {
+    notes(boite, FICHIER_ATTENTES)
+}
+
+fn notes(boite: &Path, fichier: &str) -> Result<Vec<RefusNote>, Erreur> {
+    let f = chemin_note(boite, fichier)?;
     if std::fs::symlink_metadata(&f).is_err() {
         return Ok(Vec::new());
     }
     Ok(refus_depuis_texte(&dossier::lire_au_plus(&f, TAILLE_MAX_REFUS)?))
 }
 
-/// Met de côté le refus `quoi` (ce que la réception affiche après « REFUSÉ », ou le nom d'un de ses fichiers) : ses
+/// Met de côté le refus ou l'envoi incomplet `quoi` (ce que la réception affiche après « REFUSÉ » ou « ATTENTE », ou le
+/// nom d'un de ses fichiers) : ses
 /// fichiers encore dans la boîte vont dans `<boîte>/ecartes/`, sans rien écraser ni détruire, et le refus sort de la
-/// note. Rend les noms déplacés. Seuls les refus de la dernière réception s'écartent : un envoi ouvert, jamais.
+/// note. Rend les noms déplacés. Seul ce que la dernière réception a refusé ou laissé en attente s'écarte : un envoi
+/// ouvert, jamais.
 pub fn ecarter(boite: &Path, quoi: &str) -> Result<Vec<String>, Erreur> {
-    let notes = refus_notes(boite)?;
+    let quoi = quoi.strip_prefix("envoi ").unwrap_or(quoi);
+    let refus = refus_notes(boite)?;
+    let connu = |n: &RefusNote| n.quoi == quoi || n.fichiers.iter().any(|f| f == quoi);
+    let (fichier, notes) =
+        if refus.iter().any(connu) { (FICHIER_REFUS, refus) } else { (FICHIER_ATTENTES, attentes_notees(boite)?) };
     let par_quoi: Vec<usize> = (0..notes.len()).filter(|&i| notes.get(i).is_some_and(|n| n.quoi == quoi)).collect();
     let choisis = if par_quoi.is_empty() {
         (0..notes.len()).filter(|&i| notes.get(i).is_some_and(|n| n.fichiers.iter().any(|f| f == quoi))).collect()
@@ -135,7 +159,7 @@ pub fn ecarter(boite: &Path, quoi: &str) -> Result<Vec<String>, Erreur> {
     let ([i], Some(note)) = (choisis.as_slice(), choisis.first().and_then(|&i| notes.get(i))) else {
         return Err(Erreur::new(if choisis.is_empty() {
             format!(
-                "« {} » ne fait pas partie des refus de la dernière réception : rien n'est mis de côté",
+                "« {} » n'est ni un refus ni un envoi en attente de la dernière réception : rien n'est mis de côté",
                 affichable(quoi)
             )
         } else {
@@ -143,7 +167,7 @@ pub fn ecarter(boite: &Path, quoi: &str) -> Result<Vec<String>, Erreur> {
                 "{} refus répondent à « {} » : donnez le nom d'un de leurs fichiers (dans {})",
                 choisis.len(),
                 affichable(quoi),
-                chemin_note(boite)?.display()
+                chemin_note(boite, fichier)?.display()
             )
         }));
     };
@@ -167,7 +191,7 @@ pub fn ecarter(boite: &Path, quoi: &str) -> Result<Vec<String>, Erreur> {
         )));
     }
     let reste: String = notes.iter().enumerate().filter(|(j, _)| j != i).map(|(_, n)| ligne(n)).collect();
-    dossier::ecrire_prive(&chemin_note(boite)?, reste.as_bytes(), false)?;
+    dossier::ecrire_prive(&chemin_note(boite, fichier)?, reste.as_bytes(), false)?;
     Ok(deplaces)
 }
 

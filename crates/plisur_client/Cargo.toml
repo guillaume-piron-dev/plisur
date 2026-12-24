@@ -18,7 +18,7 @@ path = "src/main.rs"
 name = "plisur-agent"
 path = "src/agent.rs"
 
-# Serveur MCP pour un agent IA (#43, doc 16 § 3) : envois confirmés par une personne, contacts vérifiés seulement.
+# Serveur MCP pour un agent IA (doc 16 § 3) : envois confirmés par une personne, contacts vérifiés seulement.
 [[bin]]
 name = "plisur-mcp"
 path = "src/serveur_mcp.rs"

@@ -8,8 +8,8 @@
 //!
 //! Ce qui arrive du serveur par SFTP vient par paires : `<id>.age` (le dépôt) et `<id>.manifeste.age` (le manifeste
 //! que le serveur écrit pour chaque dépôt, doc 05 § 3). Un dépôt **mode A** (déposé sans le client, par WinSCP ou
-//! OpenSSH, chiffré par le serveur) s'ouvre d'après ce manifeste : nom, taille et empreinte du clair vérifiés ; il n'est
-//! signé par personne, et c'est dit. Un dépôt arrivé par la **dérogation D9** (sans échange post-quantique) porte
+//! OpenSSH, chiffré par le serveur) s'ouvre d'après ce manifeste : nom, taille et empreinte du clair vérifiés ; il
+//! n'est signé par personne, et c'est dit. Un dépôt arrivé par la **dérogation D9** (sans échange post-quantique) porte
 //! `transport: classique` dans ce manifeste : l'ouverture le signale, en mode A comme en mode B.
 
 use std::collections::BTreeMap;
@@ -22,10 +22,10 @@ use plisur_signature::SignatureHybride;
 use sha2::{Digest as _, Sha256};
 
 use crate::carnet::{Carnet, Etat};
+use crate::deja_ouverts::DejaOuverts;
 use crate::envoi::{DOMAINE_MANIFESTE, ENTETE_MANIFESTE, ENTETE_MORCEAU, MORCEAUX_MAX, Manifeste, hex};
 use crate::identite::Identite;
-use crate::nom::affichable;
-use crate::nom::nom_de_fichier_valide;
+use crate::nom::{NOM_MAX, affichable, nom_d_arrivee, nom_de_fichier_valide, raccourci};
 use crate::texte::nombre;
 use crate::{Erreur, dossier};
 
@@ -41,7 +41,8 @@ pub(crate) const TAILLE_MAX_ENTETE: usize = 512;
 pub struct Ouvert {
     /// Où il a été écrit.
     pub chemin: PathBuf,
-    /// Nom du contact qui l'a envoyé.
+    /// Nom du contact qui l'a envoyé, ou `compte <déposant>` pour un dépôt mode A remis par le serveur ; pour un dépôt
+    /// sans signature trouvé dans un dossier, ce que son manifeste prétend, dit comme tel.
     pub de: String,
     /// Taille.
     pub taille: u64,
@@ -54,6 +55,23 @@ pub struct Ouvert {
     pub mode_a: bool,
     /// Au moins une partie est arrivée par la dérogation D9, sans échange de clés post-quantique.
     pub classique: bool,
+    /// Quand il a été envoyé (secondes depuis 1970, UTC) : d'après l'expéditeur, qui l'a signé, ou d'après le serveur
+    /// pour un dépôt mode A.
+    pub envoye_le: Option<u64>,
+    /// D'où il vient : un dépôt mode A n'est attribué à un compte que si c'est le serveur qui l'a remis.
+    pub origine: Origine,
+    /// Le même envoi avait déjà été ouvert sur ce poste, à cette heure : ce fichier en est une copie.
+    pub deja_ouvert_le: Option<u64>,
+}
+
+/// D'où vient ce qu'on ouvre.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Origine {
+    /// La boîte où le client télécharge ce que son serveur lui remet. Un envoi déjà ouvert que le serveur présente de
+    /// nouveau n'est pas rouvert.
+    Serveur,
+    /// Un dossier que l'utilisateur désigne (clé USB, partage) : il peut vouloir rouvrir un envoi ; c'est dit.
+    Dossier,
 }
 
 /// Le manifeste que le serveur écrit pour chaque dépôt (`plisur_stockage`), chiffré pour le destinataire.
@@ -71,7 +89,12 @@ pub struct ManifesteServeur {
     pub deposant: String,
     /// Arrivé par la dérogation D9.
     pub classique: bool,
+    /// Heure du dépôt, d'après le serveur (secondes depuis 1970, UTC).
+    pub depose_le: u64,
 }
+
+/// Nom donné à un dépôt, au plus : le serveur n'en accepte pas de plus de 255 octets.
+const NOM_DEPOT_MAX: usize = 1024;
 
 /// Relit un manifeste du serveur, champ par champ, dans l'ordre où il les écrit.
 pub fn lire_manifeste_serveur(texte: &str) -> Result<ManifesteServeur, Erreur> {
@@ -97,7 +120,7 @@ pub fn lire_manifeste_serveur(texte: &str) -> Result<ManifesteServeur, Erreur> {
     let sha256 = champ("sha256")?;
     let deposant = champ("deposant")?;
     let _destinataire = champ("destinataire")?;
-    nombre(&champ("depose_le")?).ok_or_else(illisible)?;
+    let depose_le = nombre(&champ("depose_le")?).ok_or_else(illisible)?;
     let mut classique = false;
     let mut date = false;
     for reste in l {
@@ -112,11 +135,12 @@ pub fn lire_manifeste_serveur(texte: &str) -> Result<ManifesteServeur, Erreur> {
     if sha256.len() != 64
         || !sha256.bytes().all(|b| b.is_ascii_hexdigit())
         || nom.is_empty()
+        || nom.len() > NOM_DEPOT_MAX
         || !crate::ssh::compte_valide(&deposant)
     {
         return Err(illisible());
     }
-    Ok(ManifesteServeur { mode, nom, taille, sha256, deposant, classique })
+    Ok(ManifesteServeur { mode, nom, taille, sha256, deposant, classique, depose_le })
 }
 
 /// Ce qu'a fait [`ouvrir_dossier`].
@@ -126,13 +150,23 @@ pub struct Ouverture {
     pub ouverts: Vec<Ouvert>,
     /// Envois incomplets (manifeste ou morceaux encore absents) : à rouvrir plus tard.
     pub incomplets: Vec<String>,
+    /// Les mêmes, avec les fichiers reçus qui les composent : ce que `plisur ecarter` met de côté si la suite ne
+    /// viendra pas ([`crate::ecart`]).
+    pub attentes: Vec<Refus>,
     /// Envois, dépôts ou fichiers refusés, pourquoi, et les fichiers reçus qui les composent : rien n'en est écrit.
     pub refuses: Vec<Refus>,
+    /// Fichiers d'envois déjà ouverts que le serveur présente de nouveau : à ranger avec les ouverts, sans les rouvrir.
+    pub copies: Vec<PathBuf>,
+    /// Ce qu'il faut dire en plus.
+    pub avis: Vec<String>,
     /// Manifestes écrits par le serveur (un par dépôt reçu par SFTP), lus.
     pub manifestes_serveur: u64,
 }
 
-/// Un envoi, un dépôt ou un fichier refusé.
+/// Pourquoi un envoi attend.
+const SUITE_ATTENDUE: &str = "la suite n'est pas encore arrivée";
+
+/// Un envoi, un dépôt ou un fichier refusé, ou qui attend sa suite.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Refus {
     /// Ce qui est refusé : l'identifiant de l'envoi, `dépôt <id>`, `manifeste`, ou le chemin du fichier.
@@ -140,7 +174,7 @@ pub struct Refus {
     /// Pourquoi.
     pub raison: String,
     /// Les fichiers reçus qui le composent, avec leurs manifestes du serveur : ce que `plisur ecarter` met de côté
-    /// (#61, [`crate::ecart`]).
+    /// ([`crate::ecart`]).
     pub fichiers: Vec<PathBuf>,
 }
 
@@ -153,14 +187,14 @@ impl Refus {
 /// Les identités qui peuvent déchiffrer : celle du poste, et celle d'un kit de récupération s'il est donné.
 type Cles<'a> = [&'a dyn age::Identity];
 
-/// Taille la plus grande admise pour l'en-tête age d'un fichier reçu (#60). age 0.13 lit l'en-tête sans limite et
+/// Taille la plus grande admise pour l'en-tête age d'un fichier reçu. age 0.13 lit l'en-tête sans limite et
 /// reprend son analyse depuis le début à chaque ligne (str4d/rage#572) : un expéditeur, ou un serveur compromis,
 /// figerait sinon le client avec un en-tête énorme. Un bloc de destinataire post-quantique prend 1 556 octets :
 /// 64 Kio en admettent 42 ; un compte en a au plus 32 côté serveur (`plisur_stockage::DESTINATAIRES_MAX`), un envoi
 /// du mode B deux.
 pub const EN_TETE_AGE_MAX: usize = 64 * 1024;
 
-/// Nombre de lignes le plus grand admis pour cet en-tête (#60) : la borne de taille ne suffit pas, car age reprend son
+/// Nombre de lignes le plus grand admis pour cet en-tête : la borne de taille ne suffit pas, car age reprend son
 /// analyse à chaque ligne et 64 Kio de lignes courtes coûtent encore quelques secondes (mesure du 24/12,
 /// `revues/2026_12_24_age_pq.md`). Un en-tête de Plisur compte deux lignes par destinataire, plus deux.
 pub const EN_TETE_AGE_LIGNES_MAX: usize = 256;
@@ -187,7 +221,7 @@ pub(crate) fn dechiffreur_du_flux<'f>(
     mut flux: impl std::io::Read + 'f,
     nom: &dyn std::fmt::Display,
 ) -> Result<Box<dyn std::io::Read + 'f>, Erreur> {
-    // age n'est appelé que si l'en-tête tient entier dans les EN_TETE_AGE_MAX premiers octets (#60).
+    // age n'est appelé que si l'en-tête tient entier dans les EN_TETE_AGE_MAX premiers octets.
     let mut debut = Vec::new();
     (&mut flux)
         .take(u64::try_from(EN_TETE_AGE_MAX).unwrap_or(u64::MAX))
@@ -295,7 +329,7 @@ mod tests_en_tete_age {
         assert_eq!(clair, b"clair");
     }
 
-    /// Mesure pour #60, lancée à la main :
+    /// Mesure du temps que prend un en-tête age sans borne, lancée à la main :
     /// `cargo test -p plisur_client --lib mesure_en_tete_age_sans_borne -- --ignored --nocapture`.
     /// Temps que met age seul, sans la borne, à lire des en-têtes de taille croissante : s'il double quand la taille
     /// double, la lecture est linéaire ; s'il quadruple, elle est quadratique.
@@ -492,19 +526,68 @@ pub fn lire_manifeste(texte: &str) -> Result<(Manifeste, SignatureHybride), Erre
     Ok((m, signature))
 }
 
-/// Un nom libre dans `vers` : `nom`, sinon `nom (2)`, `nom (3)`… avant l'extension. Jamais un fichier existant.
+/// Extension gardée quand un nom doit être raccourci, au plus : au-delà, ce n'en est pas une.
+const EXTENSION_MAX: usize = 32;
+
+/// Le nom provisoire, caché et court, sous lequel écrire `nom` à côté avant de renommer : il tient quelle que soit la
+/// longueur de `nom`, et c'est toujours le même, pour qu'un reste d'écriture coupée soit repris et non laissé.
+/// [`est_provisoire`] le reconnaît.
+pub fn nom_provisoire(nom: &str) -> String {
+    format!(".{}{SUFFIXE_PROVISOIRE}", raccourci(&hex(&Sha256::digest(nom.as_bytes())), 32))
+}
+
+/// Le fichier provisoire de l'ouverture `id` dans `vers`.
+fn ouverture_provisoire(vers: &Path, id: &str) -> PathBuf {
+    vers.join(format!(".{id}{SUFFIXE_OUVERTURE}"))
+}
+
+const SUFFIXE_PROVISOIRE: &str = ".provisoire";
+const SUFFIXE_OUVERTURE: &str = ".ouverture";
+
+/// Vrai pour le nom d'un fichier en cours d'écriture par le client (ouverture, dépôt, copie) : incomplet, à laisser. Un
+/// fichier reçu dont le nom commence par un point n'en est pas un.
+pub fn est_provisoire(nom: &str) -> bool {
+    nom.strip_prefix('.')
+        .and_then(|n| n.strip_suffix(SUFFIXE_OUVERTURE).or_else(|| n.strip_suffix(SUFFIXE_PROVISOIRE)))
+        .is_some_and(identifiant_valide)
+}
+
+/// Un nom libre dans `vers` : `nom`, sinon `nom (2)`, `nom (3)`… avant l'extension, raccourci s'il le faut pour rester
+/// sous [`NOM_MAX`] octets. Jamais un fichier existant.
 pub fn nom_libre(vers: &Path, nom: &str) -> Result<PathBuf, Erreur> {
     let (base, ext) = match nom.rsplit_once('.') {
-        Some((b, e)) if !b.is_empty() => (b, format!(".{e}")),
+        Some((b, e)) if !b.is_empty() && e.len() < EXTENSION_MAX => (b, format!(".{e}")),
         _ => (nom, String::new()),
     };
     for i in 1..10_000u32 {
-        let candidat = if i == 1 { vers.join(nom) } else { vers.join(format!("{base} ({i}){ext}")) };
+        let numero = if i == 1 { String::new() } else { format!(" ({i})") };
+        let place = NOM_MAX.saturating_sub(numero.len()).saturating_sub(ext.len());
+        let candidat = vers.join(format!("{}{numero}{ext}", raccourci(base, place)));
         if std::fs::symlink_metadata(&candidat).is_err() {
             return Ok(candidat);
         }
     }
     Err(Erreur::new("trop de fichiers du même nom"))
+}
+
+/// Donne à `source` un nom libre dans `vers` (même volume), sans jamais rien remplacer : si un autre programme prend le
+/// nom entre-temps, le suivant est essayé. `avant` est appelé avec chaque nom juste avant de l'essayer.
+pub fn placer_libre(
+    source: &Path,
+    vers: &Path,
+    nom: &str,
+    avant: &mut dyn FnMut(&Path) -> Result<(), Erreur>,
+) -> Result<PathBuf, Erreur> {
+    for _ in 0..100u8 {
+        let cible = nom_libre(vers, nom)?;
+        avant(&cible)?;
+        match dossier::placer(source, &cible) {
+            Ok(()) => return Ok(cible),
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(Erreur::new(format!("{} : {e}", cible.display()))),
+        }
+    }
+    Err(Erreur::new("aucun nom libre : un autre programme les prend au fur et à mesure"))
 }
 
 /// Pour un fichier reçu dont une partie est arrivée par la dérogation D9 (`classique`) : ce que ça veut dire et quoi
@@ -525,27 +608,59 @@ pub fn avertissement_classique(mode_a: bool, classique: bool) -> Option<&'static
     }
 }
 
+/// Au-delà, un fichier qui arrive a été envoyé il y a longtemps : cela se dit.
+const ANCIEN_JOURS: u64 = 30;
+
+/// Pour un fichier envoyé (`envoye_le`) longtemps avant son ouverture (`ouvert_le`) : un serveur peut retenir un envoi,
+/// et l'expéditeur avoir changé d'avis depuis. `None` sinon.
+pub fn avertissement_ancien(envoye_le: Option<u64>, ouvert_le: u64) -> Option<String> {
+    let jours = ouvert_le.checked_sub(envoye_le?)?.checked_div(86_400)?;
+    (jours > ANCIEN_JOURS).then(|| {
+        format!("envoyé {jours} jours avant d'être ouvert : demandez à l'expéditeur si c'est encore la bonne version")
+    })
+}
+
 /// Le compte rendu d'une ouverture, une ligne par fichier (OUVERT, ATTENTION, ATTENTE, REFUSÉ).
 pub fn texte(r: &Ouverture) -> String {
     let mut t = String::new();
     for o in &r.ouverts {
-        if o.mode_a {
+        let envoye = o.envoye_le.map(crate::date::iso_utc);
+        if o.mode_a && o.origine == Origine::Dossier {
             t.push_str(&format!(
-                "OUVERT   {} ({} octets), déposé par le {} sans le client Plisur : chiffré par le serveur, sans \
-                 signature de l'expéditeur ; taille et empreinte vérifiées\n",
+                "OUVERT   {} ({} octets), ORIGINE INCONNUE : dépôt sans signature trouvé dans un dossier ; n'importe \
+                 qui a pu le fabriquer, {} n'est qu'une affirmation\n",
                 affichable(&o.chemin.display().to_string()),
                 o.taille,
                 affichable(&o.de)
+            ));
+        } else if o.mode_a {
+            t.push_str(&format!(
+                "OUVERT   {} ({} octets), déposé par le {} sans le client Plisur : chiffré par le serveur, sans \
+                 signature de l'expéditeur ; taille et empreinte vérifiées{}\n",
+                affichable(&o.chemin.display().to_string()),
+                o.taille,
+                affichable(&o.de),
+                envoye.map(|e| format!(", déposé le {e}")).unwrap_or_default()
             ));
         } else {
             t.push_str(&format!(
-                "OUVERT   {} ({} octets), de {}, signature vérifiée\n",
+                "OUVERT   {} ({} octets), de {}, signature vérifiée{}\n",
                 affichable(&o.chemin.display().to_string()),
                 o.taille,
-                affichable(&o.de)
+                affichable(&o.de),
+                envoye.map(|e| format!(", envoyé le {e}")).unwrap_or_default()
             ));
         }
         if let Some(a) = avertissement_classique(o.mode_a, o.classique) {
+            t.push_str(&format!("ATTENTION {} : {a}\n", affichable(&o.chemin.display().to_string())));
+        }
+        let deja = o.deja_ouvert_le.map(|le| {
+            format!(
+                "cet envoi avait déjà été ouvert le {} : c'est une copie, rien de nouveau",
+                crate::date::iso_utc(le)
+            )
+        });
+        for a in deja.into_iter().chain(avertissement_ancien(o.envoye_le, maintenant())) {
             t.push_str(&format!("ATTENTION {} : {a}\n", affichable(&o.chemin.display().to_string())));
         }
     }
@@ -574,6 +689,18 @@ pub fn ouvrir_dossier_avec_kit(
     vers: &Path,
     kit: Option<&crate::kit::Kit>,
 ) -> Result<Ouverture, Erreur> {
+    ouvrir(identite, carnet, depuis, vers, kit, Origine::Dossier)
+}
+
+/// Comme [`ouvrir_dossier_avec_kit`], selon l'[`Origine`] des fichiers.
+pub fn ouvrir(
+    identite: &Identite,
+    carnet: &Carnet,
+    depuis: &Path,
+    vers: &Path,
+    kit: Option<&crate::kit::Kit>,
+    origine: Origine,
+) -> Result<Ouverture, Erreur> {
     let mut moi = vec![hex(&identite.carte()?.empreinte())];
     let mut cles: Vec<&dyn age::Identity> = vec![identite.age()];
     if let Some(k) = kit {
@@ -601,17 +728,11 @@ pub fn ouvrir_dossier_avec_kit(
     for chemin in chemins {
         let entete = dechiffreur(identite, &chemin).and_then(|mut r| {
             let e = lire_entete(&mut r)?;
-            let suite = |r: &mut dyn std::io::Read, entete: &str, max: u64| {
-                let mut texte = format!("{entete}\n").into_bytes();
-                r.take(max).read_to_end(&mut texte).map_err(|_| Erreur::new("déchiffrement impossible"))?;
-                String::from_utf8(texte).map_err(|_| Erreur::new("manifeste illisible"))
-            };
             match e {
-                Lu::Manifeste => {
-                    manifestes.push((chemin.clone(), suite(&mut r, ENTETE_MANIFESTE, TAILLE_MAX_MANIFESTE)?));
-                }
+                // Lu au second passage, un à la fois : n'importe quel déposant peut en laisser beaucoup, de 8 Mio.
+                Lu::Manifeste => manifestes.push(chemin.clone()),
                 Lu::ManifesteServeur => {
-                    let texte = suite(&mut r, MANIFESTE_SERVEUR, TAILLE_MAX_MANIFESTE_SERVEUR)?;
+                    let texte = suite_du_texte(&mut r, MANIFESTE_SERVEUR, TAILLE_MAX_MANIFESTE_SERVEUR)?;
                     let id = nom_du_chemin(&chemin).and_then(|n| n.strip_suffix(SUFFIXE_MANIFESTE_SERVEUR));
                     let id = id.filter(|i| identifiant_valide(i));
                     let id = id.ok_or_else(|| Erreur::new("manifeste du serveur mal nommé"))?;
@@ -660,16 +781,33 @@ pub fn ouvrir_dossier_avec_kit(
             .and_then(|id| serveur.get(id))
             .map(|(p, _)| p.clone())
     };
-    // Un fichier refusé au premier passage part avec son manifeste du serveur, s'il en a un (#61).
+    // Un fichier refusé au premier passage part avec son manifeste du serveur, s'il en a un.
     for r in &mut resultat.refuses {
         let du_serveur: Vec<PathBuf> = r.fichiers.iter().filter_map(|f| manifeste_de(f)).collect();
         r.fichiers.extend(du_serveur);
     }
     let contacts = carnet.lister()?;
+    let client = carnet.dossier_client();
+    let mut connus = DejaOuverts::lire(client).unwrap_or_else(|e| {
+        resultat.avis.push(format!("envois déjà ouverts illisibles, un ancien envoi pourrait se rouvrir : {e}"));
+        DejaOuverts::default()
+    });
     let mut avec_manifeste = Vec::new();
-    // Le texte du manifeste de chaque envoi ouvert dans ce passage : une copie n'est reconnue que si elle est identique.
-    let mut textes_ouverts: BTreeMap<String, String> = BTreeMap::new();
-    for (chemin_manifeste, texte) in manifestes {
+    // L'empreinte du manifeste de chaque envoi ouvert dans ce passage : une copie n'est reconnue que si elle est
+    // identique.
+    let mut textes_ouverts: BTreeMap<String, [u8; 32]> = BTreeMap::new();
+    for chemin_manifeste in manifestes {
+        let texte = match lire_manifeste_recu(identite, &chemin_manifeste) {
+            Ok(t) => t,
+            Err(e) => {
+                let quoi = chemin_manifeste.display().to_string();
+                let du_serveur = manifeste_de(&chemin_manifeste);
+                let fichiers = std::iter::once(chemin_manifeste).chain(du_serveur).collect();
+                resultat.refuses.push(Refus::nouveau(quoi, &e, fichiers));
+                continue;
+            }
+        };
+        let empreinte: [u8; 32] = Sha256::digest(texte.as_bytes()).into();
         let (m, signature) = match lire_manifeste(&texte) {
             Ok(x) => x,
             Err(e) => {
@@ -683,28 +821,53 @@ pub fn ouvrir_dossier_avec_kit(
         // Le même manifeste arrivé deux fois (renvoyé par une reprise, constat C17) : la copie, identique octet pour
         // octet, part avec l'envoi déjà ouvert, sans seconde ouverture ni seconde ligne au bilan. Un autre manifeste
         // pour le même envoi suit le chemin ordinaire (signature vérifiée).
-        if textes_ouverts.get(&m.envoi) == Some(&texte)
+        if textes_ouverts.get(&m.envoi) == Some(&empreinte)
             && let Some(o) = resultat.ouverts.iter_mut().find(|o| !o.mode_a && o.envoi == m.envoi)
         {
             o.fichiers.extend(manifeste_de(&chemin_manifeste));
             o.fichiers.push(chemin_manifeste);
             continue;
         }
-        match ouvrir_envoi(identite, &moi, &contacts, &m, &signature, morceaux.get(&m.envoi), (depuis, vers)) {
-            Ok(Some(mut o)) => {
+        let deja = connus.quand(&m.de, &m.envoi);
+        let rouvrir = origine == Origine::Dossier || deja.is_none();
+        match ouvrir_envoi(identite, &moi, &contacts, &m, &signature, morceaux.get(&m.envoi), (client, vers), rouvrir) {
+            Ok(Issue::Ouvert(mut o)) => {
+                o.deja_ouvert_le = deja;
+                o.origine = origine;
+                if deja.is_none()
+                    && let Err(e) = connus.noter(client, &m.de, &m.envoi, maintenant())
+                {
+                    resultat.avis.push(format!("envoi {} pas noté comme ouvert : {e}", m.envoi));
+                }
+                resultat.avis.extend(avis_nom_change(&format!("envoi {}", m.envoi), &m.nom));
                 o.fichiers.push(chemin_manifeste);
                 o.fichiers.extend(morceaux.get(&m.envoi).into_iter().flat_map(|x| x.values().cloned()));
                 o.fichiers.extend(doublons.remove(&m.envoi).unwrap_or_default());
-                textes_ouverts.insert(m.envoi.clone(), texte.clone());
+                textes_ouverts.insert(m.envoi.clone(), empreinte);
                 let du_serveur: Vec<PathBuf> = o.fichiers.iter().filter_map(|f| manifeste_de(f)).collect();
                 o.fichiers.extend(du_serveur);
                 o.classique = classiques.contains(&m.envoi);
                 resultat.ouverts.push(o);
             }
-            Ok(None) => resultat.incomplets.push(m.envoi.clone()),
+            Ok(Issue::DejaOuvert(de)) => {
+                resultat.avis.push(format!(
+                    "envoi {} de {}, déjà ouvert le {}, présenté de nouveau par le serveur : pas rouvert",
+                    m.envoi,
+                    affichable(&de),
+                    crate::date::iso_utc(deja.unwrap_or_default())
+                ));
+                resultat.copies.push(chemin_manifeste);
+                resultat.copies.extend(morceaux.get(&m.envoi).into_iter().flat_map(|x| x.values().cloned()));
+                resultat.copies.extend(doublons.remove(&m.envoi).unwrap_or_default());
+            }
+            Ok(Issue::Incomplet) => {
+                let mut fichiers = vec![chemin_manifeste];
+                fichiers.extend(morceaux.get(&m.envoi).into_iter().flat_map(|x| x.values().cloned()));
+                resultat.attentes.push(Refus::nouveau(m.envoi.clone(), &SUITE_ATTENDUE, fichiers));
+            }
             Err(e) => {
                 // Le manifeste, les morceaux et leurs copies, avec leurs manifestes du serveur : tout ce que
-                // `plisur ecarter` rangera si l'utilisateur le met de côté (#61).
+                // `plisur ecarter` rangera si l'utilisateur le met de côté.
                 let mut fichiers = vec![chemin_manifeste];
                 fichiers.extend(morceaux.get(&m.envoi).into_iter().flat_map(|x| x.values().cloned()));
                 fichiers.extend(doublons.remove(&m.envoi).unwrap_or_default());
@@ -714,23 +877,46 @@ pub fn ouvrir_dossier_avec_kit(
             }
         }
     }
-    resultat.incomplets.extend(morceaux.keys().filter(|e| !avec_manifeste.contains(e)).cloned());
+    for (envoi, rangs) in morceaux.iter().filter(|(e, _)| !avec_manifeste.contains(e)) {
+        // Un morceau en double d'un envoi déjà ouvert, arrivé après lui (constat C17) : sa suite ne viendra pas.
+        if origine == Origine::Serveur
+            && let Some(le) = connus.envoi(envoi)
+        {
+            let quand = crate::date::iso_utc(le);
+            resultat.avis.push(format!("morceaux de l'envoi {envoi}, déjà ouvert le {quand} : rangés avec lui"));
+            resultat.copies.extend(rangs.values().cloned());
+            resultat.copies.extend(doublons.remove(envoi).unwrap_or_default());
+            continue;
+        }
+        let fichiers = rangs.values().cloned().collect();
+        resultat.attentes.push(Refus::nouveau(envoi.clone(), &SUITE_ATTENDUE, fichiers));
+    }
     // Les dépôts mode A, d'après leur manifeste du serveur.
     for (id, (chemin_manifeste, m)) in serveur.iter().filter(|(_, (_, m))| m.mode == 'A') {
         let Some(contenu) = autres.remove(id) else {
-            resultat.incomplets.push(format!("dépôt {id}"));
+            let fichiers = vec![chemin_manifeste.clone()];
+            resultat.attentes.push(Refus::nouveau(format!("dépôt {id}"), &SUITE_ATTENDUE, fichiers));
             continue;
         };
-        match ouvrir_depot_a(identite, &contenu, id, m, depuis, vers) {
-            Ok(chemin) => resultat.ouverts.push(Ouvert {
-                chemin,
-                de: format!("compte {}", m.deposant),
-                taille: m.taille,
-                envoi: id.clone(),
-                fichiers: vec![contenu, chemin_manifeste.clone()],
-                mode_a: true,
-                classique: m.classique,
-            }),
+        match ouvrir_depot_a(identite, &contenu, id, m, client, vers) {
+            Ok(chemin) => {
+                resultat.avis.extend(avis_nom_change(&format!("dépôt {id}"), &m.nom));
+                resultat.ouverts.push(Ouvert {
+                    chemin,
+                    de: match origine {
+                        Origine::Serveur => format!("compte {}", m.deposant),
+                        Origine::Dossier => format!("origine inconnue (cite le compte {})", m.deposant),
+                    },
+                    origine,
+                    taille: m.taille,
+                    envoi: id.clone(),
+                    fichiers: vec![contenu, chemin_manifeste.clone()],
+                    mode_a: true,
+                    classique: m.classique,
+                    envoye_le: Some(m.depose_le),
+                    deja_ouvert_le: None,
+                })
+            }
             Err(e) => {
                 resultat.refuses.push(Refus::nouveau(
                     format!("dépôt {id}"),
@@ -741,12 +927,49 @@ pub fn ouvrir_dossier_avec_kit(
         }
     }
     // Un contenu sans manifeste du serveur (pas encore arrivé) : on attend, rien n'est écrit.
-    resultat.incomplets.extend(autres.keys().map(|id| format!("dépôt {id}")));
-    resultat.incomplets.sort();
+    for (id, contenu) in &autres {
+        resultat.attentes.push(Refus::nouveau(format!("dépôt {id}"), &SUITE_ATTENDUE, vec![contenu.clone()]));
+    }
+    for a in &mut resultat.attentes {
+        a.fichiers.extend(doublons.remove(&a.quoi).unwrap_or_default());
+        let du_serveur: Vec<PathBuf> = a.fichiers.iter().filter_map(|f| manifeste_de(f)).collect();
+        a.fichiers.extend(du_serveur);
+    }
+    let du_serveur: Vec<PathBuf> = resultat.copies.iter().filter_map(|f| manifeste_de(f)).collect();
+    resultat.copies.extend(du_serveur);
+    resultat.attentes.sort_by(|a, b| a.quoi.cmp(&b.quoi));
+    resultat.incomplets = resultat.attentes.iter().map(|a| a.quoi.clone()).collect();
     resultat.incomplets.dedup();
     Ok(resultat)
 }
 
+/// La suite d'un texte dont la première ligne, `entete`, est déjà lue : `max` octets au plus.
+fn suite_du_texte(r: &mut dyn std::io::Read, entete: &str, max: u64) -> Result<String, Erreur> {
+    let mut texte = format!("{entete}\n").into_bytes();
+    r.take(max).read_to_end(&mut texte).map_err(|_| Erreur::new("déchiffrement impossible"))?;
+    String::from_utf8(texte).map_err(|_| Erreur::new("manifeste illisible"))
+}
+
+/// Le texte d'un manifeste d'envoi reçu, déchiffré.
+fn lire_manifeste_recu(identite: &Cles<'_>, chemin: &Path) -> Result<String, Erreur> {
+    let mut r = dechiffreur(identite, chemin)?;
+    match lire_entete(&mut r)? {
+        Lu::Manifeste => suite_du_texte(&mut r, ENTETE_MANIFESTE, TAILLE_MAX_MANIFESTE),
+        // Le fichier a changé depuis le premier passage.
+        _ => Err(Erreur::new("manifeste illisible")),
+    }
+}
+
+/// Ce que donne un envoi vérifié.
+enum Issue {
+    Ouvert(Ouvert),
+    /// Il manque des morceaux.
+    Incomplet,
+    /// Déjà ouvert sur ce poste, de cet expéditeur (son nom) : pas rouvert.
+    DejaOuvert(String),
+}
+
+#[allow(clippy::too_many_arguments)] // une seule étape, appelée d'un seul endroit
 fn ouvrir_envoi(
     identite: &Cles<'_>,
     moi: &[String],
@@ -754,10 +977,11 @@ fn ouvrir_envoi(
     m: &Manifeste,
     signature: &SignatureHybride,
     morceaux: Option<&BTreeMap<u64, PathBuf>>,
-    (depuis, vers): (&Path, &Path),
-) -> Result<Option<Ouvert>, Erreur> {
+    (client, vers): (&Path, &Path),
+    rouvrir: bool,
+) -> Result<Issue, Erreur> {
     // L'expéditeur : un contact vérifié, dont la clé signe ce manifeste.
-    let contact = contacts.iter().find(|c| hex(&c.carte.empreinte()) == m.de).ok_or_else(|| {
+    let contact = crate::carnet::par_empreinte(contacts, &m.de).ok_or_else(|| {
         Erreur::new("expéditeur inconnu : ajoutez sa carte et vérifiez-la, puis rouvrez ; rien n'est écrit")
     })?;
     if !matches!(contact.etat, Etat::Verifie { .. }) {
@@ -780,7 +1004,7 @@ fn ouvrir_envoi(
         return Err(Erreur::new("nom de fichier dangereux : refusé"));
     }
     let n = u64::try_from(m.morceaux.len()).unwrap_or(u64::MAX);
-    let Some(morceaux) = morceaux.filter(|x| u64::try_from(x.len()).ok() == Some(n)) else { return Ok(None) };
+    let complet = morceaux.filter(|x| u64::try_from(x.len()).ok() == Some(n));
     let ouvert = |chemin| Ouvert {
         chemin,
         de: contact.carte.nom.clone(),
@@ -789,78 +1013,145 @@ fn ouvrir_envoi(
         fichiers: Vec::new(),
         mode_a: false,
         classique: false,
+        envoye_le: Some(m.cree_le),
+        origine: Origine::Serveur,
+        deja_ouvert_le: None,
     };
     // Déjà ouvert par une ouverture coupée avant le rangement : pas une seconde copie.
-    if let Some(final_) = deja_pose(depuis, vers, &m.envoi)? {
-        return Ok(Some(ouvert(final_)));
+    if let Some(final_) = deja_pose(client, vers, &m.envoi, (m.taille, &m.sha256))? {
+        return Ok(Issue::Ouvert(ouvert(final_)));
     }
+    if !rouvrir {
+        return Ok(Issue::DejaOuvert(contact.carte.nom.clone()));
+    }
+    let Some(morceaux) = complet else { return Ok(Issue::Incomplet) };
     // Second passage : chaque morceau, dans l'ordre, vérifié puis ajouté au fichier assemblé à côté.
     dossier::preparer(vers)?;
-    let final_ = nom_libre(vers, &m.nom)?;
-    let temporaire = vers.join(format!(".{}.ouverture", m.envoi));
+    let temporaire = ouverture_provisoire(vers, &m.envoi);
     // Laissé par une ouverture coupée : on recommence (le nom est à nous seuls).
     let _ = std::fs::remove_file(&temporaire);
     let resultat =
-        assembler(identite, m, morceaux, &temporaire).and_then(|()| poser(depuis, &m.envoi, &temporaire, &final_));
-    if let Err(e) = resultat {
+        assembler(identite, m, morceaux, &temporaire).and_then(|()| poser(client, &m.envoi, &temporaire, vers, &m.nom));
+    if resultat.is_err() {
         let _ = std::fs::remove_file(&temporaire);
-        return Err(e);
     }
-    Ok(Some(ouvert(final_)))
+    resultat.map(|final_| Issue::Ouvert(ouvert(final_)))
 }
 
-/// Les ouvertures en cours, notées avant le renommage final (`<boîte>/.en_cours/<identifiant>` : chemin final, puis
-/// temporaire). Une ouverture coupée entre le renommage et le rangement des fichiers reçus serait sinon refaite, en
-/// seconde copie.
-const DOSSIER_EN_COURS: &str = ".en_cours";
+/// Les ouvertures en cours, notées avant le renommage final (`<dossier du client>/ouvertures/<identifiant>` : chemin
+/// final, puis temporaire). Jamais dans le dossier d'où viennent les fichiers : d'autres peuvent y écrire, ou il peut
+/// être en lecture seule (clé USB, partage). Une ouverture coupée entre le renommage et le rangement des fichiers reçus
+/// serait sinon refaite, en seconde copie.
+const DOSSIER_EN_COURS: &str = "ouvertures";
 
-fn marque(depuis: &Path, id: &str) -> Result<PathBuf, Erreur> {
+fn marque(client: &Path, id: &str) -> Result<PathBuf, Erreur> {
     if !identifiant_valide(id) {
         return Err(Erreur::new("identifiant d'envoi refusé : 32 chiffres hexadécimaux attendus"));
     }
-    Ok(depuis.join(DOSSIER_EN_COURS).join(id))
+    Ok(client.join(DOSSIER_EN_COURS).join(id))
 }
 
-/// Une ouverture déjà faite, ou qu'il ne restait qu'à renommer, d'après sa marque. La marque n'est crue que si elle
-/// désigne nos propres noms : le fichier final dans `vers`, le temporaire `vers/.<id>.ouverture`. Une marque posée par
-/// quelqu'un d'autre (dossier partagé, clé USB) ne fait donc rien déplacer ailleurs.
-fn deja_pose(depuis: &Path, vers: &Path, id: &str) -> Result<Option<PathBuf>, Erreur> {
-    let m = marque(depuis, id)?;
-    let Ok(texte) = std::fs::read_to_string(&m) else { return Ok(None) };
+/// Une ouverture déjà faite, d'après sa marque. La marque n'est crue que si elle désigne nos propres noms (le fichier
+/// final dans `vers`, le temporaire `vers/.<id>.ouverture`) et si le fichier final est celui attendu, taille et SHA-256
+/// (`attendu`) : un autre fichier a pu prendre ce nom entre-temps. Sinon la
+/// marque est oubliée et l'envoi s'ouvre de nouveau, sous un nom libre : au pire une copie de plus, jamais un fichier
+/// perdu ni attribué à un autre expéditeur.
+fn deja_pose(client: &Path, vers: &Path, id: &str, attendu: (u64, &str)) -> Result<Option<PathBuf>, Erreur> {
+    let m = marque(client, id)?;
+    let Ok(texte) = dossier::lire(&m) else { return Ok(None) };
     let mut l = texte.lines();
-    let (Some(final_), Some(temporaire)) = (l.next().map(PathBuf::from), l.next().map(PathBuf::from)) else {
-        let _ = std::fs::remove_file(&m);
-        return Ok(None);
-    };
-    if final_.parent() != Some(vers) || temporaire != vers.join(format!(".{id}.ouverture")) {
-        let _ = std::fs::remove_file(&m);
-        return Ok(None);
-    }
-    if std::fs::symlink_metadata(&final_).is_ok() {
-        return Ok(Some(final_));
-    }
-    if std::fs::symlink_metadata(&temporaire).is_ok() {
-        std::fs::rename(&temporaire, &final_).map_err(|e| Erreur::new(format!("{} : {e}", final_.display())))?;
+    if let (Some(final_), Some(temporaire)) = (l.next().map(PathBuf::from), l.next().map(PathBuf::from))
+        && final_.parent() == Some(vers)
+        && temporaire == ouverture_provisoire(vers, id)
+        && est_le_fichier(&final_, attendu)
+    {
+        // Coupée entre les deux noms : le fichier est à sa place, l'autre nom ne sert plus.
+        let _ = std::fs::remove_file(&temporaire);
         return Ok(Some(final_));
     }
     let _ = std::fs::remove_file(&m);
     Ok(None)
 }
 
-/// Met le fichier ouvert à sa place : la marque d'abord (écrite sur le disque), puis le renommage.
-fn poser(depuis: &Path, id: &str, temporaire: &Path, final_: &Path) -> Result<(), Erreur> {
-    let (Some(f), Some(t)) = (final_.to_str(), temporaire.to_str()) else {
-        return Err(Erreur::new("dossier de destination au nom illisible (pas en UTF-8)"));
-    };
-    dossier::preparer(&depuis.join(DOSSIER_EN_COURS))?;
-    dossier::ecrire_prive(&marque(depuis, id)?, format!("{f}\n{t}\n").as_bytes(), false)?;
+/// Vrai si `chemin` est un fichier ordinaire de cette taille et de ce SHA-256 (hexadécimal).
+fn est_le_fichier(chemin: &Path, (taille, sha256): (u64, &str)) -> bool {
+    if !std::fs::symlink_metadata(chemin).is_ok_and(|m| m.is_file() && m.len() == taille) {
+        return false;
+    }
+    let Ok(mut f) = std::fs::File::open(chemin) else { return false };
+    let mut h = Sha256::new();
+    let mut tampon = vec![0u8; 64 * 1024];
+    loop {
+        match f.read(&mut tampon) {
+            Ok(0) => return hex(&h.finalize()) == sha256,
+            Ok(n) => h.update(tampon.get(..n).unwrap_or_default()),
+            Err(_) => return false,
+        }
+    }
+}
+
+/// Ce qu'on dit d'un fichier écrit sous un autre nom que le sien ([`nom_d_arrivee`]). Sans le nom : ce texte va aussi
+/// dans le journal de l'agent.
+fn avis_nom_change(quoi: &str, nom: &str) -> Option<String> {
+    nom_d_arrivee(nom).map(|_| {
+        format!(
+            "{quoi} : nom changé à l'arrivée, il aurait trompé (caractère invisible, suite d'espaces, ou type de \
+             fichier que l'ordinateur interprète sans qu'on l'ouvre) ; demandez à l'expéditeur ce que c'est"
+        )
+    })
+}
+
+/// Met le fichier ouvert à sa place, sous `nom` (neutralisé s'il trompe) ou un nom libre : marqué « venu d'Internet »,
+/// puis la marque d'ouverture (écrite sur le disque), puis son nom définitif.
+fn poser(client: &Path, id: &str, temporaire: &Path, vers: &Path, nom: &str) -> Result<PathBuf, Erreur> {
+    let illisible = || Erreur::new("dossier de destination au nom illisible (pas en UTF-8)");
+    let t = temporaire.to_str().ok_or_else(illisible)?;
+    let fichier_marque = marque(client, id)?;
+    dossier::preparer(&client.join(DOSSIER_EN_COURS))?;
     marquer_venu_d_internet(temporaire);
-    std::fs::rename(temporaire, final_).map_err(|e| Erreur::new(format!("{} : {e}", final_.display())))
+    let neutralise = nom_d_arrivee(nom);
+    placer_libre(temporaire, vers, neutralise.as_deref().unwrap_or(nom), &mut |final_| {
+        let f = final_.to_str().ok_or_else(illisible)?;
+        dossier::ecrire_prive(&fichier_marque, format!("{f}\n{t}\n").as_bytes(), false)
+    })
+    .inspect_err(|_| effacer_marque(client, id))
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used)]
+mod tests_placer {
+    use super::placer_libre;
+
+    /// Un autre programme prend le nom choisi au dernier moment (dossier lu et écrit par un logiciel métier) : son
+    /// fichier reste, le nôtre va au nom suivant.
+    #[test]
+    fn nom_pris_au_dernier_moment() {
+        let d = tempfile::tempdir().unwrap();
+        let source = d.path().join(".source");
+        std::fs::write(&source, "le nôtre").unwrap();
+        let mut essais = 0;
+        let c = placer_libre(&source, d.path(), "facture.pdf", &mut |cible| {
+            essais += 1;
+            if essais < 3 {
+                std::fs::write(cible, "le leur").unwrap();
+            }
+            Ok(())
+        })
+        .unwrap();
+        assert_eq!(c, d.path().join("facture (3).pdf"));
+        assert_eq!(std::fs::read_to_string(&c).unwrap(), "le nôtre");
+        for n in ["facture.pdf", "facture (2).pdf"] {
+            assert_eq!(std::fs::read_to_string(d.path().join(n)).unwrap(), "le leur");
+        }
+        assert!(!source.exists());
+    }
 }
 
 /// Sous Windows, la marque « venu d'Internet » (Mark-of-the-Web, zone 3), posée avant que le fichier prenne sa place :
 /// Office l'ouvre en mode protégé, SmartScreen vérifie un programme avant de le lancer, comme pour un fichier
-/// téléchargé. Sans objet ailleurs ; si le volume ne la prend pas (FAT, certains partages), le fichier reste reçu.
+/// téléchargé. Sous macOS, la quarantaine (`com.apple.quarantine`), que Gatekeeper exige pour contrôler un programme :
+/// par l'outil du système, sur le nom provisoire que le client a choisi, jamais sur celui de l'expéditeur. Sans objet
+/// ailleurs ; si le volume ne la prend pas (FAT, certains partages), le fichier reste reçu.
 pub fn marquer_venu_d_internet(chemin: &Path) {
     #[cfg(windows)]
     {
@@ -868,8 +1159,38 @@ pub fn marquer_venu_d_internet(chemin: &Path) {
         flux.push(":Zone.Identifier");
         let _ = std::fs::write(PathBuf::from(flux), b"[ZoneTransfer]\r\nZoneId=3\r\n");
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    if let Ok(chemin) = std::path::absolute(chemin) {
+        let _ = std::process::Command::new("/usr/bin/xattr")
+            .args(["-w", "com.apple.quarantine", &format!("0081;{:x};Plisur;", maintenant())])
+            .arg(chemin)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     let _ = chemin;
+}
+
+fn maintenant() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+#[cfg(all(test, target_os = "macos"))]
+#[allow(clippy::unwrap_used)]
+mod tests_macos {
+    #[test]
+    fn fichier_ouvert_mis_en_quarantaine() {
+        let d = tempfile::tempdir().unwrap();
+        let temporaire = d.path().join(".t");
+        std::fs::write(&temporaire, b"contenu").unwrap();
+        let id = "0123456789abcdef0123456789abcdef";
+        let final_ = super::poser(&d.path().join("boite"), id, &temporaire, d.path(), "bilan.pdf").unwrap();
+        let lu = std::process::Command::new("/usr/bin/xattr").args(["-p", "com.apple.quarantine"]).arg(final_).output();
+        let lu = String::from_utf8(lu.unwrap().stdout).unwrap();
+        assert!(lu.starts_with("0081;") && lu.contains(";Plisur;"), "{lu}");
+    }
 }
 
 #[cfg(all(test, windows))]
@@ -878,9 +1199,10 @@ mod tests_windows {
     #[test]
     fn fichier_ouvert_marque_venu_d_internet() {
         let d = tempfile::tempdir().unwrap();
-        let (depuis, temporaire, final_) = (d.path().join("boite"), d.path().join(".t"), d.path().join("bilan.pdf"));
+        let (client, temporaire) = (d.path().join("boite"), d.path().join(".t"));
         std::fs::write(&temporaire, b"contenu").unwrap();
-        super::poser(&depuis, "0123456789abcdef0123456789abcdef", &temporaire, &final_).unwrap();
+        let id = "0123456789abcdef0123456789abcdef";
+        let final_ = super::poser(&client, id, &temporaire, d.path(), "bilan.pdf").unwrap();
         let mut flux = final_.as_os_str().to_owned();
         flux.push(":Zone.Identifier");
         let marque = std::fs::read_to_string(std::path::PathBuf::from(flux)).unwrap();
@@ -890,8 +1212,8 @@ mod tests_windows {
 }
 
 /// Oublie la marque d'une ouverture dont les fichiers reçus sont rangés.
-pub fn effacer_marque(depuis: &Path, id: &str) {
-    if let Ok(m) = marque(depuis, id) {
+pub fn effacer_marque(client: &Path, id: &str) {
+    if let Ok(m) = marque(client, id) {
         let _ = std::fs::remove_file(m);
     }
 }
@@ -908,18 +1230,17 @@ fn ouvrir_depot_a(
     contenu: &Path,
     id: &str,
     m: &ManifesteServeur,
-    depuis: &Path,
+    client: &Path,
     vers: &Path,
 ) -> Result<PathBuf, Erreur> {
     if !nom_de_fichier_valide(&m.nom) {
-        return Err(Erreur::new(format!("nom refusé : {:?} (pas un nom sûr sous Windows, Linux et macOS)", m.nom)));
+        return Err(Erreur::new("nom refusé : pas un nom sûr sous Windows, Linux et macOS"));
     }
-    if let Some(final_) = deja_pose(depuis, vers, id)? {
+    if let Some(final_) = deja_pose(client, vers, id, (m.taille, &m.sha256))? {
         return Ok(final_);
     }
     dossier::preparer(vers)?;
-    let final_ = nom_libre(vers, &m.nom)?;
-    let temporaire = vers.join(format!(".{id}.ouverture"));
+    let temporaire = ouverture_provisoire(vers, id);
     let _ = std::fs::remove_file(&temporaire);
     let resultat = (|| {
         let mut options = std::fs::OpenOptions::new();
@@ -952,13 +1273,12 @@ fn ouvrir_depot_a(
         }
         f.sync_all().map_err(|e| Erreur::new(format!("{} : {e}", temporaire.display())))?;
         drop(f);
-        poser(depuis, id, &temporaire, &final_)
+        poser(client, id, &temporaire, vers, &m.nom)
     })();
-    if let Err(e) = resultat {
+    if resultat.is_err() {
         let _ = std::fs::remove_file(&temporaire);
-        return Err(e);
     }
-    Ok(final_)
+    resultat
 }
 
 fn assembler(

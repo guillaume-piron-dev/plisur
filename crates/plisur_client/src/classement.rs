@@ -1,4 +1,4 @@
-//! Classement des fichiers reçus par une IA locale (#42, doc 16 § 3), pour `plisur-agent --classer`.
+//! Classement des fichiers reçus par une IA locale (doc 16 § 3), pour `plisur-agent --classer`.
 //!
 //! Après déchiffrement et après l'antivirus, sur la machine du destinataire, un modèle **local** (Ollama, ou tout
 //! serveur qui parle son API `/api/chat`) choisit un rangement parmi ceux que le destinataire a donnés ; le fichier va
@@ -49,8 +49,8 @@ pub struct Classeur {
 pub fn adresse_locale(texte: &str) -> Result<(SocketAddr, String), Erreur> {
     let refus = || {
         Erreur::new(format!(
-            "--ia {texte} : seulement une adresse de cette machine (127.0.0.1, ::1 ou localhost, avec le port) ; jamais un \
-             service en ligne"
+            "--ia {texte} : seulement une adresse de cette machine (127.0.0.1, ::1 ou localhost, avec le port) ; \
+             jamais un service en ligne"
         ))
     };
     let t = texte.strip_prefix("http://").unwrap_or(texte).trim_end_matches('/');

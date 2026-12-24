@@ -1,7 +1,7 @@
 //! Images des écrans de Plisur **sans fenêtre ni affichage** : le rendu logiciel de Slint dessine la vraie interface
 //! dans une image, avec les polices du système, sur un poste de démonstration (aucun fichier lu, aucun réseau). Pour
-//! vérifier la mise en page (texte coupé, débordement, colonnes) à plusieurs tailles et échelles, en clair et en sombre,
-//! sans toucher à l'écran de personne.
+//! vérifier la mise en page (texte coupé, débordement, colonnes) à plusieurs tailles et échelles, en clair et en
+//! sombre, sans toucher à l'écran de personne.
 //!
 //! ```text
 //! cargo run -p plisur_interface --example rendu_ecrans -- <dossier de sortie> [largeur hauteur échelle]…
@@ -16,6 +16,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+use plisur_client::accuses::Remise;
 use plisur_client::envoi::Resume;
 use plisur_client::historique::Recu;
 use plisur_interface::{AccuseVu, ContactVu, FenetrePlisur, Vue, montrer};
@@ -33,7 +34,7 @@ impl Platform for Plateforme {
     }
 }
 
-const ONGLETS: [&str; 6] = ["envoyer", "recus", "envoyes", "accuses", "contacts", "cle"];
+const ONGLETS: [&str; 7] = ["envoyer", "recus", "envoyes", "accuses", "contacts", "cle", "serveur"];
 
 /// Un poste de démonstration : des reçus nouveaux et ouverts, un reçu sans protection post-quantique, un programme
 /// reçu, des envois dans chaque état, des accusés, des contacts, le kit encore sur le poste.
@@ -46,6 +47,7 @@ fn demonstration() -> Vue {
         envoi: format!("{i:032x}"),
         mode_a,
         classique,
+        envoye_le: Some(1_797_990_000 + i * 5_400),
     };
     let envoi = |i: u64, nom: &str, deposes: u64, morceaux: u64, termine: bool| Resume {
         id: format!("{:032x}", 100 + i),
@@ -56,11 +58,19 @@ fn demonstration() -> Vue {
         deposes,
         morceaux,
         termine,
+        compte: Some("dupont".into()),
     };
     Vue {
         nom: Some("Cabinet Martin".into()),
         empreinte: "40213 77810 19254 66032 81147 50998".into(),
         serveur: "sftp.transports-martin.example:22, compte comptabilite".into(),
+        serveur_choisi: plisur_client::ssh::Serveur::nouveau(
+            "sftp.transports-martin.example",
+            22,
+            "comptabilite",
+            "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU",
+        )
+        .ok(),
         verifies: vec!["Atelier Dupont".into(), "Cabinet Morel".into()],
         a_verifier: 1,
         contacts: vec![
@@ -92,6 +102,7 @@ fn demonstration() -> Vue {
                 deposes: 8,
                 remis: 8,
                 classique: false,
+                remise: Remise::Complete,
             },
             AccuseVu {
                 envoi: format!("{:032x}", 103),
@@ -100,6 +111,7 @@ fn demonstration() -> Vue {
                 deposes: 3,
                 remis: 1,
                 classique: true,
+                remise: Remise::EnAttente,
             },
         ],
         cle_accuses: true,

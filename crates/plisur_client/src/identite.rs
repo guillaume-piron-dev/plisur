@@ -13,7 +13,7 @@
 //! Fichier `identite.txt` du dossier du client, réservé à l'utilisateur (0600 sous Unix ; sous Windows, protégé en
 //! plus par DPAPI : il ne s'ouvre que dans la session de l'utilisateur, sur ce poste), jamais écrasé. Les clés
 //! secrètes sont effacées de la mémoire après usage. Sans elle, les fichiers reçus sont illisibles : le kit de
-//! récupération ([`crate::kit`]), écrit à côté une seule fois pour être imprimé, en garde une seconde identité.
+//! récupération ([`crate::kit`]), écrit à côté une seule fois, en garde une seconde identité.
 
 use std::path::{Path, PathBuf};
 
@@ -79,7 +79,8 @@ impl Identite {
         let fichier_kit = dossier_client.join(crate::kit::FICHIER);
         if std::fs::symlink_metadata(&fichier_kit).is_ok() {
             return Err(Erreur::new(format!(
-                "{} existe déjà : rangez ce kit (il appartient à une autre identité), puis recommencez",
+                "{} existe déjà, sans identité à côté : c'est le kit d'une autre identité, ou d'une création \
+                 interrompue. Rangez-le ailleurs, puis recommencez",
                 fichier_kit.display()
             )));
         }
@@ -96,8 +97,14 @@ impl Identite {
         let identite =
             Identite { nom: nom.to_owned(), age, recuperation, signature: CleHybride::depuis_graines(&ed, &ml)? };
         let empreinte = crate::envoi::hex(&identite.carte()?.empreinte());
-        dossier::ecrire_secret(&f, texte.as_bytes(), true)?;
+        // Le kit d'abord : une identité sans kit ne se refait pas (elle n'est jamais remplacée), et sa carte
+        // annoncerait une clé de récupération dont le secret est perdu. Un kit sans identité, lui, n'a encore rien à
+        // rouvrir.
         kit.pour_carte(empreinte).ecrire(dossier_client)?;
+        if let Err(e) = dossier::ecrire_secret(&f, texte.as_bytes(), true) {
+            let _ = std::fs::remove_file(&fichier_kit);
+            return Err(e);
+        }
         Ok(identite)
     }
 
@@ -111,6 +118,7 @@ impl Identite {
             )));
         }
         let texte = dossier::lire_secret(&f)?;
+        crate::kit::proteger_ancien(dossier_client);
         let (v, _) = champs(&texte, "identité", ENTETE, &["nom", "age", "recuperation", "ed25519", "mldsa65"], &[])?;
         let [nom, age, recuperation, ed, ml] = v.as_slice() else { return Err(Erreur::new("identité illisible")) };
         if !nom_valide(nom) {
@@ -128,6 +136,11 @@ impl Identite {
     /// Le nom affiché.
     pub fn nom(&self) -> &str {
         &self.nom
+    }
+
+    /// Son nom, pour nommer un fichier à donner : lettres, chiffres et tirets, le reste en « _ ».
+    pub fn nom_de_fichier(&self) -> String {
+        self.nom().chars().map(|c| if c.is_alphanumeric() || c == '-' { c } else { '_' }).collect()
     }
 
     /// La carte de contact, à donner à ses correspondants.
@@ -197,6 +210,22 @@ mod tests {
         let autre = Identite::creer(&d.path().join("autre"), "Zoé Martin").unwrap();
         assert_ne!(autre.carte().unwrap().empreinte(), carte.empreinte());
         assert!(autre.verifier_kit(&kit).is_err(), "le kit d'une autre identité est refusé");
+    }
+
+    /// Jamais d'identité sans son kit (relecture du 24/12, point 5) : si l'un des deux ne s'écrit pas, il ne reste ni
+    /// l'un ni l'autre, et la création se recommence.
+    #[test]
+    fn ni_identite_sans_kit_ni_kit_sans_identite() {
+        for bloque in [crate::kit::FICHIER, FICHIER] {
+            let d = tempfile::tempdir().unwrap();
+            // Un dossier à la place du fichier provisoire : cette écriture-là échoue.
+            let obstacle = d.path().join(format!(".{bloque}.nouveau"));
+            std::fs::create_dir(&obstacle).unwrap();
+            assert!(Identite::creer(d.path(), "Zoé").is_err(), "{bloque}");
+            assert!(!fichier(d.path()).exists() && !d.path().join(crate::kit::FICHIER).exists(), "{bloque}");
+            std::fs::remove_dir(&obstacle).unwrap();
+            Identite::creer(d.path(), "Zoé").unwrap();
+        }
     }
 
     #[test]

@@ -5,13 +5,14 @@
 //!   envois), doc 05 révisé le 22/12.
 //! - [`carte`] : la carte de contact qu'on donne à ses correspondants (parties publiques seulement), son empreinte et
 //!   le numéro de sécurité à comparer de vive voix, comme les « numéros de sécurité » de Signal.
+//! - [`cles_publiques`] : les deux fichiers à remettre à l'administrateur pour qu'il crée le compte.
 //! - [`kit`] : le kit de récupération, une seconde identité imprimée pour rouvrir ses fichiers sur un poste neuf.
-//! - [`classement`] : le classement des fichiers reçus par une IA locale (`plisur-agent --classer`, #42), désactivé
+//! - [`classement`] : le classement des fichiers reçus par une IA locale (`plisur-agent --classer`), désactivé
 //!   par défaut, jamais un service en ligne.
 //! - [`carnet`] : les contacts. Une clé de contact qui change bloque l'envoi jusqu'à une nouvelle vérification.
 //! - [`envoi`] : envoyer en mode B, par morceaux chiffrés reprenables, avec un manifeste signé.
 //! - [`ouverture`] : ouvrir ce qu'on a reçu, après avoir tout vérifié.
-//! - [`ecart`] : mettre de côté un envoi refusé, sans rien détruire, pour qu'il ne revienne plus (#61).
+//! - [`ecart`] : mettre de côté un envoi refusé, sans rien détruire, pour qu'il ne revienne plus.
 //! - [`accuses`] : les accusés de réception signés par le facteur du serveur, rapprochés des envois.
 //! - [`audit`] : ce que le serveur annonce à tous (version, algorithmes), comparé à ce que Plisur règle (sonde
 //!   externe, EXG-27).
@@ -19,7 +20,7 @@
 //! - [`ssh`] : le serveur Plisur, joint par SSH post-quantique (`mlkem768x25519-sha256` seulement) avec sa clé
 //!   d'hôte épinglée, puis SFTP : déposer en mode B, télécharger ce qui est reçu.
 //! - [`diagnostic`] : l'état du client sur le poste, sans rien de secret (`plisur diagnostic`).
-//! - [`mcp`] : le serveur MCP pour un agent IA (`plisur-mcp`, #43) : chaque envoi confirmé par une personne, à un
+//! - [`mcp`] : le serveur MCP pour un agent IA (`plisur-mcp`) : chaque envoi confirmé par une personne, à un
 //!   contact vérifié, depuis un seul dossier ; journal des actions de l'agent.
 //! - [`dossier`] : où le client range ses fichiers, et comment il les écrit (d'un coup, réservés à l'utilisateur).
 //!
@@ -28,11 +29,14 @@
 
 pub mod accuses;
 pub mod audit;
+mod borne;
 pub mod carnet;
 pub mod carte;
 pub mod classement;
+pub mod cles_publiques;
 pub mod date;
 pub mod debit;
+mod deja_ouverts;
 pub mod diagnostic;
 pub mod dossier;
 pub mod ecart;

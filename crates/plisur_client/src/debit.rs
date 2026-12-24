@@ -1,10 +1,10 @@
-//! Débit d'un envoi ou d'une réception, et l'avis « connexion lente » (#53).
+//! Débit d'un envoi ou d'une réception, et l'avis « connexion lente ».
 //!
 //! Le 23/12/2026, un téléphone en Wi-Fi a déposé 20 Mo en 0,9 s par câble, en 19 s près de la box (8,4 Mbit/s) et en
 //! 2 min 33 s à travers trois murs (1,05 Mbit/s) (constat C19, doc 11). Sous [`SEUIL_OCTETS_PAR_S`] (2 Mbit/s), une
-//! facture passe encore, mais un plan ou une archive de quelques centaines de mégaoctets prend des dizaines de minutes :
-//! l'utilisateur doit le savoir tout de suite, et savoir quoi faire. L'avis ne bloque rien : un envoi coupé reprend là
-//! où il s'est arrêté.
+//! facture passe encore, mais un plan ou une archive de quelques centaines de mégaoctets prend des dizaines de minutes
+//! : l'utilisateur doit le savoir tout de suite, et savoir quoi faire. L'avis ne bloque rien : un envoi coupé reprend
+//! là où il s'est arrêté.
 //!
 //! Seul le temps passé à déposer ou à télécharger compte : le chiffrement sur le poste n'entre pas dans la mesure.
 
@@ -71,8 +71,8 @@ impl Debit {
             Sens::Reception => "Une coupure n'est pas grave : les fichiers déjà reçus sont gardés.",
         };
         Some(format!(
-            "Connexion lente : {} mesurés{encore}. Si vous le pouvez, branchez un câble réseau ou rapprochez-vous de la \
-             box Wi-Fi. {apres}",
+            "Connexion lente : {} mesurés{encore}. Si vous le pouvez, branchez un câble réseau ou rapprochez-vous de \
+             la box Wi-Fi. {apres}",
             debit_en_clair(d)
         ))
     }

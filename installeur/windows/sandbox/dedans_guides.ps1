@@ -41,7 +41,14 @@ $null = Lancer $cli "identite creer --nom cabinet" "identite_creer"
 $creation = Get-Content "$S\identite_creer.out" -Encoding UTF8 -Raw
 $dossier = if ($creation -match 'dans (.+?)\r?\n') { $Matches[1].Trim() } else { "" }
 $kit = if ($creation -match 'KIT DE R.CUP.RATION : (.+?)\r?\n') { $Matches[1].Trim() } else { "" }
-Note "dossier du client : $dossier ; kit : $kit"
+# Le kit du poste est protégé par DPAPI : illisible hors de cette session. Le guide (§ 2) en fait une copie lisible, à
+# imprimer ou à ranger à part ; c'est elle qui se vérifie et qui sert « sans Plisur ».
+$protege = $kit -and (Get-Content $kit -TotalCount 1) -eq 'plisur-dpapi v1' -and -not (Select-String -Path $kit -Pattern 'AGE-SECRET-KEY' -Quiet)
+Note "VERIF kit_protege_sur_le_poste $(if ($protege) { 'OK' } else { 'ECHEC' })"
+New-Item -ItemType Directory -Force C:\cle_usb | Out-Null
+$null = Lancer $cli "kit enregistrer C:\cle_usb" "kit_enregistrer"
+$kit = "C:\cle_usb\kit_de_recuperation.txt"
+Note "dossier du client : $dossier ; copie du kit : $(Test-Path $kit)"
 $null = Lancer $cli "identite carte" "carte"
 $null = Lancer $cli "identite cle-ssh" "cle_ssh"
 # Le guide de l'administrateur (§ 6), mot pour mot, comme dans une nouvelle fenêtre PowerShell : l'installation a mis
@@ -64,6 +71,15 @@ $ascii = $octets.Count -gt 0 -and -not ($octets | Where-Object { $_ -gt 127 })
 $meme = ((Get-Content "$E\cabinet_ssh.pub") -join ' ') -eq ((Get-Content "$S\cle_ssh.out" -Encoding UTF8) -join ' ')
 $lignes = @(Get-Content "$E\cabinet_age.pub").Count
 Note "VERIF cles_du_guide_ascii $(if ($ascii -and $meme -and $lignes -eq 2) { 'OK' } else { 'ECHEC' }) ; cle-ssh $($octets.Count) octets, la même que plisur : $meme ; $lignes ligne(s) age/recuperation"
+# Le guide du destinataire (§ 3) : les deux mêmes fichiers, écrits par le client.
+New-Item -ItemType Directory -Force C:\cles_exportees | Out-Null
+$null = Lancer $cli "identite exporter C:\cles_exportees" "identite_exporter"
+$memes = $true
+foreach ($n in @("age", "ssh")) {
+  $exporte = Get-ChildItem "C:\cles_exportees\*_$n.pub" | Select-Object -First 1
+  if (-not $exporte -or ((Get-Content $exporte.FullName) -join "|") -ne ((Get-Content "$E\cabinet_$n.pub") -join "|")) { $memes = $false }
+}
+Note "VERIF cles_exportees_identiques $(if ($memes) { 'OK' } else { 'ECHEC' })"
 Note "clés du destinataire remises : $((Get-Content "$E\cabinet_age.pub").Count) ligne(s) age/recuperation"
 if ($kit) { $null = Lancer $cli "kit verifier `"$kit`"" "kit_verifier" }
 
@@ -128,7 +144,7 @@ exit /b %ERRORLEVEL%
 }
 $fausse = ($nue.Substring(0, 10) + $(if ($nue[10] -eq 'A') { 'B' } else { 'A' }) + $nue.Substring(11))
 $c = Depot $fausse "depot_empreinte_fausse"
-Note "VERIF empreinte_fausse_refusee $(if ($c -ne 0) { 'OK' } else { 'ECHEC' }) code $c"
+Note "VERIF empreinte_fausse_refusee $(if ($c -ne 0 -and $c -ne 999) { 'OK' } else { 'ECHEC' }) code $c"
 $c = Depot $nue "depot"
 Note "VERIF depot_winscp $(if ($c -eq 0) { 'OK' } else { 'ECHEC' }) code $c"
 # Guide partenaire § 6 : « option batch abort » en première commande. Sans -hostkey, WinSCP demanderait s'il faut

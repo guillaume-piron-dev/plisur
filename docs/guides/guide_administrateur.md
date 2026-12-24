@@ -188,8 +188,10 @@ client Plisur disent pourquoi, `sftp` d'OpenSSH affiche seulement « Failure ».
 (10 Gio par défaut).
 
 **Les clés d'un destinataire.** Le fichier `--destinataires` contient ses **deux** clés de réception, une par ligne :
-celle de son identité et celle de son kit de récupération. Il les trouve sur sa carte de contact
-(`plisur identite carte`, lignes `age:` et `recuperation:`) :
+celle de son identité et celle de son kit de récupération. Le plus simple : dans sa fenêtre Plisur, onglet **Serveur**,
+« Enregistrer mes clés » (ou `plisur identite exporter <dossier>`) écrit les deux fichiers à vous remettre. Assurez-vous
+qu'ils viennent bien de lui : qui les remplacerait recevrait ses fichiers. À la main, il trouve ses clés de réception sur
+sa carte de contact (`plisur identite carte`, lignes `age:` et `recuperation:`) :
 
 ```sh
 # sur le poste du destinataire, qui vous remet le fichier (il ne contient que des clés publiques)
@@ -336,7 +338,9 @@ ML-DSA-65).
 - **Vérifier un accusé** qu'on vous présente : `plisur-admin accuse verifier <fichier>`.
 - **La changer** (chaque année, ou au moindre doute) : `sudo plisur-admin facteur rotation`. Les anciennes parties
   publiques sont gardées dans `/etc/plisur/facteur/anciennes/` : les accusés déjà rendus restent vérifiables. Donnez
-  la nouvelle partie publique aux utilisateurs du client. [banc du facteur : rotation, accusé d'avant vérifié]
+  la nouvelle partie publique aux utilisateurs du client, avec le fichier de l'ancienne
+  (`/etc/plisur/facteur/anciennes/`) : il dit le dernier maillon qu'elle a pu signer, et leur client
+  (`plisur serveur cle-accuses`, pour chaque fichier) refuse alors un accusé plus récent à son nom. [banc du facteur : rotation, accusé d'avant vérifié]
 
 ## 8. Surveiller
 

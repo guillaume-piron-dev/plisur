@@ -4266,9 +4266,13 @@ dependencies = [
  "i-slint-backend-testing",
  "plisur_client",
  "png",
+ "russh",
+ "russh-sftp",
+ "sha2",
  "slint",
  "slint-build",
  "tempfile",
+ "tokio",
  "winresource",
 ]
 

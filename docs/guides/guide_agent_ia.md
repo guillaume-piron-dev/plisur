@@ -78,7 +78,10 @@ plisur-agent --vers D:\Arrivee --classer factures,commandes,contrats,divers --mo
 - Il voit le nom du fichier et, pour un fichier texte, ses 8 premiers Kio ; pas le contenu d'un PDF ou d'une image
   (rangés d'après leur nom).
 - Sa réponse ne compte que si elle est exactement l'un de vos rangements ; sinon, ou si l'IA ne répond pas, le fichier
-  va dans `--vers` même, non classé. Le journal de l'agent dit, pour chaque fichier, où il est allé et pourquoi.
+  va dans `--vers` même, non classé. Le journal de l'agent (`agent/journal.txt`) dit, pour chaque
+  fichier, où il est allé et pourquoi, sans écrire son nom : « fichier » suivi des douze premiers chiffres du SHA-256 de
+  ce nom (`printf %s 'facture.pdf' | sha256sum`), et l'identifiant de l'envoi à l'ouverture. [test :
+  `journal_sans_nom_de_fichier`]
 - Avec `--antivirus`, le contrôle passe d'abord : un fichier refusé va en quarantaine sans être montré au modèle.
 
 ## Relever des champs avec la même IA locale (`plisur-agent --extraire`)

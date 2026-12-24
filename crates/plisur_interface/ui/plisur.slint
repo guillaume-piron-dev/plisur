@@ -1,5 +1,5 @@
-// Client Plisur à l'écran (phase 3) : Envoyer, Reçus, Envoyés, Accusés, Contacts, Clé et récupération. Chaque élément sur lequel on agit a un
-// libellé accessible (lu par les lecteurs d'écran) : un test d'écran échoue sinon. Couleurs du texte : contraste d'au
+// Client Plisur à l'écran (phase 3) : Envoyer, Reçus, Envoyés, Accusés, Contacts, Clé et récupération, Serveur. Chaque
+// élément sur lequel on agit a un libellé accessible (lu par les lecteurs d'écran) : un test d'écran échoue sinon. Couleurs du texte : contraste d'au
 // moins 4,5:1 sur le fond clair (WCAG 2.2 AA).
 
 import { Button, ComboBox, LineEdit, ProgressIndicator, VerticalBox, HorizontalBox, GroupBox, TabWidget, ListView, Palette, ScrollView } from "std-widgets.slint";
@@ -33,6 +33,9 @@ export struct LigneRecu {
     taille: string,
     chemin: string,
     envoi: string,
+    // Quand il a été envoyé (vide : inconnu), et l'avertissement si c'était il y a longtemps.
+    envoye: string,
+    ancien: string,
     sans-signature: bool,
     classique: bool,
     avertissement: string,
@@ -53,6 +56,9 @@ export struct LigneEnvoi {
     etat: string,
     remis: bool,
     coupe: bool,
+    // Identifiant, et compte du destinataire sur le serveur (vide : inconnu, à demander pour reprendre).
+    id: string,
+    compte: string,
 }
 
 // Un envoi, d'après ses accusés signés.
@@ -71,13 +77,15 @@ export struct LigneContact {
     verifie: bool,
 }
 
-// Un refus de la dernière relève, encore dans la boîte (#61).
+// Un refus de la dernière relève, encore dans la boîte.
 export struct LigneRefus {
     quoi: string,
     raison: string,
+    // Le premier de ses fichiers, qui le désigne.
+    fichier: string,
 }
 
-// L'avis « connexion lente » pendant un envoi (#53) : le débit mesuré, le temps qu'il reste, et quoi faire.
+// L'avis « connexion lente » pendant un envoi : le débit mesuré, le temps qu'il reste, et quoi faire.
 component BandeauLent inherits Rectangle {
     in property <string> detail;
     background: Couleurs.bandeau-fond;
@@ -123,6 +131,42 @@ component Pastille inherits Rectangle {
             horizontal-alignment: center;
             color: root.ton == "nouveau" ? Couleurs.accent : root.ton == "ok" ? Couleurs.succes
                 : root.ton == "alerte" ? Couleurs.bandeau-texte : Couleurs.secondaire;
+        }
+    }
+}
+
+// La mise en route : l'étape où l'on en est, et le bouton qui y mène (absent quand on y est déjà).
+component MiseEnRoute inherits Rectangle {
+    in property <string> etape;
+    in property <bool> ici;
+    in property <bool> occupe;
+    callback aller();
+    callback plus-tard();
+    background: Couleurs.accent-fond;
+    border-radius: 4px;
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 8px;
+        Text {
+            text: root.etape;
+            wrap: word-wrap;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            color: Couleurs.accent;
+            accessible-role: text;
+            accessible-label: root.etape;
+            accessible-live-region: polite;
+        }
+        if !root.ici: Button {
+            text: "Y aller";
+            accessible-label: "Aller à cette étape de la mise en route";
+            enabled: !root.occupe;
+            clicked => { root.aller(); }
+        }
+        Button {
+            text: "Plus tard";
+            accessible-label: "Cacher la mise en route jusqu'au prochain lancement";
+            clicked => { root.plus-tard(); }
         }
     }
 }
@@ -183,6 +227,18 @@ component BandeauClassique inherits Rectangle {
     }
 }
 
+// Une zone qui défile et suit le focus : ce que le clavier atteint sous le bord se montre (WCAG 2.2, 2.4.7), ce que la
+// ScrollView de Slint ne fait pas d'elle-même. Chaque champ ou bouton dedans appelle `suivre` quand il prend le focus.
+component Defilant inherits ScrollView {
+    public function suivre(haut: length, hauteur: length) {
+        if (haut < root.absolute-position.y) {
+            root.content-y += root.absolute-position.y - haut + 8px;
+        } else if (haut + hauteur > root.absolute-position.y + root.visible-height) {
+            root.content-y -= haut + hauteur - root.absolute-position.y - root.visible-height + 8px;
+        }
+    }
+}
+
 export component FenetrePlisur inherits Window {
     title: "Plisur";
     icon: @image-url("plisur_256.png");
@@ -208,7 +264,19 @@ export component FenetrePlisur inherits Window {
     // Contacts vérifiés : les seuls à qui l'on peut envoyer.
     in property <[string]> contacts-verifies: [];
     in property <int> contacts-a-verifier: 0;
-    // Onglet montré : 0 Envoyer, 1 Reçus, 2 Envoyés, 3 Accusés, 4 Contacts, 5 Clé et récupération.
+    // Mise en route : identité, copie du kit vérifiée, serveur. Reste à faire : 2 le kit, 3 le serveur, 0 rien.
+    out property <int> etape: !root.identite-presente ? 1 : root.kit-verifie == "" ? 2 : root.serveur == "" ? 3 : 0;
+    in-out property <bool> mise-en-route-cachee: false;
+    // Le champ qui doit prendre le focus (« kit », « serveur »), après « Y aller ».
+    in-out property <string> focus-voulu: "";
+    // Saisie de l'onglet Serveur.
+    in-out property <string> serveur-adresse: "";
+    // Où écrire les deux fichiers de clés publiques pour l'administrateur.
+    in-out property <string> cles-vers: "";
+    in-out property <string> serveur-port: "22";
+    in-out property <string> serveur-compte: "";
+    in-out property <string> serveur-empreinte: "";
+    // Onglet montré : 0 Envoyer, 1 Reçus, 2 Envoyés, 3 Accusés, 4 Contacts, 5 Clé et récupération, 6 Serveur.
     in-out property <int> onglet: 0;
     // Saisie de l'écran Envoyer.
     in-out property <int> contact-choisi: -1;
@@ -223,14 +291,21 @@ export component FenetrePlisur inherits Window {
     in property <string> dossier-recus: "";
     in property <int> recus-illisibles: 0;
     in property <int> recus-nouveaux: 0;
-    // Refus de la dernière relève : ils reviennent à chaque relève tant qu'ils ne sont pas mis de côté (#61).
+    // Refus de la dernière relève : ils reviennent à chaque relève tant qu'ils ne sont pas mis de côté.
     in property <[LigneRefus]> refus: [];
+    // Envois incomplets : leur suite peut encore arriver.
+    in property <[LigneRefus]> attentes: [];
     // « Enregistrer déchiffré dans… » : le dossier où écrire la copie (champ ouvert sous les boutons).
     in-out property <bool> enregistrement-ouvert: false;
+    // « Relever avec un kit… » : le fichier du kit d'un poste perdu (champ ouvert sous les boutons).
+    in-out property <bool> reception-kit-ouverte: false;
+    in-out property <string> kit-de-reception: "";
     in-out property <string> destination: "";
     // Envoyés.
     in property <[LigneEnvoi]> envois: [];
     in-out property <int> envoi-choisi: -1;
+    // Un autre envoi choisi : l'abandon demandé pour le précédent ne vaut plus.
+    changed envoi-choisi => { root.abandon-demande = false; }
     // Ligne de la liste qui a le focus clavier (-1 : aucune) ; le focus suit la ligne choisie.
     out property <int> envoi-focus: -1;
     in property <int> envois-illisibles: 0;
@@ -238,13 +313,22 @@ export component FenetrePlisur inherits Window {
     in property <string> protection: "";
     in property <bool> cles-protegees: false;
     in property <string> kit-sur-le-poste: "";
+    // Quand une copie du kit a été vérifiée sur ce poste ; vide : jamais.
+    in property <string> kit-verifie: "";
     in-out property <string> kit-a-verifier: "";
+    // Où écrire une copie lisible du kit.
+    in-out property <string> kit-vers: "";
     // Accusés.
     in property <[LigneAccuse]> accuses: [];
     in-out property <int> accuse-choisi: -1;
     // Ligne de la liste qui a le focus clavier (-1 : aucune) ; le focus suit la ligne choisie.
     out property <int> accuse-focus: -1;
     in property <bool> cle-accuses-presente: false;
+    // Les clés du facteur connues, et le fichier de celle à ajouter (onglet Serveur).
+    in property <[string]> cles-facteur: [];
+    in-out property <string> cle-accuses-a-ajouter: "";
+    // Pourquoi les accusés du poste ne se lisent pas (vide s'ils se lisent).
+    in property <string> accuses-illisibles: "";
     // « Exporter les accusés… » : le dossier où écrire l'export (champ ouvert sous le bouton).
     in-out property <bool> export-ouvert: false;
     in-out property <string> export-vers: "";
@@ -257,7 +341,7 @@ export component FenetrePlisur inherits Window {
     // Ligne de la liste qui a le focus clavier (-1 : aucune) ; le focus suit la ligne choisie.
     out property <int> contact-focus: -1;
     // Mis à vrai par le programme après « Marquer vérifié » ou « Ajouter la carte » réussis : la ligne choisie (la
-    // première s'il n'y en a pas) reprend le focus, au lieu de le laisser tomber sur la fenêtre (#47).
+    // première s'il n'y en a pas) reprend le focus, au lieu de le laisser tomber sur la fenêtre.
     in-out property <bool> focus-contact-voulu: false;
     in property <string> numero-contact: "";
     in-out property <string> numero-saisi: "";
@@ -266,17 +350,27 @@ export component FenetrePlisur inherits Window {
     in property <bool> en-cours: false;
     // Avancement d'un envoi, de 0 à 1 ; négatif : inconnu (barre qui défile).
     in property <float> progression: -1;
-    // L'avis « connexion lente » (#53), vide si la liaison suffit.
+    // L'avis « connexion lente », vide si la liaison suffit.
     in property <string> avis-lent: "";
     in property <string> message: "";
     in property <bool> message-erreur: false;
-    in property <bool> reprise-possible: false;
+    // Ligne du premier envoi coupé dans Envoyés (-1 : aucun).
+    in property <int> premier-coupe: -1;
+    // Reprise d'un envoi coupé d'avant, dont le compte n'est pas noté : à saisir. Abandon : demandé, pas encore confirmé.
+    in-out property <string> compte-reprise: "";
+    in-out property <bool> abandon-demande: false;
 
     callback envoyer();
-    callback reprendre();
+    callback reprendre(string, string);
+    callback abandonner(string);
     callback creer-identite();
+    callback enregistrer-cles();
+    callback ajouter-cle-accuses();
+    callback choisir-serveur();
+    callback essayer-serveur();
     callback relever-recus();
-    callback ecarter-refus(int);
+    callback relever-avec-kit();
+    callback ecarter-refus(string);
     callback relever-accuses();
     callback contact-selectionne(int);
     callback verifier-contact();
@@ -288,9 +382,16 @@ export component FenetrePlisur inherits Window {
     callback verifier-kit();
     callback exporter-accuses();
     callback ranger-accuses();
-    callback afficher-kit();
+    callback enregistrer-kit();
+    callback effacer-kit();
     // Vise le premier onglet (faux) ou le dernier (vrai), si la barre d'onglets a le focus.
     callback viser-onglet-du-bout(bool);
+
+    // Montre l'étape à faire et met le focus dans son premier champ.
+    public function etape-suivante() {
+        if (root.etape == 2) { root.onglet = 5; root.focus-voulu = "kit"; }
+        if (root.etape == 3) { root.onglet = 6; root.focus-voulu = "serveur"; }
+    }
 
     function recu-suivant() { if (root.recus.length > 0) { root.recu-choisi = Math.min(root.recu-choisi + 1, root.recus.length - 1); } }
     function recu-precedent() { if (root.recus.length > 0) { root.recu-choisi = Math.max(root.recu-choisi - 1, 0); } }
@@ -311,6 +412,8 @@ export component FenetrePlisur inherits Window {
         }
     }
 
+    out property <bool> serveur-rempli: root.serveur-adresse != "" && root.serveur-port != "" && root.serveur-compte != ""
+        && root.serveur-empreinte != "" && !root.en-cours;
     out property <bool> envoi-possible: root.identite-presente && root.serveur != "" && root.contact-choisi >= 0
         && root.compte-destinataire != "" && root.fichier != "" && !root.en-cours;
 
@@ -331,11 +434,11 @@ export component FenetrePlisur inherits Window {
         }
 
         if !root.identite-presente: GroupBox {
-            title: "Créer votre identité";
+            title: "Mise en route, étape 1 sur 3 : créer votre identité";
             VerticalBox {
                 alignment: start;
                 Text {
-                    text: "Votre identité naît sur ce poste et n'en sort jamais. Un kit de récupération est écrit à côté : imprimez-le et rangez-le à part.";
+                    text: "Votre identité naît sur ce poste et n'en sort jamais. Étapes suivantes : garder un kit de récupération, puis choisir votre serveur.";
                     wrap: word-wrap;
                 }
                 HorizontalBox {
@@ -352,6 +455,16 @@ export component FenetrePlisur inherits Window {
                     }
                 }
             }
+        }
+
+        if root.etape > 1 && !root.mise-en-route-cachee: MiseEnRoute {
+            etape: root.etape == 2
+                ? "Mise en route, étape 2 sur 3 : enregistrez une copie de votre kit de récupération hors de ce poste, puis vérifiez-la."
+                : "Mise en route, étape 3 sur 3 : remettez vos clés à l'administrateur, puis choisissez le serveur qu'il vous indique.";
+            ici: root.onglet == (root.etape == 2 ? 5 : 6);
+            occupe: root.en-cours;
+            aller => { root.etape-suivante(); }
+            plus-tard => { root.mise-en-route-cachee = true; }
         }
 
         // Début et Fin dans la barre d'onglets (#14) : le TabWidget de Slint ne connaît que les flèches, et ne laisse pas
@@ -373,7 +486,7 @@ export component FenetrePlisur inherits Window {
                 VerticalBox {
                     alignment: start;
                     if root.serveur == "": Text {
-                        text: "Aucun serveur choisi : demandez à l'administrateur l'adresse, votre compte et l'empreinte du serveur, puis « plisur serveur choisir ».";
+                        text: "Aucun serveur choisi : demandez à l'administrateur l'adresse, votre compte et l'empreinte du serveur, puis ouvrez l'onglet Serveur.";
                         wrap: word-wrap;
                         color: Couleurs.erreur;
                     }
@@ -420,11 +533,11 @@ export component FenetrePlisur inherits Window {
                     }
                     HorizontalBox {
                         Rectangle { }
-                        if root.reprise-possible: Button {
-                            text: "Reprendre l'envoi coupé";
-                            accessible-label: "Reprendre l'envoi coupé, sans renvoyer ce qui est parti";
-                            enabled: !root.en-cours && root.compte-destinataire != "";
-                            clicked => { root.reprendre(); }
+                        if root.premier-coupe >= 0: Button {
+                            text: "Voir l'envoi coupé";
+                            accessible-label: "Voir l'envoi coupé dans l'onglet Envoyés, pour le reprendre ou l'abandonner";
+                            enabled: !root.en-cours;
+                            clicked => { root.envoi-choisi = root.premier-coupe; root.onglet = 2; }
                         }
                         Button {
                             text: "Envoyer";
@@ -448,11 +561,42 @@ export component FenetrePlisur inherits Window {
                             color: Couleurs.secondaire;
                         }
                         Button {
+                            text: "Relever avec un kit…";
+                            accessible-label: "Relever avec un kit de récupération : rouvrir ce qui était envoyé à un poste perdu";
+                            enabled: root.serveur != "" && !root.en-cours;
+                            clicked => { root.reception-kit-ouverte = !root.reception-kit-ouverte; }
+                        }
+                        Button {
                             text: "Relever maintenant";
                             accessible-label: "Relever maintenant : télécharger, vérifier et ouvrir ce qui vous attend sur le serveur";
                             enabled: root.serveur != "" && !root.en-cours;
                             clicked => { root.relever-recus(); }
                         }
+                    }
+                    if root.reception-kit-ouverte: HorizontalBox {
+                        LineEdit {
+                            init => { self.focus(); }
+                            accessible-label: "Chemin du kit de récupération de l'ancien poste";
+                            placeholder-text: "chemin du kit de l'ancien poste, ou glissez-le sur la fenêtre";
+                            text <=> root.kit-de-reception;
+                            enabled: !root.en-cours;
+                        }
+                        Button {
+                            text: "Relever";
+                            accessible-label: "Relever et rouvrir avec ce kit";
+                            enabled: root.kit-de-reception != "" && root.serveur != "" && !root.en-cours;
+                            clicked => { root.relever-avec-kit(); }
+                        }
+                        Button {
+                            text: "Annuler";
+                            accessible-label: "Annuler la relève avec un kit";
+                            clicked => { root.reception-kit-ouverte = false; }
+                        }
+                    }
+                    if root.reception-kit-ouverte: Text {
+                        text: "Pour un poste perdu : le kit de l'ancien poste rouvre ce qui lui était envoyé. Il reste où il est ; Plisur n'en garde pas de copie. Un envoi signé ne s'ouvre que si son expéditeur est vérifié ici (onglet Contacts).";
+                        wrap: word-wrap;
+                        color: Couleurs.secondaire;
                     }
                     if root.recus-illisibles > 0: Text {
                         text: root.recus-illisibles + " ligne(s) de l'historique illisible(s), sautée(s) : les fichiers eux-mêmes ne sont pas touchés.";
@@ -466,7 +610,7 @@ export component FenetrePlisur inherits Window {
                             wrap: word-wrap;
                             color: Couleurs.erreur;
                         }
-                        for r[i] in root.refus: HorizontalLayout {
+                        for r in root.refus: HorizontalLayout {
                             spacing: 8px;
                             Text {
                                 text: "Refusé : " + r.quoi + " — " + r.raison;
@@ -478,7 +622,30 @@ export component FenetrePlisur inherits Window {
                                 text: "Mettre de côté";
                                 accessible-label: "Mettre de côté le refus " + r.quoi + " : ses fichiers, toujours chiffrés, sont rangés à part et ne reviennent plus ; rien n'est détruit";
                                 enabled: !root.en-cours;
-                                clicked => { root.ecarter-refus(i); }
+                                clicked => { root.ecarter-refus(r.fichier); }
+                            }
+                        }
+                    }
+                    if root.attentes.length > 0: VerticalLayout {
+                        spacing: 4px;
+                        Text {
+                            text: root.attentes.length + " envoi(s) en attente de leur suite : rien à faire, la prochaine relève les ouvrira. Si l'expéditeur a renoncé, mettez-les de côté.";
+                            wrap: word-wrap;
+                            color: Couleurs.secondaire;
+                        }
+                        for a in root.attentes: HorizontalLayout {
+                            spacing: 8px;
+                            Text {
+                                text: "En attente : " + a.quoi + " — " + a.raison;
+                                wrap: word-wrap;
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Button {
+                                text: "Mettre de côté";
+                                accessible-label: "Mettre de côté l'envoi en attente " + a.quoi + " : ses fichiers, toujours chiffrés, sont rangés à part et ne reviennent plus ; rien n'est détruit";
+                                enabled: !root.en-cours;
+                                clicked => { root.ecarter-refus(a.fichier); }
                             }
                         }
                     }
@@ -515,7 +682,7 @@ export component FenetrePlisur inherits Window {
                             lv-recus := ListView {
                                 // Le focus suit la ligne choisie, comme dans une liste de Windows : le lecteur d'écran lit la ligne
                                 // à chaque flèche. Seule la ligne choisie (la première s'il n'y en a pas) entre dans l'ordre de Tab.
-                                // La liste ne crée que les lignes visibles (#54) : chaque touche la fait défiler jusqu'à la ligne choisie
+                                // La liste ne crée que les lignes visibles : chaque touche la fait défiler jusqu'à la ligne choisie
                                 // (ensure-row-visible) ; la ligne, créée alors, prend le focus à sa naissance (init).
                                 for r[i] in root.recus: ligne-recu := FocusScope {
                                     property <bool> choisie: i == root.recu-choisi;
@@ -535,7 +702,7 @@ export component FenetrePlisur inherits Window {
                                     changed choisie => { if (self.choisie && root.recu-focus >= 0) { self.focus(); } }
                                     init => { if (self.choisie && root.recu-focus >= 0) { self.focus(); } }
                                     key-pressed(e) => {
-                                        // #54 : la liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
+                                        // La liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
                                         // jusqu'à la ligne choisie, avec ses vraies hauteurs, et la ligne, créée alors, prend le focus (init).
                                         if (e.text == Key.DownArrow) { root.recu-suivant(); lv-recus.ensure-row-visible(root.recu-choisi, ScrollBehavior.instant); return accept; }
                                         if (e.text == Key.UpArrow) { root.recu-precedent(); lv-recus.ensure-row-visible(root.recu-choisi, ScrollBehavior.instant); return accept; }
@@ -587,7 +754,7 @@ export component FenetrePlisur inherits Window {
                         }
                         }
                         // Le détail défile s'il ne tient pas en hauteur (petit écran, grande échelle).
-                        if root.recu-choisi >= 0 && root.recu-choisi < root.recus.length: detail-recu := ScrollView {
+                        if root.recu-choisi >= 0 && root.recu-choisi < root.recus.length: detail-recu := Defilant {
                             horizontal-stretch: 2;
                             min-width: 260px;
                             content-width: self.visible-width;
@@ -599,6 +766,8 @@ export component FenetrePlisur inherits Window {
                             Text { text: root.recus[root.recu-choisi].titre; font-weight: 700; wrap: word-wrap; }
                             Text { text: "De : " + root.recus[root.recu-choisi].de; wrap: word-wrap; }
                             Text { text: "Reçu le : " + root.recus[root.recu-choisi].quand + " (heure de ce poste)"; wrap: word-wrap; }
+                            if root.recus[root.recu-choisi].envoye != "": Text { text: "Envoyé le : " + root.recus[root.recu-choisi].envoye + (root.recus[root.recu-choisi].sans-signature ? " (d'après le serveur)" : " (d'après l'expéditeur, qui l'a signé)"); wrap: word-wrap; }
+                            if root.recus[root.recu-choisi].ancien != "": Text { text: root.recus[root.recu-choisi].ancien; color: Couleurs.erreur; wrap: word-wrap; }
                             Text { text: "Taille : " + root.recus[root.recu-choisi].taille; }
                             Text { text: "Fichier : " + root.recus[root.recu-choisi].chemin; wrap: word-wrap; }
                             Text {
@@ -612,6 +781,7 @@ export component FenetrePlisur inherits Window {
                                 detail: root.recus[root.recu-choisi].avertissement;
                             }
                             Button {
+                                changed has-focus => { if (self.has-focus) { detail-recu.suivre(self.absolute-position.y, self.height); } }
                                 text: "Ouvrir le fichier";
                                 accessible-label: "Ouvrir le fichier avec son programme habituel";
                                 primary: true;
@@ -624,12 +794,14 @@ export component FenetrePlisur inherits Window {
                                 color: Couleurs.erreur;
                             }
                             Button {
+                                changed has-focus => { if (self.has-focus) { detail-recu.suivre(self.absolute-position.y, self.height); } }
                                 text: "Afficher dans le dossier";
                                 accessible-label: "Afficher le fichier dans son dossier";
                                 enabled: !root.en-cours;
                                 clicked => { root.afficher-recu(); }
                             }
                             Button {
+                                changed has-focus => { if (self.has-focus) { detail-recu.suivre(self.absolute-position.y, self.height); } }
                                 text: "Enregistrer déchiffré dans…";
                                 accessible-label: "Enregistrer une copie déchiffrée dans un autre dossier";
                                 enabled: !root.en-cours;
@@ -638,6 +810,7 @@ export component FenetrePlisur inherits Window {
                             if root.enregistrement-ouvert: VerticalLayout {
                                 spacing: 4px;
                                 LineEdit {
+                                    changed has-focus => { if (self.has-focus) { detail-recu.suivre(self.absolute-position.y, self.height); } }
                                     accessible-label: "Dossier où enregistrer la copie";
                                     placeholder-text: "chemin du dossier, ou glissez le dossier sur la fenêtre";
                                     text <=> root.destination;
@@ -646,12 +819,14 @@ export component FenetrePlisur inherits Window {
                                 HorizontalLayout {
                                     spacing: 6px;
                                     Button {
+                                        changed has-focus => { if (self.has-focus) { detail-recu.suivre(self.absolute-position.y, self.height); } }
                                         text: "Enregistrer ici";
                                         accessible-label: "Enregistrer la copie dans ce dossier, sans rien écraser";
                                         enabled: root.destination != "" && !root.en-cours;
                                         clicked => { root.enregistrer-recu(); }
                                     }
                                     Button {
+                                        changed has-focus => { if (self.has-focus) { detail-recu.suivre(self.absolute-position.y, self.height); } }
                                         text: "Annuler";
                                         accessible-label: "Annuler l'enregistrement de la copie";
                                         clicked => { root.enregistrement-ouvert = false; }
@@ -722,7 +897,7 @@ export component FenetrePlisur inherits Window {
                             changed choisie => { if (self.choisie && root.envoi-focus >= 0) { self.focus(); } }
                             init => { if (self.choisie && root.envoi-focus >= 0) { self.focus(); } }
                             key-pressed(e) => {
-                                // #54 : la liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
+                                // La liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
                                 // jusqu'à la ligne choisie, avec ses vraies hauteurs, et la ligne, créée alors, prend le focus (init).
                                 if (e.text == Key.DownArrow) { root.envoi-suivant(); lv-envois.ensure-row-visible(root.envoi-choisi, ScrollBehavior.instant); return accept; }
                                 if (e.text == Key.UpArrow) { root.envoi-precedent(); lv-envois.ensure-row-visible(root.envoi-choisi, ScrollBehavior.instant); return accept; }
@@ -772,6 +947,44 @@ export component FenetrePlisur inherits Window {
                     }
                     }
                     }
+                    if root.envoi-choisi >= 0 && root.envoi-choisi < root.envois.length && root.envois[root.envoi-choisi].coupe: VerticalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: "« " + root.envois[root.envoi-choisi].titre + " », pour " + root.envois[root.envoi-choisi].pour + (root.envois[root.envoi-choisi].compte == "" ? "" : " (compte " + root.envois[root.envoi-choisi].compte + ")") + " : coupé. Reprendre n'envoie que ce qui manque.";
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            if root.envois[root.envoi-choisi].compte == "": LineEdit {
+                                accessible-label: "Compte du destinataire sur le serveur, pour reprendre cet envoi";
+                                placeholder-text: "compte du destinataire sur le serveur";
+                                text <=> root.compte-reprise;
+                                enabled: !root.en-cours;
+                            }
+                            if root.envois[root.envoi-choisi].compte != "": Rectangle { }
+                            Button {
+                                text: "Reprendre cet envoi";
+                                accessible-label: "Reprendre l'envoi coupé " + root.envois[root.envoi-choisi].titre + ", sans renvoyer ce qui est parti";
+                                primary: true;
+                                enabled: !root.en-cours && root.serveur != "" && (root.envois[root.envoi-choisi].compte != "" || root.compte-reprise != "");
+                                clicked => {
+                                    root.reprendre(root.envois[root.envoi-choisi].id, root.envois[root.envoi-choisi].compte == "" ? root.compte-reprise : root.envois[root.envoi-choisi].compte);
+                                }
+                            }
+                            Button {
+                                text: root.abandon-demande ? "Ne pas abandonner" : "Abandonner…";
+                                accessible-label: root.abandon-demande ? "Ne pas abandonner cet envoi" : "Abandonner l'envoi coupé " + root.envois[root.envoi-choisi].titre;
+                                enabled: !root.en-cours;
+                                clicked => { root.abandon-demande = !root.abandon-demande; }
+                            }
+                            if root.abandon-demande: Button {
+                                text: "Oui, abandonner";
+                                accessible-label: "Oui, abandonner l'envoi coupé " + root.envois[root.envoi-choisi].titre + " : il ne se reprendra plus ; votre fichier n'est pas touché";
+                                enabled: !root.en-cours;
+                                clicked => { root.abandon-demande = false; root.abandonner(root.envois[root.envoi-choisi].id); }
+                            }
+                        }
+                    }
                 }
             }
 
@@ -779,11 +992,11 @@ export component FenetrePlisur inherits Window {
                 title: "Accusés";
                 VerticalBox {
                     Text {
-                        text: root.cle-accuses-presente
+                        text: root.cle-accuses-presente || root.accuses-illisibles != ""
                             ? "Accusés signés par le facteur du serveur : la preuve que vos envois ont été remis."
-                            : "Clé du facteur absente : demandez-la à l'administrateur, puis « plisur serveur cle-accuses <fichier> ». Sans elle, aucun accusé n'est cru.";
+                            : "Clé du facteur absente : demandez-la à l'administrateur, puis ajoutez-la dans l'onglet Serveur. Sans elle, aucun accusé n'est cru.";
                         wrap: word-wrap;
-                        color: root.cle-accuses-presente ? Couleurs.secondaire : Couleurs.erreur;
+                        color: root.cle-accuses-presente || root.accuses-illisibles != "" ? Couleurs.secondaire : Couleurs.erreur;
                     }
                     HorizontalBox {
                         alignment: end;
@@ -857,7 +1070,12 @@ export component FenetrePlisur inherits Window {
                         wrap: word-wrap;
                         color: Couleurs.secondaire;
                     }
-                    if root.accuses.length == 0: Text {
+                    if root.accuses-illisibles != "": Text {
+                        text: "Vos accusés ne se lisent pas : " + root.accuses-illisibles + ". Montrez ce message au support.";
+                        wrap: word-wrap;
+                        color: Couleurs.erreur;
+                    }
+                    if root.accuses.length == 0 && root.accuses-illisibles == "": Text {
                         text: "Aucun accusé pour l'instant.";
                         color: Couleurs.secondaire;
                     }
@@ -887,7 +1105,7 @@ export component FenetrePlisur inherits Window {
                             changed choisie => { if (self.choisie && root.accuse-focus >= 0) { self.focus(); } }
                             init => { if (self.choisie && root.accuse-focus >= 0) { self.focus(); } }
                             key-pressed(e) => {
-                                // #54 : la liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
+                                // La liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
                                 // jusqu'à la ligne choisie, avec ses vraies hauteurs, et la ligne, créée alors, prend le focus (init).
                                 if (e.text == Key.DownArrow) { root.accuse-suivant(); lv-accuses.ensure-row-visible(root.accuse-choisi, ScrollBehavior.instant); return accept; }
                                 if (e.text == Key.UpArrow) { root.accuse-precedent(); lv-accuses.ensure-row-visible(root.accuse-choisi, ScrollBehavior.instant); return accept; }
@@ -990,7 +1208,7 @@ export component FenetrePlisur inherits Window {
                                 }
                                 changed voulu => { if (self.voulu && i == Math.max(root.contact-detail, 0)) { root.focus-contact-voulu = false; self.focus(); } }
                                 key-pressed(e) => {
-                                    // #54 : la liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
+                                    // La liste ne crée que les lignes visibles ; ensure-row-visible (ListView de Slint) la fait défiler
                                     // jusqu'à la ligne choisie, avec ses vraies hauteurs, et la ligne, créée alors, prend le focus (init).
                                     if (e.text == Key.DownArrow) { root.contact-suivant(); lv-contacts.ensure-row-visible(root.contact-detail, ScrollBehavior.instant); return accept; }
                                     if (e.text == Key.UpArrow) { root.contact-precedent(); lv-contacts.ensure-row-visible(root.contact-detail, ScrollBehavior.instant); return accept; }
@@ -1051,7 +1269,7 @@ export component FenetrePlisur inherits Window {
             }
             Tab {
                 title: "Clé et récupération";
-                defil-cle := ScrollView {
+                defil-cle := Defilant {
                     content-width: self.visible-width;
                 VerticalBox {
                     width: defil-cle.visible-width;
@@ -1083,30 +1301,59 @@ export component FenetrePlisur inherits Window {
                             }
                             if root.kit-sur-le-poste != "": BandeauAvis {
                                 titre: "Le kit est encore sur ce poste";
-                                detail: root.kit-sur-le-poste + " : imprimez-le ou recopiez-le, rangez la copie loin de ce poste, vérifiez-la ci-dessous, puis effacez ce fichier. Qui prendrait ce poste prendrait aussi le kit.";
+                                detail: root.kit-sur-le-poste + " : enregistrez-en une copie sur une clé USB, imprimez-la ou recopiez-la, vérifiez-la ci-dessous, rangez-la loin de ce poste, puis effacez celui-ci.";
                             }
                             if root.kit-sur-le-poste != "": HorizontalBox {
-                                Rectangle { }
-                                Button {
-                                    text: "Afficher le kit dans son dossier";
-                                    accessible-label: "Afficher le fichier du kit dans son dossier, pour l'imprimer puis l'effacer";
+                                LineEdit {
+                                    changed has-focus => { if (self.has-focus) { defil-cle.suivre(self.absolute-position.y, self.height); } }
+                                    property <bool> voulu: root.focus-voulu == "kit";
+                                    init => { if (self.voulu) { root.focus-voulu = ""; self.focus(); } }
+                                    changed voulu => { if (self.voulu) { root.focus-voulu = ""; self.focus(); } }
+                                    accessible-label: "Dossier où enregistrer une copie lisible du kit";
+                                    placeholder-text: "dossier de la copie : une clé USB, par exemple";
+                                    text <=> root.kit-vers;
                                     enabled: !root.en-cours;
-                                    clicked => { root.afficher-kit(); }
+                                }
+                                Button {
+                                    changed has-focus => { if (self.has-focus) { defil-cle.suivre(self.absolute-position.y, self.height); } }
+                                    text: "Enregistrer une copie";
+                                    accessible-label: "Enregistrer une copie lisible du kit dans ce dossier, pour l'imprimer ou la ranger à part";
+                                    enabled: root.kit-vers != "" && !root.en-cours;
+                                    clicked => { root.enregistrer-kit(); }
+                                }
+                                Button {
+                                    changed has-focus => { if (self.has-focus) { defil-cle.suivre(self.absolute-position.y, self.height); } }
+                                    text: "Effacer le kit d'ici";
+                                    accessible-label: "Effacer le kit de ce poste, une fois votre copie vérifiée";
+                                    enabled: root.kit-verifie != "" && !root.en-cours;
+                                    clicked => { root.effacer-kit(); }
                                 }
                             }
                             if root.kit-sur-le-poste == "": Text {
-                                text: "Le fichier du kit n'est plus sur ce poste : c'est ce qu'il faut. Gardez votre copie à part.";
+                                text: "Le fichier du kit n'est plus sur ce poste : c'est ce qu'il faut, si vous en gardez une copie à part.";
                                 wrap: word-wrap;
-                                color: Couleurs.succes;
+                                color: root.kit-verifie != "" ? Couleurs.succes : Couleurs.secondaire;
+                            }
+                            if root.identite-presente: Text {
+                                text: root.kit-verifie != ""
+                                    ? "Copie du kit vérifiée le " + root.kit-verifie + "."
+                                    : "Aucune copie du kit n'a été vérifiée depuis ce poste : vérifiez la vôtre ci-dessous. Un kit perdu ne se refait pas : il faudrait une identité neuve.";
+                                wrap: word-wrap;
+                                color: root.kit-verifie != "" ? Couleurs.succes : Couleurs.erreur;
                             }
                             HorizontalBox {
                                 LineEdit {
+                                    changed has-focus => { if (self.has-focus) { defil-cle.suivre(self.absolute-position.y, self.height); } }
+                                    // Le fichier du kit n'est plus là : il ne reste qu'à vérifier la copie.
+                                    property <bool> voulu: root.focus-voulu == "kit" && root.kit-sur-le-poste == "";
+                                    changed voulu => { if (self.voulu) { root.focus-voulu = ""; self.focus(); } }
                                     accessible-label: "Chemin de votre copie du kit à vérifier";
                                     placeholder-text: "chemin de votre copie du kit (fichier .txt), ou glissez-la sur la fenêtre";
                                     text <=> root.kit-a-verifier;
                                     enabled: !root.en-cours;
                                 }
                                 Button {
+                                    changed has-focus => { if (self.has-focus) { defil-cle.suivre(self.absolute-position.y, self.height); } }
                                     text: "Vérifier ce kit";
                                     accessible-label: "Vérifier que ce kit est bien le vôtre";
                                     enabled: root.kit-a-verifier != "" && !root.en-cours;
@@ -1118,8 +1365,152 @@ export component FenetrePlisur inherits Window {
                     GroupBox {
                         title: "Poste perdu, ou poste neuf";
                         Text {
-                            text: "Installez Plisur sur le nouveau poste et créez-y une nouvelle identité. Rouvrez ensuite ce qui vous attend avec votre kit, en ligne de commande : « plisur recevoir --vers <dossier> --kit <fichier du kit> ». Remettez enfin vos nouvelles clés à l'administrateur.";
+                            text: "1. Poste perdu ou volé : prévenez tout de suite l'administrateur, qui ferme l'accès de l'ancien.\n2. Sur le nouveau poste, installez Plisur et créez une nouvelle identité.\n3. Remettez vos nouvelles clés à l'administrateur (onglet Serveur), et attendez qu'il les ait mises en place : le kit ne vous connecte pas au serveur.\n4. Choisissez votre serveur, puis ajoutez et vérifiez de nouveau vos contacts : un envoi signé ne s'ouvre que si son expéditeur est vérifié sur ce poste.\n5. Rouvrez ce qui vous attend avec votre ancien kit : onglet Reçus, « Relever avec un kit… ».";
                             wrap: word-wrap;
+                            accessible-role: text;
+                            accessible-label: self.text;
+                        }
+                    }
+                }
+                }
+            }
+
+            Tab {
+                title: "Serveur";
+                defil-serveur := Defilant {
+                    content-width: self.visible-width;
+                VerticalBox {
+                    width: defil-serveur.visible-width;
+                    alignment: start;
+                    GroupBox {
+                        title: "Vos clés, pour l'administrateur";
+                        VerticalBox {
+                            alignment: start;
+                            Text {
+                                text: "Il lui faut deux fichiers pour créer votre compte : vos clés de réception et votre clé SSH. Rien de secret, mais remettez-les vous-même : il doit être sûr qu'elles viennent de vous.";
+                                wrap: word-wrap;
+                            }
+                            HorizontalBox {
+                                LineEdit {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    property <bool> voulu: root.focus-voulu == "serveur";
+                                    changed voulu => { if (self.voulu) { root.focus-voulu = ""; self.focus(); } }
+                                    accessible-label: "Dossier où écrire vos deux fichiers de clés publiques";
+                                    placeholder-text: "chemin du dossier, ou glissez-le sur la fenêtre";
+                                    text <=> root.cles-vers;
+                                    enabled: !root.en-cours;
+                                }
+                                Button {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    text: "Enregistrer mes clés";
+                                    accessible-label: "Enregistrer mes clés publiques dans ce dossier, pour l'administrateur, sans rien écraser";
+                                    enabled: root.cles-vers != "" && !root.en-cours;
+                                    clicked => { root.enregistrer-cles(); }
+                                }
+                            }
+                        }
+                    }
+                    GroupBox {
+                        title: "Votre serveur";
+                        VerticalBox {
+                            alignment: start;
+                            Text {
+                                text: "L'administrateur vous donne ces quatre renseignements. L'empreinte prouve que c'est bien son serveur : demandez-la de vive voix ou sur papier, jamais par le courriel qui annonce le serveur. Plisur n'en accepte aucune autre.";
+                                wrap: word-wrap;
+                            }
+                            HorizontalBox {
+                                Text { text: "Adresse"; vertical-alignment: center; width: 150px; }
+                                LineEdit {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    accessible-label: "Adresse du serveur";
+                                    placeholder-text: "sftp.exemple.fr";
+                                    text <=> root.serveur-adresse;
+                                    enabled: !root.en-cours;
+                                }
+                                Text { text: "Port"; vertical-alignment: center; }
+                                LineEdit {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    accessible-label: "Port du serveur, 22 d'habitude";
+                                    input-type: number;
+                                    width: 90px;
+                                    text <=> root.serveur-port;
+                                    enabled: !root.en-cours;
+                                }
+                            }
+                            HorizontalBox {
+                                Text { text: "Votre compte"; vertical-alignment: center; width: 150px; }
+                                LineEdit {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    accessible-label: "Votre compte sur le serveur";
+                                    placeholder-text: "par exemple cabinet";
+                                    text <=> root.serveur-compte;
+                                    enabled: !root.en-cours;
+                                }
+                            }
+                            HorizontalBox {
+                                Text { text: "Empreinte"; vertical-alignment: center; width: 150px; }
+                                LineEdit {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    accessible-label: "Empreinte de la clé du serveur, donnée par l'administrateur";
+                                    placeholder-text: "SHA256:…";
+                                    text <=> root.serveur-empreinte;
+                                    enabled: !root.en-cours;
+                                }
+                            }
+                            HorizontalBox {
+                                alignment: end;
+                                Button {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    text: "Essayer la connexion";
+                                    accessible-label: "Essayer la connexion à ce serveur, sans rien enregistrer";
+                                    enabled: root.serveur-rempli;
+                                    clicked => { root.essayer-serveur(); }
+                                }
+                                Button {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    text: "Enregistrer ce serveur";
+                                    accessible-label: "Enregistrer ce serveur";
+                                    primary: true;
+                                    enabled: root.serveur-rempli;
+                                    clicked => { root.choisir-serveur(); }
+                                }
+                            }
+                            Text {
+                                text: root.serveur == "" ? "Aucun serveur enregistré sur ce poste." : "Serveur enregistré : " + root.serveur + ".";
+                                wrap: word-wrap;
+                                color: root.serveur == "" ? Couleurs.secondaire : Couleurs.succes;
+                            }
+                        }
+                    }
+                    GroupBox {
+                        title: "Clé des accusés";
+                        VerticalBox {
+                            alignment: start;
+                            Text {
+                                text: "Si vous envoyez des fichiers : cette clé, donnée par l'administrateur, vérifie les accusés qui prouvent leur remise. S'il la change, ajoutez la nouvelle et le fichier de l'ancienne.";
+                                wrap: word-wrap;
+                            }
+                            HorizontalBox {
+                                LineEdit {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    accessible-label: "Fichier de la clé des accusés, donné par l'administrateur";
+                                    placeholder-text: "chemin du fichier (cle_accuses.pub), ou glissez-le sur la fenêtre";
+                                    text <=> root.cle-accuses-a-ajouter;
+                                    enabled: !root.en-cours;
+                                }
+                                Button {
+                                    changed has-focus => { if (self.has-focus) { defil-serveur.suivre(self.absolute-position.y, self.height); } }
+                                    text: "Ajouter la clé";
+                                    accessible-label: "Ajouter cette clé des accusés";
+                                    enabled: root.cle-accuses-a-ajouter != "" && !root.en-cours;
+                                    clicked => { root.ajouter-cle-accuses(); }
+                                }
+                            }
+                            for c in root.cles-facteur: Text {
+                                text: "Clé connue : " + c;
+                                wrap: word-wrap;
+                                color: Couleurs.secondaire;
+                            }
                         }
                     }
                 }
