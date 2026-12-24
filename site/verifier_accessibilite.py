@@ -190,7 +190,7 @@ def ecarts_contrastes(css):
 def main():
     dossier = pathlib.Path(sys.argv[1]) if len(sys.argv) > 1 else ICI / "public"
     total, titres = 0, {}
-    for chemin in sorted(dossier.glob("*.html")):
+    for chemin in sorted(dossier.rglob("*.html")):
         titre, e = ecarts_page(chemin, chemin.read_text(encoding="utf-8"))
         titres.setdefault(titre, []).append(chemin.name)
         for x in e:
@@ -203,7 +203,7 @@ def main():
     for x in ecarts_contrastes((ICI / "style.css").read_text(encoding="utf-8")):
         print(x)
         total += 1
-    n = len(list(dossier.glob("*.html")))
+    n = len(list(dossier.rglob("*.html")))
     print(f"{n} pages, {len(COUPLES) + 1} couples de couleurs × 2 thèmes : {total} écart(s)")
     return 1 if total else 0
 

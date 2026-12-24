@@ -1,0 +1,41 @@
+<!--meta {"titre": "Download Plisur and verify its signature | Plisur", "description": "Plisur for Debian, Ubuntu, Fedora, containers and Windows: signed versions, attested provenance, and how to check before installing.", "menu": "download"}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Download</p>
+<h1>Download Plisur, and verify it</h1>
+<p class="chapo">Each version will be built on GitHub, which attests where every file comes from, then signed by its author with a key that never leaves his computer.</p>
+<div class="boutons"><a class="btn btn-p" href="https://github.com/{depot}/releases">Versions</a><a class="btn" href="https://github.com/{depot}">Source code</a></div>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="status">
+<h2 id="status">Status</h2>
+<div class="avertissement etroit">
+<p><strong>No version is published yet.</strong> Until then, the code is built from source (<code>cargo xtask paquets</code>, <code>cargo xtask conteneur</code>).</p>
+<p><strong>Before you use it:</strong> Plisur is young and nobody outside the project has audited it. Read the <a href="/en/security.html">security page</a> before trusting it with real documents.</p>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="files">
+<div class="large">
+<h2 id="files">What each version will contain</h2>
+<div class="cartes">
+<div class="carte"><h3>Server</h3><p>A <code>.deb</code> for Debian 13 and Ubuntu 26.04, a <code>.rpm</code> for Fedora 43, and a container image for any other Linux with Docker or Podman. OpenSSH 10 and a kernel with Landlock are required.</p></div>
+<div class="carte"><h3>Recipient, Windows</h3><p>The installer <code>Plisur-…-x64.msi</code>, per user, without administrator rights. It is not signed with Authenticode yet: Windows may warn before opening it.</p></div>
+<div class="carte"><h3>Recipient, Linux</h3><p>The archive <code>plisur-clients-…-linux-x86_64.tar.gz</code> (glibc 2.28 or later), or the static command line <code>plisur-…-linux-x86_64-statique</code>.</p></div>
+</div>
+<p>macOS: the client builds and passes its tests on a GitHub Mac, but nobody has tried it on a real one yet, so it is not shipped.</p>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="verify">
+<div class="etroit">
+<h2 id="verify">Verify before installing</h2>
+<ol class="etapes">
+<li><p><strong>The signing key.</strong> Import <code>cle_publique_versions.asc</code> and compare its fingerprint with the one on the <a href="/telecharger.html" hreflang="fr">French download page</a>.</p></li>
+<li><p><strong>The signature of the checksums.</strong> <code>gpg --verify SHA256SUMS.asc SHA256SUMS</code> must say “Good signature”.</p></li>
+<li><p><strong>Your files.</strong> <code>sha256sum --check --ignore-missing SHA256SUMS</code> must answer “OK” for each one. On Windows: <code>Get-FileHash .\Plisur-…-x64.msi -Algorithm SHA256</code>, to compare with its line in <code>SHA256SUMS</code>.</p></li>
+<li><p><strong>Their provenance</strong> (optional): <code>gh attestation verify &lt;file&gt; -R {depot}</code>.</p></li>
+</ol>
+</div>
+</section>

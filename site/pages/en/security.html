@@ -1,0 +1,41 @@
+<!--meta {"titre": "Why file transfer servers get breached | Plisur", "description": "MOVEit, GoAnywhere, Cleo, CrushFTP: how file transfer products were breached, and what Plisur does differently.", "menu": "security"}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Security</p>
+<h1>Why file transfer servers get breached</h1>
+<p class="chapo">Since 2023, MOVEit, GoAnywhere, Cleo and CrushFTP have been attacked at scale, often before a fix existed. The causes look alike: web code exposed to the Internet, files the server is able to read, features nobody needed. Plisur was designed from that list.</p>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="flaws">
+<h2 id="flaws">The flaws, and what Plisur does differently</h2>
+<div class="defile">
+<table>
+<caption>Major flaws in file transfer software, 2023 to 2025</caption>
+<thead><tr><th scope="col">Software, flaw</th><th scope="col">What happened</th><th scope="col">What Plisur does</th></tr></thead>
+<tbody>
+<tr><th scope="row">MOVEit Transfer, CVE-2023-34362</th><td>SQL injection in the web application, without authentication, then theft of the databases.</td><td>No web application exposed: only OpenSSH listens.</td></tr>
+<tr><th scope="row">GoAnywhere MFT, CVE-2023-0669 and CVE-2025-10035</th><td>Deserialization of data in the web administration console.</td><td>Local command-line administration; no generic deserialization of received data.</td></tr>
+<tr><th scope="row">Cleo, CVE-2024-50623 and CVE-2024-55956</th><td>Uncontrolled file write, then automatic execution of the uploaded files.</td><td>No received file is executed or interpreted: only the encryption header is checked, then the file is stored encrypted.</td></tr>
+<tr><th scope="row">CrushFTP, CVE-2024-4040</th><td>Escape from the virtual file system: system files read without authentication.</td><td>Each session is confined by the kernel (Landlock, seccomp) to its account's space.</td></tr>
+<tr><th scope="row">CrushFTP, CVE-2025-31161</th><td>Authentication bypass through a secondary method.</td><td>A single method, the SSH key, checked by OpenSSH.</td></tr>
+</tbody>
+</table>
+</div>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="limits">
+<div class="large etroit">
+<h2 id="limits">What remains possible, honestly</h2>
+<p>OpenSSH can have a flaw, as regreSSHion (CVE-2024-6387) showed in 2024. Plisur's own code can have a mistake. It is open, fuzzed for whole nights and checked end to end on every change, but no external audit has taken place yet.</p>
+<p>An attacker already in control of the server (root) can read the plain uploads that arrive during that time: each one goes through the memory of <code>plisur-sftp</code> while it is being encrypted. They also see who uploads, when and how much. Files already stored stay unreadable. With the Plisur client, the file leaves the sender's computer encrypted and this case disappears.</p>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="report">
+<div class="etroit">
+<h2 id="report">Report a vulnerability</h2>
+<p>Please do not open a public issue: use the <a href="https://github.com/{depot}/security/advisories/new">private reporting form of the GitHub repository</a>, in English or in French. The address is also in <a href="/.well-known/security.txt">security.txt</a>.</p>
+<p>The aim is an acknowledgement within 3 working days and a first assessment within 10, without guarantee: there is only one maintainer.</p>
+</div>
+</section>
