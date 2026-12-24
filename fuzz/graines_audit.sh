@@ -1,5 +1,5 @@
 #!/bin/sh
-# Graines de la cible « audit » (#9) : ce qu'envoie un vrai serveur OpenSSH avant l'échange de clés : sa ligne de
+# Graines de la cible « audit » : ce qu'envoie un vrai serveur OpenSSH avant l'échange de clés : sa ligne de
 # version (précédée d'une bannière), un paquet KEXINIT complet et sa seule charge. Écrit dans fuzz/corpus/audit (hors
 # dépôt).
 set -eu

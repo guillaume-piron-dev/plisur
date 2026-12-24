@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use plisur_stockage::{Configuration, Profil, destinataires_depuis_texte};
+use plisur_stockage::{Configuration, Profil, QUOTA_PAR_DEFAUT, destinataires_depuis_texte, occupation};
 
 use crate::systeme::{
     Systeme, dossier, dossier_et_parents, dossier_nouveau, ecrire_nouveau, ecrire_remplacer, exiger_mode,
@@ -67,6 +67,8 @@ pub struct NouveauCompte {
     pub mode_plisur: bool,
     /// Taille maximale d'un dépôt, en octets.
     pub taille_max_depot: u64,
+    /// Plafond de ce qui attend, en octets, à l'envoi et à la réception ; `None` : celui par défaut (EXG-16).
+    pub quota: Option<u64>,
     /// Clés `age1pq1…` du compte, s'il reçoit (une par ligne).
     pub destinataires: String,
 }
@@ -123,14 +125,18 @@ pub fn cle_ssh(ligne: &str, compte: &str) -> Result<String, Erreur> {
 /// Texte du profil, relu par `plisur_stockage` avant d'être écrit.
 pub fn texte_profil(c: &NouveauCompte) -> Result<String, Erreur> {
     let oui_non = |b: bool| if b { "oui" } else { "non" };
+    let quota = c.quota.unwrap_or(QUOTA_PAR_DEFAUT.max(c.taille_max_depot));
     let texte = format!(
-        "reception = {}\nplisur = {}\ntaille_max_depot = {}\n",
+        "reception = {}\nplisur = {}\ntaille_max_depot = {}\nquota = {quota}\n",
         oui_non(c.reception),
         oui_non(c.mode_plisur),
         c.taille_max_depot
     );
-    let relu = Profil::depuis_texte(&texte).map_err(|_| Erreur::new("profil invalide (taille maximale nulle ?)"))?;
-    if relu != (Profil { reception: c.reception, mode_plisur: c.mode_plisur, taille_max_depot: c.taille_max_depot }) {
+    let relu =
+        Profil::depuis_texte(&texte).map_err(|_| Erreur::new("profil invalide (taille maximale ou plafond nul ?)"))?;
+    let voulu =
+        Profil { reception: c.reception, mode_plisur: c.mode_plisur, taille_max_depot: c.taille_max_depot, quota };
+    if relu != voulu {
         return Err(Erreur::new("profil relu différemment"));
     }
     Ok(texte)
@@ -251,6 +257,30 @@ pub fn creer(c: &NouveauCompte, r: &Racines, sys: &mut dyn Systeme) -> Result<Ve
     ecrire_nouveau(&f_profil, &profil, 0o644)?;
     fait.push(format!("profil écrit, compte actif : {}", f_profil.display()));
     Ok(fait)
+}
+
+/// Change le plafond de `nom` (EXG-16) ; il vaut dès la session suivante, et dès la tournée suivante à la réception.
+pub fn changer_quota(r: &Racines, nom: &str, quota: u64) -> Result<(), Erreur> {
+    valider_nom(nom)?;
+    let p = Configuration::new(&r.config)
+        .profil(nom)
+        .map_err(|_| Erreur::new(format!("{nom} : compte inconnu ou profil illisible (plisur-admin compte lister)")))?;
+    let texte = texte_profil(&NouveauCompte {
+        nom: nom.to_owned(),
+        cle_ssh: None,
+        reception: p.reception,
+        mode_plisur: p.mode_plisur,
+        taille_max_depot: p.taille_max_depot,
+        quota: Some(quota),
+        destinataires: String::new(),
+    })?;
+    crate::systeme::ecrire_remplacer(&r.fichier("comptes", nom, ".txt"), &texte, 0o644)
+}
+
+/// Ce qui attend pour `nom` : octets dans ses boîtes de sortie, octets dans sa boîte d'entrée.
+pub fn attente(r: &Racines, nom: &str) -> (u64, u64) {
+    let espace = r.comptes.join(nom);
+    (occupation(&espace.join("sortie")).0, occupation(&espace.join("entree")).0)
 }
 
 /// Révoque `nom` (ou le rétablit) dans `revoques.txt`, que `ssh installer` traduit en `Match User … RefuseConnection`
@@ -424,6 +454,7 @@ mod tests {
             reception: false,
             mode_plisur: false,
             taille_max_depot: 1 << 20,
+            quota: None,
             destinataires: String::new(),
         }
     }
@@ -447,7 +478,7 @@ mod tests {
         let config = Configuration::new(&r.config);
         assert_eq!(
             config.profil("dupont").unwrap(),
-            Profil { reception: false, mode_plisur: false, taille_max_depot: 1 << 20 }
+            Profil { reception: false, mode_plisur: false, taille_max_depot: 1 << 20, quota: QUOTA_PAR_DEFAUT }
         );
         assert!(!r.config.join("destinataires/dupont.txt").exists());
         #[cfg(unix)]
@@ -501,6 +532,7 @@ mod tests {
             NouveauCompte { destinataires: age_pq(), ..deposant("a4") },
             NouveauCompte { reception: true, destinataires: "age1qqqq".into(), ..deposant("a5") },
             NouveauCompte { taille_max_depot: 0, ..deposant("a6") },
+            NouveauCompte { quota: Some(0), ..deposant("a8") },
         ];
         for c in cas {
             assert!(creer(&c, &r, &mut sys).is_err(), "{c:?}");

@@ -140,6 +140,10 @@ PermitTTY no
 PrintMotd no
 MaxAuthTries 3
 LoginGraceTime 30
+# Connexions pas encore authentifiées : au-delà de 10, de plus en plus de refus, tous à 100. Une adresse qui échoue
+# souvent est mise à l'écart un moment.
+MaxStartups 10:30:100
+PerSourcePenalties yes
 # Liaison perdue (plus de signal, câble arraché) : la session et son dépôt partiel sont fermés en 60 s environ.
 ClientAliveInterval 15
 ClientAliveCountMax 4
@@ -167,7 +171,7 @@ Subsystem sftp internal-sftp
     let autorite =
         if r.autorite { format!("    TrustedUserCAKeys {}\n", crate::autorite::CLE_AC) } else { String::new() };
     t.push_str(&format!(
-        "\n# Comptes Plisur (D8) : plisur-sftp est leur shell et leur seule commande.\nMatch Group {GROUPE_COMPTES}\n    AuthenticationMethods publickey\n    AuthorizedKeysFile /etc/plisur/cles/%u\n{autorite}    ForceCommand {}\n    PermitUserRC no\n    PermitTunnel no\n",
+        "\n# Comptes Plisur (D8) : plisur-sftp est leur shell et leur seule commande.\nMatch Group {GROUPE_COMPTES}\n    AuthenticationMethods publickey\n    AuthorizedKeysFile /etc/plisur/cles/%u\n{autorite}    ForceCommand {}\n    MaxSessions 4\n    PermitUserRC no\n    PermitTunnel no\n",
         plisur_serveur::COMMANDE_FORCEE
     ));
     Ok(t)

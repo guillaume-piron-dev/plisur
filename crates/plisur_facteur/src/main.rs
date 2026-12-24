@@ -1,4 +1,4 @@
-//! `plisur-facteur` : une tournée de remise (lot 1.6), ou une passe des durées de conservation (ticket #38). Lancé
+//! `plisur-facteur` : une tournée de remise (lot 1.6), ou une passe des durées de conservation. Lancé
 //! par une minuterie systemd sous l'UID `plisur-facteur`, sans réseau ; jamais en root.
 //!
 //! ```text
@@ -90,7 +90,7 @@ mod linux {
         if jours == 0 { "jamais effacés".to_owned() } else { format!("{jours} jour(s)") }
     }
 
-    /// Une passe des durées de conservation (ticket #38).
+    /// Une passe des durées de conservation.
     fn conservation(args: &[String]) -> Result<bool, Erreur> {
         let mut chemins = chemins_par_defaut();
         let mut iter = args.iter();

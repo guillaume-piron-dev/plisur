@@ -173,7 +173,7 @@ sleep 1
 [ "$r" -le 1 ] && ! grep -q '^CRITIQUE' "$T/verif4.out"
 verif verifier_final $? "code $r"
 
-# Import d'annuaire (#41) : un fichier comme celui d'Export-Csv (guillemets partout, « ; »). Une ligne refusée et rien
+# Import d'annuaire : un fichier comme celui d'Export-Csv (guillemets partout, « ; »). Une ligne refusée et rien
 # n'est créé ; --essai n'écrit rien ; relancé avec une ligne de plus, les comptes existants restent tels quels.
 for u in leroy morel petit; do ssh-keygen -q -t ed25519 -N '' -C "$u;poste" -f "$T/an_$u"; done
 /b/age_essai cle "$T/morel_age" "$T/morel_age.pub"

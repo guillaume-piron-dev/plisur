@@ -1,4 +1,4 @@
-# Dérogation D9 (doc 11, ticket #44) : seconde instance de sshd, sur un port séparé, pour les seuls comptes du groupe
+# Dérogation D9 (doc 11) : seconde instance de sshd, sur un port séparé, pour les seuls comptes du groupe
 # plisur-compat, avec l'échange de clés classique en plus. Livrée désactivée ; `plisur-admin derogation activer
 # --port <n>` écrit sa configuration et la démarre, `plisur-admin derogation desactiver` l'arrête.
 [Unit]

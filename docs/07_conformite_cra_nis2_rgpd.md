@@ -58,7 +58,7 @@ Ce que le projet prévoit dès maintenant :
   de nom de fichier (EXG-15) ni d'adresse IP ; les adresses IP sont dans le journal d'OpenSSH, tenu par le système
   (sa durée est celle de journald ou de rsyslog, que l'administrateur règle, par exemple `MaxRetentionSec=` dans
   `journald.conf`).
-- **Durées de conservation** (ticket #38, EXG-32), réglables dans `/etc/plisur/conservation.txt`, appliquées chaque
+- **Durées de conservation** (EXG-32), réglables dans `/etc/plisur/conservation.txt`, appliquées chaque
   jour par `plisur-facteur conservation` :
   - un chiffré remis que le destinataire n'a jamais retiré, ou un dépôt retenu (relation retirée), est effacé après
     **30 jours** (`fichiers`) ;

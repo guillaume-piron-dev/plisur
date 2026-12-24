@@ -436,7 +436,7 @@ fn jours(n: u32) -> String {
     if n == 0 { "jamais effacés".to_owned() } else { format!("{n} jour(s)") }
 }
 
-/// Contrôle 8 bis : durées de conservation (ticket #38) : réglages lisibles et minuterie quotidienne active. Un
+/// Contrôle 8 bis : durées de conservation : réglages lisibles et minuterie quotidienne active. Un
 /// fichier illisible n'efface rien : c'est un avertissement, pas un danger.
 fn controler_conservation(r: &Racines) -> Vec<Constat> {
     let mut c = vec![match plisur_facteur::conservation::lire(&r.config) {
@@ -503,7 +503,7 @@ fn evaluer_versions(env: &environnement::Environnement, ecarts: &[String]) -> Ve
         .collect()
 }
 
-/// Contrôle 7 ter : la clé des accusés (doc 05, ticket #34) : lisible, hybride, accordée à sa partie publique (sinon
+/// Contrôle 7 ter : la clé des accusés (doc 05) : lisible, hybride, accordée à sa partie publique (sinon
 /// le facteur ne remet plus rien) et changée au moins une fois par an.
 fn controler_cle_accuses(r: &Racines) -> Vec<Constat> {
     let f = facteur::fichier_cle(r);
@@ -568,7 +568,7 @@ fn evaluer_cle_accuses(hybride: bool, annoncee: Option<bool>, age_jours: Option<
     c
 }
 
-/// Contrôle de l'heure (ticket #35, doc 19 § 3) : plausible, sans recul depuis la dernière remise, synchronisée.
+/// Contrôle de l'heure (doc 19 § 3) : plausible, sans recul depuis la dernière remise, synchronisée.
 /// Jamais critique : une heure fausse ne ferme pas le service.
 fn controler_horloge(bilan: &facteur::BilanJournal) -> Vec<Constat> {
     let maintenant =
@@ -906,6 +906,25 @@ fn controler_disque(r: &Racines) -> Constat {
     }
 }
 
+/// Contrôle 8 : un compte dont les fichiers en attente dépassent quatre cinquièmes de son plafond (EXG-16) sera bientôt
+/// refusé (à l'envoi) ou ne recevra plus rien (à la réception) : averti avant.
+fn controler_plafonds(r: &Racines) -> Vec<Constat> {
+    let mut c = Vec::new();
+    for (nom, p) in compte::lister(r).unwrap_or_default() {
+        let (sortie, entree) = compte::attente(r, &nom);
+        for (octets, ou) in [(sortie, "à l'envoi"), (entree, "à la réception")] {
+            if octets > (p.quota / 5).saturating_mul(4) {
+                c.push(constat(
+                    Niveau::Avertissement,
+                    "plafond",
+                    format!("{nom} : {octets} octets attendent {ou}, plafond {} (plisur-admin compte quota)", p.quota),
+                ));
+            }
+        }
+    }
+    c
+}
+
 /// Tous les contrôles disponibles à ce lot, dans l'ordre du doc 10 § 4.
 pub fn controler(r: &Racines) -> Vec<Constat> {
     let ferme = r.config.join("fermeture.txt").exists();
@@ -975,6 +994,7 @@ pub fn controler(r: &Racines) -> Vec<Constat> {
         c.extend(evaluer_administrateurs(&g, &passwd, &groupes, &shadow));
     }
     c.push(controler_disque(r));
+    c.extend(controler_plafonds(r));
     // 8 bis. durées de conservation
     c.extend(controler_conservation(r));
     if ferme {

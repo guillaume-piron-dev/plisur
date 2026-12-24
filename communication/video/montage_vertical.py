@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""La vidéo en vertical (1080 x 1920, 9:16) pour les Reels et les stories (kit de lancement, ticket #27).
+"""La vidéo en vertical (1080 x 1920, 9:16) pour les Reels et les stories (kit de lancement).
 
 Mêmes scènes, mêmes durées et même bande son que `montage.py` (les arrivées de fichiers tombent sur les mêmes cloches) ;
 seule la mise en page change : l'illustration en haut, le texte en bas. La sortie du banc montre le nom de chaque

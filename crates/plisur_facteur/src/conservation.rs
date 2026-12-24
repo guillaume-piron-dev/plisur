@@ -1,4 +1,4 @@
-//! Durées de conservation sur le serveur (ticket #38, doc 07 § 3, EXG-32).
+//! Durées de conservation sur le serveur (doc 07 § 3, EXG-32).
 //!
 //! Réglages dans `/etc/plisur/conservation.txt`, en jours (absent : les valeurs par défaut, [`Reglages::DEFAUT`]) :
 //!

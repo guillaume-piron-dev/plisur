@@ -3,7 +3,7 @@
 # Usage : captures_ecrans.ps1 -Exe <plisur-interface.exe> -Dossier <dossier de démonstration> -Sortie <dossier>
 #         [-ParCapture 60] [-Limite 1200]
 # Chaque capture a au plus -ParCapture secondes, l'ensemble -Limite secondes : une capture bloquée est arrêtée, notée
-# avec sa dernière étape (<image>.etapes.txt), et la suite continue (#52).
+# avec sa dernière étape (<image>.etapes.txt), et la suite continue.
 param([string]$Exe, [string]$Dossier, [string]$Sortie, [int]$ParCapture = 60, [int]$Limite = 1200)
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $Sortie | Out-Null

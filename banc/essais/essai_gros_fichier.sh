@@ -1,5 +1,5 @@
 #!/bin/sh
-# Un très gros fichier (ticket #30) : 10 Gio par défaut, la taille maximale d'un dépôt par défaut, déposé par SFTP,
+# Un très gros fichier : 10 Gio par défaut, la taille maximale d'un dépôt par défaut, déposé par SFTP,
 # chiffré au fil de l'eau par plisur-sftp, remis par le facteur, puis déchiffré par le destinataire et comparé par
 # empreinte. Lancé seulement en local (`cargo xtask gros`) : trop lourd pour l'intégration continue. Disque : environ
 # deux fois la taille au plus fort (le clair est effacé dès qu'il est déposé). $1 : taille en Mio (défaut 10240).

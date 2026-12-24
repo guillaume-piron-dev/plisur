@@ -7,7 +7,7 @@ xtask = "run --quiet --locked --package xtask --"
 [target.'cfg(all(windows, target_env = "msvc"))']
 rustflags = ["-C", "target-feature=+crt-static"]
 
-# curve25519-dalek sur son moteur série (#16 ; docs/decisions.md, 23/12/2026) : le seul relu
+# curve25519-dalek sur son moteur série (docs/decisions.md, 23/12/2026) : le seul relu
 # (revues/2026_12_23_curve25519_dalek.md), sans les unsafe du moteur vectoriel. Cargo joint les drapeaux de toutes les
 # tables [target.<cfg>] qui correspondent (celle-ci, toujours vraie, et +crt-static de Windows). Une variable
 # RUSTFLAGS les remplace tous : elle doit reprendre ce drapeau (cargo-fuzz garde celle qu'il trouve ; fuzz/fuzz_long.sh

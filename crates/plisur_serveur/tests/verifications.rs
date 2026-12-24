@@ -108,6 +108,17 @@ impl Banc {
     }
 }
 
+/// EXG-16 : au-delà de [`SESSIONS_MAX`] sessions ouvertes, le compte est refusé ; une session finie rend sa place.
+#[test]
+fn sessions_simultanees_limitees_par_compte() {
+    let d = tempfile::tempdir().unwrap();
+    let mut places: Vec<_> = (0..SESSIONS_MAX).map(|_| prendre_place(d.path()).unwrap()).collect();
+    assert_eq!(prendre_place(d.path()).err(), Some(Refus::TropDeSessions));
+    drop(places.remove(7));
+    assert!(prendre_place(d.path()).is_ok());
+    assert_eq!(prendre_place(&d.path().join("absent")).err(), Some(Refus::CompteInconnu));
+}
+
 #[test]
 fn compte_sans_profil_ou_profil_abime_refuse() {
     let banc = Banc::new();

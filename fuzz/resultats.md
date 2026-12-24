@@ -1,4 +1,4 @@
-# Fuzzing : résultats des séances longues (#9)
+# Fuzzing : résultats des séances longues
 
 Toutes les séances tournent en local, sur le poste de développement (libFuzzer, AddressSanitizer, chaîne nightly,
 `nice 19`, trois processus au plus) ; sur GitHub, le workflow « Fuzzing » ne se lance qu'à la main (décision du 24/12).

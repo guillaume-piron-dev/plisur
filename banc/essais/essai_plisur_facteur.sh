@@ -91,7 +91,7 @@ verif journal_sans_nom "$(non $?)" "aucun nom de fichier d'origine dans le journ
 # 6. Journal : vérifié, retouche vue, facteur arrêté, reprise après restauration.
 "$A" journal verifier > "$T/journal1.out" 2>&1
 verif journal_verifier $? "$(tail -n 1 "$T/journal1.out" | cut -c1-110)"
-# Export pour un SIEM (#40) : une ligne JSON par maillon, sans aucune empreinte du contenu ni du manifeste.
+# Export pour un SIEM : une ligne JSON par maillon, sans aucune empreinte du contenu ni du manifeste.
 "$A" journal exporter > "$T/export.jsonl" 2> "$T/export.err"; r=$?
 n_export=$(grep -c '^{"format":"plisur-journal v1",' "$T/export.jsonl")
 n_journal=$(wc -l < "$J")
@@ -106,7 +106,7 @@ verif journal_retouche_vue $? "$(grep -m1 CRITIQUE "$T/journal2.out" | cut -c1-1
 "$A" journal exporter > "$T/export2.jsonl" 2> "$T/export2.err"; r=$?
 [ "$r" != 0 ] && [ ! -s "$T/export2.jsonl" ] && grep -q 'altéré' "$T/export2.err"
 verif export_refuse_journal_altere $? "journal altéré : rien d'exporté, $(cut -c1-80 "$T/export2.err")"
-# Bulletin JSON pour les superviseurs (#39) : même constat, même code de sortie que le texte.
+# Bulletin JSON pour les superviseurs : même constat, même code de sortie que le texte.
 "$A" verifier --sans-fermer --json > "$T/verifier1.json" 2> /dev/null; rj=$?
 [ "$rj" = 2 ] && [ "$(wc -l < "$T/verifier1.json")" = 1 ] && grep -q '^{"format":"plisur-verifier v1",' "$T/verifier1.json" \
   && grep -q '"niveau":"critique"' "$T/verifier1.json" && grep -q 'journal altéré' "$T/verifier1.json"
@@ -129,7 +129,7 @@ en plisur-facteur "$F" tournee > "$T/tournee3.out" 2>&1
 r=$?; "$A" journal verifier > "$T/journal3.out" 2>&1; v=$?
 [ "$r" = 0 ] && [ "$v" = 0 ] && grep -q '2 maillon(s)' "$T/journal3.out" && grep -q '2 accusé(s)' "$T/journal3.out"
 verif reprise_apres_restauration $? "$(tail -n 1 "$T/journal3.out" | cut -c1-110)"
-# Copie distante (EXG-17, #8 contrôle 7) : l'export pour le SIEM porte les mêmes lignes que la copie par syslog.
+# Copie distante (EXG-17, contrôle 7) : l'export pour le SIEM porte les mêmes lignes que la copie par syslog.
 "$A" journal exporter > "$T/copie.jsonl" 2> /dev/null
 "$A" journal verifier --copie "$T/copie.jsonl" > "$T/copie1.out" 2>&1; r=$?
 [ "$r" = 0 ] && grep -q '2 maillon(s) identique(s) ; 0 faute(s)' "$T/copie1.out"
@@ -206,7 +206,7 @@ echo "pwd" >&9; echo "bye" >&9; exec 9>&-; wait
 [ "$nnp" = 1 ] && [ -n "$f" ] && [ -n "$fp" ] && [ "$f" = "$((fp + 3))" ] && grep -q '^Remote working directory: /' "$T/attente.out"
 verif enfermement_session $? "no_new_privs ${nnp:-?}, filtres seccomp ${f:-?} (parent sshd ${fp:-?}), session : $(grep -m1 '^Remote' "$T/attente.out")"
 
-# 12. Horloge fausse (ticket #35, doc 19 § 3) : une remise sous une horloge en avance d'un an, puis une autre sous une
+# 12. Horloge fausse (doc 19 § 3) : une remise sous une horloge en avance d'un an, puis une autre sous une
 # horloge en retard d'un an (libfaketime, pour les seuls programmes lancés ici). Rien n'est refusé à cause de l'heure ;
 # verifier le dit, avec l'écart, et rien n'est critique.
 LF=$(find /usr/lib -name libfaketime.so.1 -path '*faketime*' 2> /dev/null | head -n 1)
@@ -241,7 +241,7 @@ verif horloge_ancienne_signalee_sans_critique $r "$(grep -E '^AVERT +horloge +he
 # En cas d'échec, le bulletin entier (sans secret) pour comprendre.
 [ "$r" = 0 ] || grep -E '^(CRITIQUE|AVERT|ECHEC)' "$T/verifier_h2.out" | cut -c1-160 | sed 's/^/  bulletin : /'
 
-# 13. Mise à jour d'un serveur d'une version précédente (ticket #32) : le compte « ancien » est remis au format d'avant
+# 13. Mise à jour d'un serveur d'une version précédente : le compte « ancien » est remis au format d'avant
 # le lot 1.6 (espace 0700 et boîtes sans setgid, au groupe des comptes) ; son dépôt reste bloqué, plisur-admin migrer
 # le débloque sans rien effacer, puis ne trouve plus rien à faire.
 ssh-keygen -q -t ed25519 -N '' -f "$T/ancien"
@@ -274,7 +274,7 @@ r=$?
 verif migrer_rien_a_refaire $? "$(head -n 1 "$T/migrer2.out" | cut -c1-90)"
 
 
-# 14. Accusés hybrides et rotation de la clé (ticket #34) : l'accusé du § 4 porte les deux signatures ; après
+# 14. Accusés hybrides et rotation de la clé : l'accusé du § 4 porte les deux signatures ; après
 # plisur-admin facteur rotation, il reste vérifiable avec l'ancienne clé publique, le dépôt suivant est signé par la
 # nouvelle, et le journal concorde de bout en bout.
 grep -q '^signature-ed25519: ' "$T/accuse.txt" && grep -q '^signature-mldsa65: ' "$T/accuse.txt" && grep -q 'hybride' "$T/accuse.out"

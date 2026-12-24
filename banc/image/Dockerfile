@@ -1,4 +1,4 @@
-# Banc de test Plisur, lot 1.1 (docs/08). faketime : essai d'une horloge fausse (ticket #35), sur les seuls
+# Banc de test Plisur, lot 1.1 (docs/08). faketime : essai d'une horloge fausse, sur les seuls
 # programmes lancés par l'essai, jamais sur l'heure du conteneur. Debian trixie figée par empreinte (image du 18/12/2026) :
 # OpenSSH 1:10.0p1 de Debian, le minimum exigé par docs/04 (échange de clés ML-KEM, RefuseConnection).
 # cargo xtask passe la même image (BASE), ou la dernière Debian 13 avec --dernieres (essai hebdomadaire, doc 19 § 7).

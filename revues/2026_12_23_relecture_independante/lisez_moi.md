@@ -26,7 +26,7 @@ Table du 23/12/2026. Depuis : serveur M2 corrigé le 24/12 (aucun lien suivi dan
 | Serveur M1 — fermeture impossible, sans alerte | corrigé | syslog et alerte avant l'erreur, constat `fermeture_impossible` ; ancien fichier d'essai de `sshd -t` effacé, effacé aussi après un refus ; pas d'arrêt d'OpenSSH (couperait les administrateurs) |
 | Serveur B3 — sessions ouvertes d'un compte révoqué | corrigé | `compte revoquer` coupe les sessions du compte (`pkill -u`) |
 | Serveur M2 — liens suivis dans les dossiers des comptes | corrigé (24/12) | `docs/decisions.md` |
-| Serveur M3 — aucune limite par compte | en partie | un disque plein n'abîme plus le journal (24/12) ; quotas et limite de sessions : EXG-16, à faire |
+| Serveur M3 — aucune limite par compte | corrigé (24/12) | un disque plein n'abîme plus le journal ; plafonds, sessions et place réservée : EXG-16, `plisur_stockage::place` |
 | Serveur B1, B4 | corrigé (24/12) | `docs/decisions.md` |
 | Serveur B2 — boîte de relation créée par la session | corrigé (24/12) | `plisur_stockage` n'en crée plus : dépôt refusé sans boîte ; test `sans_boite_de_relation_le_depot_est_refuse` |
 | Serveur B5 — relations lisibles par les sessions | limite dite (24/12) | doc 03 § 4, `docs/decisions.md` |

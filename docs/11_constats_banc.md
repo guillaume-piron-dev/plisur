@@ -149,7 +149,7 @@ WinSCP. `banc/machine.ps1` utilise le premier, empreinte SHA-256 et signature v�
 | N° | Décision | Constat |
 |---|---|---|
 | D8 | Le shell de connexion d'un compte Plisur est **`plisur-sftp` lui-même** (modèle de `git-shell`) : appelé par sshd sous la forme `plisur-sftp -c <commande>`, il n'accepte que sa propre commande et refuse tout le reste. Une erreur de configuration ne peut plus donner de shell. | C4 |
-| D9 | Le post-quantique reste **obligatoire par défaut**. **Réalisé le 22/12** (#44, doc 04 § 4, essai `essai_derogation.sh`). La liste des clients compatibles est publiée et tenue à jour par le banc (WinSCP recommandé sous Windows). L'accès sans post-quantique (Q4) existe, **désactivé par défaut**, ouvert **compte par compte** par l'administrateur, sur un port séparé ; chaque dépôt arrivé ainsi est marqué « transport classique » dans l'accusé de réception et le journal. En mode B le contenu est déjà chiffré `age1pq` avant de partir, le risque se limite alors aux métadonnées. | C2 |
+| D9 | Le post-quantique reste **obligatoire par défaut**. **Réalisé le 22/12** (doc 04 § 4, essai `essai_derogation.sh`). La liste des clients compatibles est publiée et tenue à jour par le banc (WinSCP recommandé sous Windows). L'accès sans post-quantique (Q4) existe, **désactivé par défaut**, ouvert **compte par compte** par l'administrateur, sur un port séparé ; chaque dépôt arrivé ainsi est marqué « transport classique » dans l'accusé de réception et le journal. En mode B le contenu est déjà chiffré `age1pq` avant de partir, le risque se limite alors aux métadonnées. | C2 |
 | D10 | `plisur-admin revoquer` (aujourd'hui `plisur-admin compte revoquer`) pose RefuseConnection, et coupe les sessions ouvertes ; aucun compte n'a de mot de passe utilisable (« * », constat C5), il n'y a donc rien à verrouiller en plus. Les pénalités par adresse d'OpenSSH restent à leurs valeurs par défaut ; déclarer les adresses fixes d'un client (liste d'exemption, `PerSourcePenaltyExemptList`), avec trace dans le journal, est **prévu, pas encore fait** : d'ici là, l'administrateur l'écrit lui-même dans `sshd_config`. | C3, C5 |
 
 **C14 — Après `ssh installer`, un administrateur à clé seule ne pouvait plus se reconnecter (22/12).** Trouvé sur les
@@ -177,7 +177,7 @@ Fedora 44 neuve (`banc/essais/essai_machine_fedora.sh`, 8/8). Au passage, `banc/
 environnement comme essayé quand son essai a échoué.
 
 **C16 — Dans le conteneur, les durées de conservation n'étaient jamais appliquées (22/12).** Trouvé en relisant le
-cycle de vie de l'image (maintenance § 6) : le ticket #38 avait branché `plisur-facteur conservation` sur une
+cycle de vie de l'image (maintenance § 6) : l'ajout des durées de conservation avait branché `plisur-facteur conservation` sur une
 minuterie systemd, que le conteneur n'a pas ; `verifier` ne le voyait pas, puisque son contrôle de la minuterie ne
 vaut que sous systemd. Un serveur en conteneur aurait gardé fichiers oubliés, journal et accusés sans fin.
 Corrigé : `conteneur/demarrage.sh` l'applique au premier tour (comme `Persistent=true`), puis chaque jour, sous
@@ -189,14 +189,14 @@ une Fedora 44 neuve (`essai_machine_conteneur.sh`, 14/14).
 Si la coupure tombe juste après qu'un morceau est arrivé sur le serveur mais avant que le client l'ait noté, la
 reprise le renvoie ; le facteur remet les deux copies, l'ouverture n'en emploie qu'une, et l'autre n'est ni rangée
 ni effacée. Rien n'est ouvert deux fois ni perdu, tout reste chiffré : une entrée jamais vide, une place perdue
-jusqu'à la conservation. Corrigé (ticket #50) : à l'ouverture, les copies en double d'un morceau, et celles du
+jusqu'à la conservation. Corrigé : à l'ouverture, les copies en double d'un morceau, et celles du
 manifeste identiques octet pour octet, partent avec leur envoi (rangées, puis effacées sur le serveur), sans seconde
 ouverture ni seconde ligne au bilan ; un autre manifeste pour le même envoi suit le chemin ordinaire.
 Essayé : test `copies_en_double_parties_avec_leur_envoi` (tout remis en double, une seule ouverture, l'entrée se
 vide), puis le banc entier.
 
 **C18 — La restauration était toujours refusée sur un serveur fraîchement installé (23/12).** Trouvé en écrivant le
-guide de l'administrateur (#36), en suivant le chemin d'un vrai administrateur : installer le paquet, puis restaurer.
+guide de l'administrateur, en suivant le chemin d'un vrai administrateur : installer le paquet, puis restaurer.
 Le `postinst` du paquet (et le premier démarrage du conteneur) crée la clé des accusés ; `plisur-admin restaurer`
 refusait tout serveur qui en avait une (« serveur pas neuf »). L'essai de sauvegarde ne le voyait pas : il effaçait
 tout `/etc/plisur` avant de restaurer, ce que ne fait aucun administrateur. Corrigé : une clé des accusés sans compte,
@@ -206,7 +206,7 @@ qui a déjà tourné (anciennes clés présentes) reste un refus. Essayé : test
 restaurer.
 
 **C19 — Premier essai sur une vraie liaison : un téléphone en Wi-Fi dépose 20 Mo, par câble, près de la box et à
-travers trois murs, reçus identiques (23/12, #29).** Un téléphone Android 16, client `sftp` de l'OpenSSH de Termux, clé Ed25519 propre au
+travers trois murs, reçus identiques (23/12).** Un téléphone Android 16, client `sftp` de l'OpenSSH de Termux, clé Ed25519 propre au
 téléphone, clé d'hôte du serveur épinglée (`StrictHostKeyChecking=yes`), dépose 20 000 000 octets aléatoires pour le
 compte « cabinet » sur un serveur Plisur en conteneur (image du banc) sur un poste de développement. Le chemin est un
 vrai Wi-Fi domestique ; le port du téléphone rejoint le serveur par un renvoi d'adb sur ce Wi-Fi (`adb reverse`), sans
@@ -223,13 +223,13 @@ celui du Wi-Fi. Le poste lui-même était en Wi-Fi (lien à 130 Mbit/s) : deux s
 envoi à travers les trois murs, à 13 h 55, n'a pas joint le serveur (aucune connexion dans son journal, le ping
 passait) ; la cause n'a pas été établie. Restent à faire : des répétitions à chaque position, et une coupure en plein
 envoi sur cette liaison (le serveur doit jeter le partiel, constat C8). Demande de Guillaume pendant l'essai : que le
-client dise quand la liaison est trop lente et conseille de brancher (#53). Échange post-quantique ; le fichier est chiffré pendant qu'il arrive
+client dise quand la liaison est trop lente et conseille de brancher. Échange post-quantique ; le fichier est chiffré pendant qu'il arrive
 (seul un `.age.partiel` sur le disque), puis reçu et ouvert par le vrai client Plisur sous Windows : même empreinte
-SHA-256 (`4d36d639…4343`), même taille, à chaque fois. Reste au #29 : la 4G ou la 5G et un serveur chez un hébergeur
+SHA-256 (`4d36d639…4343`), même taille, à chaque fois. Reste à faire ([#10](../../../issues/10)) : la 4G ou la 5G et un serveur chez un hébergeur
 (pilote).
 
 **C20 — Un conteneur neuf sur les volumes d'un ancien refusait tous les comptes (24/12).** Trouvé en suivant le guide
-de l'administrateur pas à pas (#36) : la mise à jour de l'image (§ 11) retire l'ancien conteneur et en lance un neuf
+de l'administrateur pas à pas : la mise à jour de l'image (§ 11) retire l'ancien conteneur et en lance un neuf
 sur les mêmes volumes. Clés, profils, espaces et journal étaient bien gardés, mais pas les utilisateurs système :
 `/etc/passwd` est dans l'image, pas dans un volume. `migrer` ne faisait que le signaler (« utilisateur système
 absent ») et `verifier` trouvait six écarts critiques ; aucun compte ne pouvait se connecter. `cargo xtask conteneur`

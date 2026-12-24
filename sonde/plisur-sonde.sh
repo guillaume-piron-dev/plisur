@@ -74,7 +74,7 @@ else
 fi
 
 # Les accusés des témoins passés ne servent plus : la sonde n'en garde qu'une semaine. De même pour les copies
-# chiffrées des témoins reçus, que le client garde sans fin (ticket #51) : 64 Kio par heure, un demi-gigaoctet par an.
+# chiffrées des témoins reçus, que le client garde sans fin : 64 Kio par heure, un demi-gigaoctet par an.
 "$PLISUR" --dossier "$E" accuses ranger 7 > /dev/null 2>&1 || true
 find "$R/recus/ouverts" -type f -mtime +7 -delete 2> /dev/null || true
 if [ "$ALERTES" = 0 ]; then

@@ -238,7 +238,7 @@ mod tests {
     use crate::verifier::Niveau;
 
     fn profil(reception: bool) -> Profil {
-        Profil { reception, mode_plisur: false, taille_max_depot: 1 }
+        Profil { reception, mode_plisur: false, taille_max_depot: 1, quota: 1 }
     }
 
     #[test]

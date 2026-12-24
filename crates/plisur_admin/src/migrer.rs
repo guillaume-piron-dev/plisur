@@ -1,4 +1,4 @@
-//! `plisur-admin migrer` (ticket #32) : met un serveur installé au format de cette version, sans rien effacer ni lire.
+//! `plisur-admin migrer` : met un serveur installé au format de cette version, sans rien effacer ni lire.
 //!
 //! - l'espace de chaque compte : 0710, au compte et au groupe du facteur (lot 1.6 ; avant : 0700, au compte seul) ;
 //! - ses boîtes `sortie`, `entree`, `accuses` et ses boîtes de relation `sortie/<vers>` : 2770, setgid, au compte et

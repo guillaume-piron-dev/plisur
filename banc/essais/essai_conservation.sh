@@ -1,5 +1,5 @@
 #!/bin/sh
-# Durées de conservation (ticket #38) dans l'image du banc, sans réseau, avec de vrais utilisateurs. Un journal de
+# Durées de conservation dans l'image du banc, sans réseau, avec de vrais utilisateurs. Un journal de
 # trois remises vieilles de 400 jours, écrit à la main avec sa chaîne d'empreintes (une vraie tournée l'accepte et
 # écrit à sa suite), un fichier oublié depuis 40 jours chez cabinet, un dépôt retenu depuis 40 jours (relation
 # retirée) : `plisur-facteur conservation`, sous l'UID du facteur, efface les oubliés, retire les vieux maillons et

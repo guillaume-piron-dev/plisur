@@ -9,8 +9,10 @@ ouvertes. Une faille de sécurité ne se signale jamais dans un ticket public : 
 
 ### En cinq minutes
 
-1. Installer Rust avec [rustup](https://rustup.rs) (version 1.95 ou plus récente, pour le client graphique ; le projet
-   est essayé avec la 1.99), puis les deux composants de contrôle : `rustup component add rustfmt clippy`. Sous Linux,
+1. Installer un compilateur C (`sudo apt install gcc` sous Debian et Ubuntu, `sudo dnf install gcc` sous Fedora,
+   `xcode-select --install` sous macOS, les outils de génération Visual Studio C++ sous Windows : AWS-LC est en C), puis
+   Rust avec [rustup](https://rustup.rs) (version 1.95 ou plus récente, pour le client graphique ; le projet est essayé
+   avec la 1.99, celle des images de construction, épinglées par empreinte), puis les deux composants de contrôle : `rustup component add rustfmt clippy`. Sous Linux,
    le client graphique demande aussi fontconfig : `sudo apt install pkg-config libfontconfig1-dev` (Debian, Ubuntu),
    `sudo dnf install fontconfig-devel` (Fedora) ; `cargo xtask verifier` le rappelle s'il manque.
 2. Pour le banc de bout en bout (facultatif) : Docker, démarré.
@@ -23,11 +25,11 @@ cargo xtask verifier
 ```
 
 `cargo xtask verifier` lance le format, clippy, les tests, `cargo-deny` s'il est installé
-(`cargo install cargo-deny --locked`), puis le banc : 211 vérifications sur un vrai OpenSSH 10, dans Docker. Il dit
+(`cargo install cargo-deny --locked`), puis le banc : 214 vérifications sur un vrai OpenSSH 10, dans Docker. Il dit
 ce qu'il saute et pourquoi, et finit par « tout est vert » ou par l'étape en échec. `cargo xtask verifier --sans-banc`
 s'arrête avant le banc ; `cargo xtask banc` ne lance que lui ; `cargo xtask conteneur` construit l'image du
 serveur (`conteneur/`) et l'essaie de bout en bout ; `cargo xtask paquets` construit le `.deb` et le `.rpm` et les
-essaie sur Debian 13, Ubuntu 26.04 et Fedora 43. Les images des essais sont épinglées par empreinte ; `--dernieres`
+essaie sur Debian 13, Ubuntu 26.04 et Fedora 43, puis les copie dans `target/paquets/`. Les images des essais sont épinglées par empreinte ; `--dernieres`
 prend les dernières (essai de chaque semaine). `cargo xtask versions` reporte les environnements mesurés par les
 essais dans `docs/versions_essayees.md`, que `plisur-admin verifier` compare au serveur. `cargo xtask gros [Mio]` dépose, remet et
 déchiffre un fichier de 10 Gio par défaut : en local seulement (disque et durée), jamais en intégration continue.
@@ -43,7 +45,7 @@ Les crates du serveur reposent sur Landlock, seccomp et les comptes Unix : elles
 elles se compilent vides et leurs programmes s'arrêtent en le disant.
 
 Mesuré le 24/12/2026 : sous Linux, 346 tests ; sous Windows 11, 194 tests sur la machine, les 346 dans le conteneur et
-le banc à 211 sur 211 ; pour macOS, l'intégration continue lance formatage, clippy et tests sur un vrai Mac (machine
+le banc à 214 sur 214 ; pour macOS, l'intégration continue lance formatage, clippy et tests sur un vrai Mac (machine
 de GitHub), verte le 22/12 avec le client. Depuis Linux, la vérification de macOS n'est plus possible : AWS-LC (ML-DSA, du C) demande le SDK
 d'Apple. Il faut un compilateur C : gcc ou clang sous Linux et macOS, MSVC sous Windows (celui de Rust).
 
@@ -131,7 +133,7 @@ cd plisur
 cargo xtask verifier
 ```
 
-It runs formatting, clippy, tests, `cargo-deny` if installed, then the bench (211 checks against a real OpenSSH 10, in
+It runs formatting, clippy, tests, `cargo-deny` if installed, then the bench (214 checks against a real OpenSSH 10, in
 Docker). It says what it skips and why. `--sans-banc` stops before the bench; `cargo xtask banc` runs only the bench.
 Test images are pinned by digest; `--dernieres` takes the latest ones (weekly run). `cargo xtask versions` records
 the environments measured by the tests in `docs/versions_essayees.md`, which `plisur-admin verifier` checks the
@@ -142,7 +144,7 @@ server against.
 On Linux, everything builds and runs natively. On Windows and macOS, the portable crates build and run natively;
 the server crates (Landlock, seccomp, Unix accounts: Linux only) compile empty there, and `cargo xtask` builds and
 tests them inside `rust:1.99-slim-trixie`, then runs the bench. Measured on 2026-12-24: Linux, 346 tests; Windows 11,
-194 native tests, 346 in the container, bench 211/211; macOS: on 2026-12-22 the CI ran formatting,
+194 native tests, 346 in the container, bench 214/214; macOS: on 2026-12-22 the CI ran formatting,
 clippy and tests on a real macOS machine (GitHub): green. A C compiler is needed for AWS-LC (ML-DSA): gcc or
 clang on Linux and macOS, MSVC on Windows (the one Rust uses). macOS can no longer be checked from Linux (Apple SDK).
 

@@ -1,5 +1,6 @@
 //! Configuration écrite par `plisur-admin`, relue à chaque usage (pas de cache : une révocation vaut tout de suite).
 
+use crate::place::QUOTA_PAR_DEFAUT;
 use plisur_sftp::ErreurStockage;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -20,9 +21,10 @@ pub struct Configuration {
 /// reception = oui
 /// plisur = non
 /// taille_max_depot = 10737418240
+/// quota = 53687091200
 /// ```
 ///
-/// Les trois clés sont obligatoires, une seule fois chacune ; toute autre ligne rend le profil illisible.
+/// Les trois premières clés sont obligatoires ; `quota` vaut 50 Gio s'il manque. Une seule fois chacune ; toute autre ligne rend le profil illisible.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Profil {
     /// Le compte reçoit des fichiers : `/recus` existe. Faux pour un compte « déposant ».
@@ -31,6 +33,9 @@ pub struct Profil {
     pub mode_plisur: bool,
     /// Taille maximale d'un dépôt, en octets (non nulle).
     pub taille_max_depot: u64,
+    /// Plafond, en octets, de ce qui attend dans ses boîtes de sortie, et de ce qui attend dans sa boîte d'entrée
+    /// (EXG-16) ; non nul.
+    pub quota: u64,
 }
 
 fn indisponible() -> ErreurStockage {
@@ -66,7 +71,7 @@ pub fn destinataires_depuis_texte(texte: &str) -> Result<Vec<age::pq::Recipient>
 }
 
 /// Nombre le plus grand de clés de réception par compte. Chaque clé ajoute 1 556 octets à l'en-tête age de chaque
-/// dépôt, et le client refuse un en-tête de plus de 64 Kio (#60) : 32 clés en prennent 50 Ko.
+/// dépôt, et le client refuse un en-tête de plus de 64 Kio : 32 clés en prennent 50 Ko.
 pub const DESTINATAIRES_MAX: usize = 32;
 
 fn destinataires_depuis_lignes(lignes: &[String]) -> Result<Vec<age::pq::Recipient>, ErreurStockage> {
@@ -105,7 +110,7 @@ fn une_fois<T>(case: &mut Option<T>, valeur: T) -> Result<(), ErreurStockage> {
 }
 
 fn lire_profil(lignes: &[String]) -> Result<Profil, ErreurStockage> {
-    let (mut reception, mut mode_plisur, mut taille_max_depot) = (None, None, None);
+    let (mut reception, mut mode_plisur, mut taille_max_depot, mut quota) = (None, None, None, None);
     for ligne in lignes {
         let (cle, valeur) = ligne.split_once('=').ok_or_else(indisponible)?;
         let valeur = valeur.trim();
@@ -116,12 +121,18 @@ fn lire_profil(lignes: &[String]) -> Result<Profil, ErreurStockage> {
                 let taille = valeur.parse::<u64>().map_err(|_| indisponible())?;
                 une_fois(&mut taille_max_depot, taille)?;
             }
+            "quota" => une_fois(&mut quota, valeur.parse::<u64>().map_err(|_| indisponible())?)?,
             _ => return Err(indisponible()),
         }
     }
     match (reception, mode_plisur, taille_max_depot) {
         (Some(reception), Some(mode_plisur), Some(taille_max_depot)) if taille_max_depot > 0 => {
-            Ok(Profil { reception, mode_plisur, taille_max_depot })
+            let quota = match quota {
+                Some(0) => return Err(indisponible()),
+                Some(q) => q,
+                None => QUOTA_PAR_DEFAUT.max(taille_max_depot),
+            };
+            Ok(Profil { reception, mode_plisur, taille_max_depot, quota })
         }
         _ => Err(indisponible()),
     }
@@ -178,7 +189,13 @@ mod tests {
     #[test]
     fn profil_complet() {
         let p = profil("reception = oui\nplisur=non\n taille_max_depot = 1048576 ").unwrap();
-        assert_eq!(p, Profil { reception: true, mode_plisur: false, taille_max_depot: 1 << 20 });
+        let attendu =
+            Profil { reception: true, mode_plisur: false, taille_max_depot: 1 << 20, quota: QUOTA_PAR_DEFAUT };
+        assert_eq!(p, attendu, "un profil d'avant le plafond reste valable");
+        let base = "reception = oui\nplisur = non\ntaille_max_depot = 100\n";
+        assert_eq!(profil(&format!("{base}quota = 100\n")).unwrap().quota, 100);
+        assert!(profil(&format!("{base}quota = 0\n")).is_err());
+        assert!(profil(&format!("{base}quota = 200\nquota = 200\n")).is_err());
     }
 
     #[test]

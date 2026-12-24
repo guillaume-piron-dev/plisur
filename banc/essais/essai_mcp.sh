@@ -1,5 +1,5 @@
 #!/bin/sh
-# Essai du serveur MCP du client (plisur-mcp, #43, doc 16 § 3) contre un vrai serveur Plisur, dans l'image du banc,
+# Essai du serveur MCP du client (plisur-mcp, doc 16 § 3) contre un vrai serveur Plisur, dans l'image du banc,
 # sans réseau. Un « agent » (lignes JSON-RPC écrites d'avance) demande des envois ; la « personne » répond à la
 # question de confirmation (elicitation/create). Vérifié : sans capacité de confirmation, rien ne part ; un non, rien ne
 # part ; un contact non vérifié est refusé sans question ; un fichier hors du dossier d'envoi est refusé ; un oui envoie

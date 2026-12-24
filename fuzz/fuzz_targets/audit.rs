@@ -1,5 +1,5 @@
 //! Ce que `plisur serveur audit` et la sonde (EXG-27) lisent d'un serveur quelconque **avant tout échange de clés**,
-//! donc sans authentification (#9, revue du 23/12) : la ligne de version, un paquet SSH non chiffré, la charge d'un
+//! donc sans authentification (revue du 23/12) : la ligne de version, un paquet SSH non chiffré, la charge d'un
 //! `KEXINIT`. La même entrée est lue des trois façons, comme le même flux venu du réseau. Aucune ne doit paniquer ; une
 //! version acceptée commence par « SSH-2.0- », sans caractère de contrôle, bornée ; un paquet accepté rend une charge
 //! non vide et bornée ; un `KEXINIT` accepté n'annonce que des noms non vides, en ASCII visible, sans virgule.

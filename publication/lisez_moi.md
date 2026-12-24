@@ -107,7 +107,7 @@ désormais), `/usr/local/cargo` dans l'image du serveur et dans le client statiq
 officielle), et un essai qui portait le nom d'un fichier cité par `plisur-admin` (renommé). Un témoin, une clé
 d'essai glissée parmi les livrables, est bien trouvé.
 
-## Essai à blanc, sans la clé (#22)
+## Essai à blanc, sans la clé
 
 ```sh
 sh publication/essai_a_blanc.sh <dossier avec un .deb et un .rpm> [<dossier où copier le dépôt apt signé>]

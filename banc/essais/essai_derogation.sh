@@ -1,5 +1,5 @@
 #!/bin/sh
-# Essai de la dérogation D9 (ticket #44, doc 11) dans l'image du banc, sans réseau. Un client « classique » (échange
+# Essai de la dérogation D9 (doc 11) dans l'image du banc, sans réseau. Un client « classique » (échange
 # de clés curve25519-sha256 seulement, comme l'OpenSSH 9.5 livré avec Windows) est refusé sur le port principal. Sur le
 # port de la dérogation, il voit la bannière d'avertissement, il est refusé tant que son compte n'est pas autorisé,
 # accepté ensuite, et son dépôt est marqué « transport classique » au journal, dans l'accusé et dans le manifeste. La

@@ -28,7 +28,7 @@
 //! d'appel système (`statx`, `rseq`, `clone3`…), sur un serveur qui doit tourner sans surveillance.
 //!
 //! Juste avant Landlock, l'aléa du système est tiré une fois ([`amorcer_alea`]) : si un conteneur refuse l'appel
-//! `getrandom`, le repli sur `/dev/urandom` doit être ouvert avant que Landlock ne l'interdise (#55).
+//! `getrandom`, le repli sur `/dev/urandom` doit être ouvert avant que Landlock ne l'interdise.
 //!
 //! Sans Landlock ou sans seccomp, `plisur-sftp` refuse d'ouvrir la session : jamais de session sans enfermement.
 
@@ -63,7 +63,7 @@ pub fn enfermer(espace: &Path, config: &Path) -> Result<Enfermement, String> {
     Ok(niveau)
 }
 
-/// Tire une fois l'aléa du système avant Landlock (#55). Si l'appel système `getrandom` est refusé (EPERM, par le
+/// Tire une fois l'aléa du système avant Landlock. Si l'appel système `getrandom` est refusé (EPERM, par le
 /// filtre seccomp d'un conteneur), le crate `getrandom` se replie sur `/dev/urandom` : le descripteur ouvert ici reste
 /// valable une fois Landlock posé, alors que Landlock en interdirait l'ouverture plus tard. Sans repli, seule la
 /// fonction est mise en cache. Et un aléa indisponible empêche la session tout de suite, pas au premier dépôt.

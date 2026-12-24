@@ -9,7 +9,7 @@
 //! empreinte différente dit un journal réécrit à partir de ce maillon ; un numéro absent du journal, sans avoir été
 //! retiré par la conservation, dit des maillons retirés ; une copie qui s'arrête avant le journal, un envoi en retard.
 //!
-//! **Restaurer** (#59) : `plisur-admin restaurer` note la tête du journal restauré dans [`RESTAURATION`] ; le
+//! **Restaurer** : `plisur-admin restaurer` note la tête du journal restauré dans [`RESTAURATION`] ; le
 //! premier envoi qui suit porte cette marque à la copie, avant les maillons. La comparaison coupe alors la copie en
 //! deux époques, mais seulement si l'administrateur confirme la restauration : une marque seule ne prouve rien, celui
 //! qui réécrit le journal pourrait en envoyer une.
@@ -22,7 +22,7 @@ use plisur_facteur::journal::{Lu, Maillon};
 /// Fichier où est noté le dernier numéro de maillon envoyé au syslog.
 pub const ENVOYE: &str = "/var/lib/plisur/journal_envoye";
 
-/// Fichier où `plisur-admin restaurer` note la marque de restauration à envoyer (#59). Renommé en
+/// Fichier où `plisur-admin restaurer` note la marque de restauration à envoyer. Renommé en
 /// `….envoyee` une fois la marque partie au syslog.
 pub const RESTAURATION: &str = "/var/lib/plisur/journal_restauration";
 
@@ -84,7 +84,7 @@ pub fn lire_envoye(texte: Option<&str>) -> Result<u64, String> {
     }
 }
 
-/// Plafond d'un passage (#58) : bien sous la limite par défaut de journald, qui écarte au-delà de 10 000 messages en
+/// Plafond d'un passage : bien sous la limite par défaut de journald, qui écarte au-delà de 10 000 messages en
 /// 30 s par service (journald.conf(5), `RateLimitBurst=`). Un gros retard (premier envoi après une mise à jour, relais
 /// longtemps en panne) s'écoule en plusieurs passages du minuteur, sans rien perdre.
 pub const LOT: usize = 5000;
@@ -196,9 +196,9 @@ pub struct Bilan {
     /// Dernier maillon de la copie et tête du journal, si la copie est en retard.
     pub retard: Option<(u64, u64)>,
     /// Numéros absents de la copie entre son premier et son dernier maillon (hors maillons retirés par la
-    /// conservation), par plages : messages perdus en route, par exemple écartés par un syslog saturé (#58).
+    /// conservation), par plages : messages perdus en route, par exemple écartés par un syslog saturé.
     pub manquants: Vec<(u64, u64)>,
-    /// Restauration déclarée dans la copie (#59) : la marque, et si l'administrateur l'a confirmée.
+    /// Restauration déclarée dans la copie : la marque, et si l'administrateur l'a confirmée.
     pub restauration: Option<(Marque, bool)>,
     /// Restauration confirmée : maillons que la copie avait reçus après la tête de la sauvegarde, perdus avec la
     /// restauration (premier, dernier, nombre).
@@ -287,7 +287,7 @@ fn empreinte_locale(lu: &Lu, numero: u64) -> Option<&str> {
     }
 }
 
-/// Rapproche le journal de sa copie distante en tenant compte d'une restauration déclarée (#59). `confirmation` :
+/// Rapproche le journal de sa copie distante en tenant compte d'une restauration déclarée. `confirmation` :
 /// l'heure de restauration que l'administrateur confirme (`journal verifier --copie … --restauration <heure>`).
 ///
 /// Sans marque, c'est [`comparer`]. Avec une marque non confirmée, c'est encore [`comparer`] sur toute la copie (ses
@@ -461,7 +461,7 @@ mod tests {
 
     #[test]
     fn envoi_par_lots_sans_rien_perdre() {
-        // #58 : un gros retard part en plusieurs passages, chacun sous la limite du syslog local
+        // Un gros retard part en plusieurs passages, chacun sous la limite du syslog local
         let lu = lire(&journal(&[1, 2, 3, 4, 5])).unwrap();
         let numeros = |(l, reste): (Vec<&Maillon>, usize)| (l.iter().map(|m| m.numero).collect::<Vec<_>>(), reste);
         assert_eq!(numeros(a_envoyer(&lu, 0, 2).unwrap()), (vec![1, 2], 3));
@@ -473,7 +473,7 @@ mod tests {
 
     #[test]
     fn trous_de_la_copie_signales() {
-        // #58 : des lignes perdues en route ; la copie reste juste pour ce qu'elle a, mais incomplète
+        // Des lignes perdues en route ; la copie reste juste pour ce qu'elle a, mais incomplète
         let t = journal(&[1, 2, 3, 4, 5, 6]);
         let lu = lire(&t).unwrap();
         let (vues, _) = lire_copie(&copie_de(&t));
@@ -501,7 +501,7 @@ mod tests {
         assert_eq!((vues.len(), ignorees), (0, 3));
     }
 
-    /// La copie d'une restauration (#59) : la copie avait reçu les remises 1 à 4 ; la sauvegarde restaurée s'arrêtait à
+    /// La copie d'une restauration : la copie avait reçu les remises 1 à 4 ; la sauvegarde restaurée s'arrêtait à
     /// la 2 ; la restauration (heure `heure`) est marquée ; l'envoi repart du premier maillon et les remises 7 et 8 de
     /// l'après-restauration reprennent les numéros 3 et 4. Rend la copie et le journal d'après la restauration.
     fn copie_avec_restauration(sauvegarde: &[u8], heure: u64) -> (String, Lu) {

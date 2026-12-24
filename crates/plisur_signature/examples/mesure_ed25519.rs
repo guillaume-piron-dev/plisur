@@ -1,4 +1,4 @@
-//! Mesure du temps d'une vérification stricte d'Ed25519, jamais livré (#16).
+//! Mesure du temps d'une vérification stricte d'Ed25519, jamais livré.
 //!
 //! Sert à comparer les moteurs de `curve25519-dalek` : construit une fois tel quel (moteur choisi à l'exécution,
 //! AVX2 sur une machine qui l'a), une fois avec `--cfg curve25519_dalek_backend="serial"` (moteur série seul, sans le

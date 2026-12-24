@@ -2,9 +2,10 @@
 
 Principe : **peu de fonctions, toutes réelles, toutes testées**. Aucune fonction
 simulée, aucun bouton qui affiche « actif » sans rien faire. Une phase n'est terminée que lorsque ses tests passent
-et que ses exigences (doc 06) sont vérifiées.
+et que ses exigences (doc 06) sont vérifiées. L'état de chaque phase est tenu à un seul endroit : le tableau du
+[README](../README.md#ce-qui-est-prévu).
 
-## Phase 0 — Conception (en cours, décembre 2026)
+## Phase 0 — Conception
 
 - [x] État de l'art, analyse des failles, modèle de menaces, architecture, crypto, exigences, conformité (docs 01 à 07).
 - [x] Décisions du doc 09 (21/12/2026) ; restent à Guillaume : nom (choisi le 23/12 : Plisur), budget d'audit.
@@ -30,7 +31,7 @@ Objectif : un dépôt par WinSCP arrive chiffré chez le destinataire, et rien d
 petite machine virtuelle Linux. **Vérifié le 21/12** : noyau WSL2 6.18 (`CONFIG_LSM` commence par `landlock`) et conteneur
 Docker du banc (le profil seccomp par défaut de Docker laisse passer les appels Landlock).
 
-Docker Desktop sous Windows (constaté le 23/12, #56) : après quelques minutes sans usage, son mode d'économie arrête le
+Docker Desktop sous Windows (constaté le 23/12) : après quelques minutes sans usage, son mode d'économie arrête le
 moteur ; `docker` lancé depuis Windows le réveille (le banc appelle `docker.exe` côté Windows, et `cargo xtask` depuis
 Windows passe). Dans une distribution WSL que Docker Desktop n'a pas reliée (son réglage « WSL integration »),
 `docker` ne trouve pas `/var/run/docker.sock`, ou répond « Input/output error » si ses outils sont montés mais le

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Essai du paquet avec systemd au travail (conteneur dont systemd est le premier processus, lancé par
 # banc/paquet_systemd.ps1) : minuteries activées, facteur lancé par son service durci (LoadCredential, sans réseau,
-# filtre d'appels système), conservation par le sien (ticket #38), autocontrôle par le sien. Monté : /p (le .deb),
+# filtre d'appels système), conservation par le sien, autocontrôle par le sien. Monté : /p (le .deb),
 # /b (age_essai), /e (essais).
 set -u
 verif() { if [ "$2" = 0 ]; then echo "VERIF $1 OK $3"; else echo "VERIF $1 ECHEC $3"; fi; }
@@ -48,7 +48,7 @@ systemctl show plisur-facteur.service -p ExecMainStatus -p Result > "$T/etat.out
 grep -q '^Result=success' "$T/etat.out"
 verif facteur_sans_violation $? "$(tr '\n' ' ' < "$T/etat.out")"
 
-# La conservation par son service durci (ticket #38) : un chiffré oublié depuis 40 jours chez cabinet est effacé, la
+# La conservation par son service durci : un chiffré oublié depuis 40 jours chez cabinet est effacé, la
 # remise du jour est gardée.
 OUBLIE=$(printf '%032d' 0 | tr 0 9)
 echo "chiffré oublié" > "/srv/plisur/comptes/cabinet/entree/$OUBLIE.age"

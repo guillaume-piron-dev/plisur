@@ -2,8 +2,8 @@
 
 > Plisur s'appelait « Coffre » (nom de travail) jusqu'au 23/12/2026 : ce qui est écrit avant cette date garde l'ancien nom ([choix du nom](22_choix_du_nom.md)).
 
-> Dans la documentation, le code et les essais, un numéro de ticket sans lien (#N) et un commit antérieur à la
-> publication (24/12/2026) renvoient au dépôt de travail, qui reste privé. Les tickets encore ouverts ont été repris ici
+> Dans ce journal et dans `revues/`, un numéro de ticket sans lien (#N) et un commit antérieur à la publication
+> (24/12/2026) renvoient au dépôt de travail, qui reste privé. Les tickets encore ouverts ont été repris ici
 > sous de nouveaux numéros ; ceux-là sont cités avec un lien.
 
 Une ligne par décision réversible prise sans demander (voir `CLAUDE.md`, « Mode de travail »). Les décisions de
@@ -185,3 +185,4 @@ conception structurantes sont dans `04_architecture.md` (D1 à D7) et `09_questi
 | 24/12/2026 | **`.filepart` et `.partial` ne partent jamais sans renommage** | un transfert interrompu était remis comme un fichier complet | les remettre en fin de session (fichier au vrai nom ainsi terminé) |
 | 24/12/2026 | **Relations et comptes lisibles des sessions, pour l'instant** (relecture du 23/12, B5) : dit dans le doc 03 § 4 | Landlock autorise des fichiers par inode : chaque changement par `plisur-admin` crée un nouvel inode, que la session ouverte ne pourrait plus lire ; or elle doit revérifier la relation à chaque dépôt (EXG-28) | un dossier par compte, qui ne contienne que ses propres relations, ouvert seul par Landlock (change le format de `/etc/plisur`, donc `migrer`) |
 | 24/12/2026 | **Le conteneur sort ses remises en JSON et ses alertes sur sa sortie** | pas de journal système dans un conteneur : `--syslog` et `--alerter` n'y mènent nulle part | un démon syslog dans l'image |
+| 24/12/2026 | **Plafond par compte** (EXG-16) : 50 Gio par défaut en attente d'envoi (refusé par `plisur-sftp`) et autant à la réception (le facteur laisse le dépôt chez le déposant) ; 64 sessions par compte, par des verrous dans son espace ; un dépôt est refusé si la partition ne peut plus le garder deux fois et 1 Gio de plus | un déposant autorisé pouvait remplir le disque de tous ; un seul réglage à comprendre (`compte quota`) | quotas du système de fichiers (à monter à la main, et l'UID du facteur possède ce qui est remis) |

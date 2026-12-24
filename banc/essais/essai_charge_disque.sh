@@ -1,5 +1,5 @@
 #!/bin/sh
-# Charge et disque plein (ticket #30) dans l'image du banc, sans réseau, avec /srv/plisur sur un tmpfs de 96 Mio
+# Charge et disque plein dans l'image du banc, sans réseau, avec /srv/plisur sur un tmpfs de 96 Mio
 # (posé par `cargo xtask banc`) : 50 dépôts simultanés, puis le disque plein pendant un dépôt et pendant une remise.
 # Prérequis, montés en lecture seule dans /b : plisur-admin, plisur-sftp, plisur-facteur et l'exemple age_essai.
 # Chaque vérification écrit « VERIF <nom> OK|ECHEC <détail> ».
@@ -101,3 +101,29 @@ rm -f /srv/plisur/remplissage
 en plisur-facteur "$F" tournee > "$T/tournee_r.out" 2>&1; r=$?
 [ "$r" = 0 ] && [ "$(compter "$S" '*')" = 0 ] && [ "$(maillons)" -gt "$apres" ]
 verif remise_reprise_apres_disque_plein $? "$(grep '^BILAN' "$T/tournee_r.out" | cut -c1-60)"
+
+# 4. Plafond d'un compte (EXG-16) : atteint, le compte est refusé et l'administrateur averti (sftp d'OpenSSH n'affiche
+# que « Failure », pas le message du serveur) ; un autre dépose encore ; relevé, il repart.
+ssh-keygen -q -t ed25519 -N '' -f "$T/martin"
+"$A" compte creer martin --cle-ssh "$T/martin.pub" > /dev/null
+"$A" relation ajouter martin cabinet > /dev/null
+"$A" compte quota dupont 300000 > /dev/null
+deposer "$T/petit.bin" sous_plafond.bin; r1=$?
+deposer "$T/petit.bin" au_dela.bin; r2=$?
+"$A" verifier --sans-fermer > "$T/verifier_q.out" 2>&1
+[ "$r1" = 0 ] && [ "$r2" != 0 ] && [ "$(compter "$S" '*')" = 2 ] && grep -Eq '^AVERT.*plafond.*dupont' "$T/verifier_q.out"
+verif plafond_du_compte_refuse $? "sous le plafond : $r1, au-delà : $r2 ; $(grep -E '^AVERT.*plafond' "$T/verifier_q.out" | cut -c1-90)"
+printf 'put %s /envoyer/cabinet/martin.bin\nbye\n' "$T/petit.bin" > "$T/lot_martin"
+# shellcheck disable=SC2086
+sftp -b "$T/lot_martin" -i "$T/martin" $O martin@127.0.0.1 > "$T/martin.out" 2>&1
+r=$?; [ "$r" = 0 ] && [ "$(compter "$C/martin/sortie/cabinet" '*')" = 2 ]
+verif plafond_un_autre_compte_depose $? "martin : code $r"
+"$A" compte quota dupont 53687091200 > /dev/null
+occupe=$(find "$E" -type f -printf '%s\n' | awk '{ s += $1 } END { print s + 0 }')
+"$A" compte quota cabinet $((occupe + 300000)) > /dev/null
+en plisur-facteur "$F" tournee > "$T/tournee_q.out" 2>&1
+retenus=$(grep -c '^RETENU.*pleine' "$T/tournee_q.out")
+"$A" compte quota cabinet 53687091200 > /dev/null
+en plisur-facteur "$F" tournee > "$T/tournee_q2.out" 2>&1; r=$?
+[ "$retenus" = 1 ] && [ "$r" = 0 ] && [ "$(compter "$S" '*')" = 0 ] && [ "$(compter "$C/martin/sortie/cabinet" '*')" = 0 ]
+verif plafond_de_reception_le_depot_attend $? "$retenus dépôt retenu, puis $(grep '^BILAN' "$T/tournee_q2.out" | cut -c1-40)"

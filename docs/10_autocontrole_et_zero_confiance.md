@@ -60,38 +60,39 @@ Lancé au démarrage, puis chaque heure par un minuteur systemd. Contrôles :
    ML-KEM ; le contenu n'apparaît dans aucun fichier écrit pendant l'essai sous `/srv/plisur`, `/tmp` et `/var/tmp` ;
    le témoin est effacé ensuite. Un clair trouvé est critique (le service se ferme).
 7. **Journal chaîné** intact, et sa tête identique à celle de la copie distante. Après un retrait par la
-   conservation (ticket #38), la chaîne part de l'ancre ; un accusé qui cite un maillon retiré est une faute.
-   **Heure du serveur** (ajouté le 22/12, ticket #35, doc 19 § 3) : plausible, sans recul depuis la dernière remise,
+   conservation, la chaîne part de l'ancre ; un accusé qui cite un maillon retiré est une faute.
+   **Heure du serveur** (ajouté le 22/12, doc 19 § 3) : plausible, sans recul depuis la dernière remise,
    synchronisée ; jamais critique, une heure fausse ne ferme pas le service.
 8. **Espace disque, quotas, clés** (expiration de la clé de signature des accusés). **Clé des accusés** (ajouté le
-   22/12, ticket #34) : lisible, hybride Ed25519 + ML-DSA-65, accordée à sa partie publique (critique sinon : le
+   22/12) : lisible, hybride Ed25519 + ML-DSA-65, accordée à sa partie publique (critique sinon : le
    facteur ne remet plus rien), changée dans l'année (`plisur-admin facteur rotation`). **Durées de conservation**
-   (ajouté le 22/12, ticket #38) : réglages lisibles et `plisur-conservation.timer` actif, sinon avertissement (rien
+   (ajouté le 22/12) : réglages lisibles et `plisur-conservation.timer` actif, sinon avertissement (rien
    n'est effacé : ce n'est pas un danger). **Administrateurs** (ajouté le 22/12, constat C14) : chaque membre du
    groupe d'administration au mot de passe verrouillé, et un groupe où personne ne peut se connecter, sont signalés
    (avertissement : la console reste).
 
 Résultat :
 
-- un **bulletin de santé signé** déposé dans la vue de chaque compte (`/etat/bulletin`), affiché par le client ;
+- un **bulletin** en texte, en JSON ou au journal système, pour l'administrateur (un bulletin signé, déposé chez chaque
+  compte, était prévu ici : pas fait, il ne prouverait que ce que le serveur affirme de lui-même, § 6) ;
 - en cas d'échec **critique** (mot de passe réactivé, algorithme faible, binaire modifié, journal altéré) : `plisur-admin`
   ferme le service au groupe Plisur avec la directive `RefuseConnection` d'OpenSSH (≥ 9.9) dans le bloc `Match`, et
   alerte l'administrateur. Il ne « répare » jamais en silence.
-- l'**alerte** (ajoutée le 22/12, ticket #33 ; `verifier --alerter`, lancé ainsi chaque heure par le paquet) passe par
+- l'**alerte** (ajoutée le 22/12 ; `verifier --alerter`, lancé ainsi chaque heure par le paquet) passe par
   ce qui existe déjà sur le serveur, sans rien ouvrir sur le réseau : le journal système (syslog local, gravité
   « crit ») et un courriel à root par la messagerie locale (`/usr/sbin/sendmail`) si elle est installée ; une même
   situation (les mêmes contrôles en échec) n'est signalée qu'une fois par jour (`/var/lib/plisur/alerte`).
-- pour la supervision (ajouté le 22/12, tickets #39 et #40) : `verifier --json` rend le même bulletin en un
+- pour la supervision (ajouté le 22/12) : `verifier --json` rend le même bulletin en un
   document JSON (`plisur-verifier v1`), avec le même code de sortie (0, 1 ou 2) ; `verifier --syslog` envoie chaque
   constat au syslog local, que l'agent du SIEM relaie ; `plisur-admin journal exporter [--depuis <n>]` rend le
   journal en lignes JSON (`plisur-journal v1`), sans nom de fichier ni empreinte du contenu, et refuse un journal
   altéré.
 
-État au 21/12/2026 (`crates/plisur_admin/src/verifier.rs`) : les contrôles 1, 2, 3, 5, 7 et 8 sont faits ; 4 (manifeste
-signé) arrive avec le paquet, 6 (témoin) fait le 22/12 ; le bulletin les annonce « INFO » au lieu de les taire. Le
+État au 24/12/2026 (`crates/plisur_admin/src/verifier.rs`) : les huit contrôles sont faits (le 4 compare les binaires aux
+empreintes que pose le paquet ; ce manifeste n'est pas signé, guide de l'administrateur § 8). Le
 contrôle 7 vérifie la chaîne du journal puis rapproche chaque accusé signé de son maillon : un journal réécrit en
 entier, chaîne comprise, se voit par les accusés gardés chez les déposants (lot 1.6). La copie distante du journal
-reste à faire ; son plan, écrit le 23/12 (EXG-17, code dans la fenêtre de compilation du soir) :
+(EXG-17, faite le 23/12) :
 
 - **Envoyer** : `plisur-admin journal exporter --syslog` envoie au syslog local chaque maillon pas encore envoyé (ligne
   `plisur-journal v1` déjà existante : numéro, heure, empreinte du maillon, comptes, taille ; ni nom ni empreinte du
@@ -100,14 +101,14 @@ reste à faire ; son plan, écrit le 23/12 (EXG-17, code dans la fenêtre de com
   seulement), et pas l'unité de `verifier` : celle-ci finit en échec dès un avertissement, et la copie ne doit pas
   en dépendre. Plisur n'ouvre toujours rien sur le réseau : c'est le relais syslog ou l'agent du SIEM déjà en place
   qui porte la copie vers une autre machine (guide de l'administrateur : une ligne de rsyslog). Au plus 5 000
-  maillons par passage (#58) : journald écarte par défaut au-delà de 10 000 messages en 30 s par service, et un gros
+  maillons par passage : journald écarte par défaut au-delà de 10 000 messages en 30 s par service, et un gros
   retard (premier envoi après une mise à jour) s'écoule ainsi en plusieurs passages, sans rien perdre.
 - **Comparer** : `plisur-admin journal verifier --copie <fichier>` relit des lignes `plisur-journal v1` rendues par
   cette autre machine et les rapproche du journal : même numéro, même empreinte. Une empreinte qui diffère dit un
   journal réécrit à partir de ce numéro ; un numéro absent du journal sans avoir été retiré par la conservation
   (ancre plus loin) dit une suppression ; une copie qui s'arrête bien avant le journal dit un envoi en panne ; des
-  numéros absents de la copie entre son premier et son dernier maillon disent des lignes perdues en route (#58).
-  Après la restauration d'une sauvegarde plus ancienne que la copie (#59), une marque de restauration envoyée avant
+  numéros absents de la copie entre son premier et son dernier maillon disent des lignes perdues en route.
+  Après la restauration d'une sauvegarde plus ancienne que la copie, une marque de restauration envoyée avant
   les maillons coupe la copie en deux époques, mais seulement si l'administrateur confirme l'heure de la restauration
   (`--restauration <heure>`) : une marque seule ne prouve rien, celui qui réécrit le journal pourrait en envoyer une.
 - **Prouver** : tests de la comparaison (réécriture entière avec chaîne recalculée, ligne retirée, conservation,

@@ -1,4 +1,4 @@
-//! Sauvegarde et restauration d'un serveur Plisur (ticket #31).
+//! Sauvegarde et restauration d'un serveur Plisur.
 //!
 //! `plisur-admin sauvegarde <dossier>` écrit, dans un dossier neuf (0700) :
 //!
@@ -381,7 +381,7 @@ pub fn restaurer(
     Ok(fait)
 }
 
-/// Laisse la marque de restauration (#59) que le prochain `journal exporter --syslog` portera à la copie distante :
+/// Laisse la marque de restauration que le prochain `journal exporter --syslog` portera à la copie distante :
 /// tête du journal restauré et heure de la restauration. Rien si la sauvegarde n'avait pas de journal.
 fn noter_restauration(racine: &Path) -> Result<Option<String>, Erreur> {
     let chemin = racine.join("var/lib/plisur/journal/journal.txt");
@@ -559,7 +559,7 @@ mod tests {
         assert!(e.to_string().contains("anciennes"), "{e}");
         assert_eq!(lire(tourne.path(), CLE_ACCUSES), "CLE EN SERVICE\n");
 
-        // Une machine dont la copie distante a déjà été alimentée n'est pas neuve (#59).
+        // Une machine dont la copie distante a déjà été alimentée n'est pas neuve.
         let alimentee = tempfile::tempdir().unwrap();
         ecrire(alimentee.path(), "var/lib/plisur/journal_envoye", "4\n");
         let e = restaurer(
