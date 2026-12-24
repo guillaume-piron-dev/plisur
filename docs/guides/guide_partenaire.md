@@ -100,8 +100,14 @@ destinataire pourra l'ouvrir. Le nom d'origine du fichier ne reste pas en clair 
 ## 6. Déposer
 
 **WinSCP, à la souris.** « Nouveau site » : protocole **SFTP**, nom d'hôte, numéro de port, nom d'utilisateur, pas de
-mot de passe. « Avancé… », « SSH », « Authentification », « Fichier de clé privée » : votre `.ppk`. « Enregistrer »,
-puis « Connexion ». Ouvrez `/envoyer`, puis le dossier du destinataire, et glissez-y vos fichiers.
+mot de passe. « Avancé… », « SSH », « Authentification », « Fichier de clé privée » : votre `.ppk`, puis « OK ».
+« Sauver… », puis « Connexion ». Ouvrez `/envoyer`, puis le dossier du destinataire, et glissez-y vos fichiers.
+
+<img src="images/winscp_connexion.png" width="640" alt="WinSCP, fenêtre de connexion : protocole SFTP, nom d'hôte plisur.exemple.fr, port 22, nom d'utilisateur dupont, mot de passe vide, boutons « Sauver… » et « Avancé… ».">
+
+<img src="images/winscp_cle.png" width="640" alt="WinSCP, « Paramètres avancés de site » : à gauche « SSH » puis « Authentification » ; à droite, dans « Fichier de clé privée », C:\cles\dupont.ppk.">
+
+(WinSCP 6.7.2 en français, sur un Windows 11 neuf ; les noms sont des exemples.)
 
 Déposez des **fichiers**, pas des dossiers : un dossier est refusé (zippez-le). Si WinSCP propose de « reprendre » un
 transfert interrompu, refusez : un dépôt se recommence depuis le début.
