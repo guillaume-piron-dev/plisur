@@ -148,7 +148,7 @@ le même port que les partenaires : limitez au pare-feu les adresses qui peuvent
 administrez par la console, un VPN ou un réseau séparé.
 
 Avant de fermer la console : ouvrez une **nouvelle** session SSH d'administrateur depuis votre poste et vérifiez
-qu'elle aboutit. [banc d'administration, 40 vérifications sur 40 ; reconnexion vérifiée sur chaque machine propre]
+qu'elle aboutit. [banc d'administration, 42 vérifications sur 42 ; reconnexion vérifiée sur chaque machine propre]
 
 En conteneur, il n'y a pas d'administrateur SSH : `docker exec plisur plisur-admin ssh installer`.
 

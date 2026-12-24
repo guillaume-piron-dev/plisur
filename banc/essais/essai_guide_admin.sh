@@ -1,6 +1,6 @@
 #!/bin/sh
 # Le guide de l'administrateur suivi mot pour mot sur une Debian 13 neuve (banc/machine.ps1 -Nom plisur-guide
-# -Essai essai_guide_admin.sh -Attendues 12) : chaque commande est lue dans docs/guides/guide_administrateur.md
+# -Essai essai_guide_admin.sh -Attendues 13) : chaque commande est lue dans docs/guides/guide_administrateur.md
 # (copié dans /e), pas recopiée ici, puis lancée telle quelle ; seuls les exemples du guide (<version>, <n>,
 # chemins) sont remplacés, et ssh-keygen reçoit -N '' (sans phrase de passe, pour un script). Un partenaire dépose
 # ensuite comme le dit son guide (OpenSSH, § 6), et le fichier arrive chiffré dans la boîte du destinataire. Copiés
@@ -130,12 +130,30 @@ su - partenaire -c "$l1 && $l2" > "$T/depot.out" 2>&1
 r=$?
 recu=""
 for _ in $(seq 1 30); do
-    recu=$(find /srv/plisur/comptes/cabinet/entree -type f -name '*.age' 2> /dev/null | head -n 1)
+    recu=$(find /srv/plisur/comptes/cabinet/entree -type f -name '*.age' ! -name '*.manifeste.age' 2> /dev/null | head -n 1)
     [ -n "$recu" ] && break
     sleep 5
 done
 [ "$r" = 0 ] && [ -n "$recu" ] && /b/age_essai dechiffrer "$T/cabinet_age" "$recu" | cmp -s - "$H/facture-2026-12.pdf"
 verif guide_partenaire_depot $? "dépôt ($r) ; remis chiffré pour cabinet et identique une fois ouvert : $(basename "${recu:-aucun}")"
+
+# 8 bis. Changer les clés d'un compte (§ 6, poste perdu) : les trois commandes du guide, avec des clés neuves.
+ssh-keygen -q -t ed25519 -N '' -f "$T/cabinet_neuf"
+cp "$T/cabinet_neuf.pub" cabinet_ssh.pub
+/b/age_essai cle "$T/cabinet_neuf_age" "$T/cabinet_neuf_age.pub"
+cp "$T/cabinet_neuf_age.pub" cabinet_age.pub
+ssh-keygen -q -t ed25519 -N '' -f "$T/winscp"
+lancer changer_cle_ssh "$(ligne "$G" 'sudo plisur-admin compte cle-ssh cabinet cabinet_ssh.pub')"
+r1=$?
+lancer changer_reception "$(ligne "$G" 'sudo plisur-admin compte destinataires cabinet cabinet_age.pub')"
+r2=$?
+lancer ajouter_cle_ssh "$(ligne "$G" 'sudo plisur-admin compte cle-ssh cabinet winscp.pub --ajouter')"
+r3=$?
+[ "$r1$r2$r3" = 000 ] && [ "$(wc -l < /etc/plisur/cles/cabinet)" = 2 ] \
+    && grep -q "$(cut -d' ' -f2 "$T/cabinet_neuf.pub")" /etc/plisur/cles/cabinet \
+    && ! grep -q "$(cut -d' ' -f2 "$T/cabinet.pub")" /etc/plisur/cles/cabinet \
+    && grep -qF "$(grep '^age1pq' "$T/cabinet_neuf_age.pub" | head -n 1)" /etc/plisur/destinataires/cabinet.txt
+verif guide_changer_cles $? "clé SSH ($r1), clés de réception ($r2), clé ajoutée ($r3)"
 
 # 9. Surveiller (§ 8) et le journal (§ 9).
 lancer verifier "$(exacte "$G" 'sudo plisur-admin verifier')"
