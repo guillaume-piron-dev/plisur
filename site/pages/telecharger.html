@@ -1,10 +1,10 @@
-<!--meta {"titre": "Télécharger Plisur et vérifier sa signature | Plisur", "description": "Plisur pour Debian, Ubuntu, Fedora, Docker, Windows et macOS : versions signées, provenance attestée, et comment le vérifier avant d'installer.", "menu": ""}-->
+<!--meta {"titre": "Télécharger Plisur et vérifier sa signature | Plisur", "description": "Plisur pour Debian, Ubuntu, Fedora, Docker et Windows : versions signées, provenance attestée, et comment le vérifier avant d'installer.", "menu": ""}-->
 <section class="hero large">
 <div>
 <p class="surtitre">Télécharger</p>
 <h1>Télécharger Plisur, et le vérifier</h1>
 <p class="chapo">Chaque version sera construite sur GitHub, qui atteste la provenance de chaque fichier, puis signée par son auteur avec une clé qui ne quitte pas son poste. Vérifiez avant d'installer : cela prend une minute.</p>
-<div class="boutons"><a class="btn btn-p" href="https://github.com/{depot}/releases/latest">Dernière version</a><a class="btn" href="https://github.com/{depot}">Code source</a></div>
+<div class="boutons"><a class="btn btn-p" href="https://github.com/{depot}/releases">Versions</a><a class="btn" href="https://github.com/{depot}">Code source</a></div>
 </div>
 </section>
 
@@ -25,7 +25,7 @@ echo "deb [signed-by=/etc/apt/keyrings/plisur.asc] https://{domaine}{chemin}/dep
   | sudo tee /etc/apt/sources.list.d/plisur.list
 sudo apt update &amp;&amp; sudo apt install plisur</pre><p>Ou le <code>.deb</code> de la page des versions.</p></div>
 <div class="carte"><h3>Fedora 43</h3><p>Le <code>.rpm</code> de la page des versions, vérifié comme plus bas, puis <code>sudo dnf install ./plisur-*.rpm</code>.</p></div>
-<div class="carte"><h3>Tout Linux avec Docker ou Podman</h3><p>L'image du serveur (<code>plisur-serveur-….tar.gz</code>) : <code>docker load &lt; plisur-serveur-….tar.gz</code>, puis le <a href="https://github.com/{depot}/blob/main/conteneur/lisez_moi.md">guide du conteneur</a>.</p></div>
+<div class="carte"><h3>Tout Linux avec Docker ou Podman</h3><p>L'image du serveur (<code>plisur-serveur-…-image.tar</code>) : <code>docker load -i plisur-serveur-…-image.tar</code>, puis le <a href="https://github.com/{depot}/blob/main/conteneur/lisez_moi.md">guide du conteneur</a>.</p></div>
 </div>
 <p>OpenSSH 10 et un noyau avec Landlock sont exigés : l'installation refuse un système qui ne les a pas, et dit pourquoi (en conteneur, le refus vient à <code>plisur-admin ssh installer</code>).</p>
 </div>
@@ -35,8 +35,8 @@ sudo apt update &amp;&amp; sudo apt install plisur</pre><p>Ou le <code>.deb</cod
 <h2 id="poste">Le poste du destinataire</h2>
 <div class="cartes">
 <div class="carte"><h3>Windows</h3><p>L'installeur <code>Plisur-…-x64.msi</code>, par utilisateur, sans droits d'administrateur. Il n'est pas encore signé : Windows peut avertir avant de l'ouvrir.</p></div>
-<div class="carte"><h3>Linux</h3><p>L'archive <code>plisur-…-linux-x86_64.tar.gz</code> : l'application et la ligne de commande, pour toute distribution d'une glibc 2.28 ou plus récente. Pour un système plus ancien, la ligne de commande statique <code>plisur-…-linux-x86_64-musl</code>.</p></div>
-<div class="carte"><h3>macOS (Apple Silicon)</h3><p>L'archive <code>plisur-…-macos-arm64.tar.gz</code>. Elle n'est ni signée ni notarisée par Apple : <code>xattr -d com.apple.quarantine</code> sur chaque programme avant de l'ouvrir.</p></div>
+<div class="carte"><h3>Linux</h3><p>L'archive <code>plisur-clients-…-linux-x86_64.tar.gz</code> : l'application et la ligne de commande, pour toute distribution d'une glibc 2.28 ou plus récente. Pour un système plus ancien, la ligne de commande statique <code>plisur-…-linux-x86_64-statique</code>.</p></div>
+<div class="carte"><h3>macOS</h3><p>Pas encore livré : l'application se construit et passe ses tests sur un Mac de GitHub, mais personne ne l'a essayée sur un vrai Mac. Vous en avez un ? <a href="https://github.com/{depot}/issues/18">Votre essai débloque la suite</a>.</p></div>
 </div>
 </section>
 
