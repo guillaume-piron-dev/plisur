@@ -6,21 +6,26 @@
 //!
 //! Un accusé arrivé par la dérogation D9 le dit (`transport: classique`) : le client le signale au déposant.
 //!
-//! Les accusés sont la preuve de l'expéditeur : rien ne les efface d'office (ticket #38). [`ranger`] les retire du
+//! Les accusés sont la preuve de l'expéditeur : rien ne les efface d'office. [`ranger`] les retire du
 //! poste sur sa demande, envoi par envoi, avec leurs lignes de `depots.txt` ; leurs noms vont dans
 //! `accuses_ranges.txt` pour que [`relever`] ne les retélécharge pas tant que le serveur les garde.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
 
-use plisur_facteur::accuse::{self, TAILLE_MAX};
+use plisur_facteur::accuse::{self, Accuse, TAILLE_MAX};
 use plisur_facteur::cle::Publique;
+use sha2::{Digest as _, Sha256};
 
+use crate::nom::affichable;
 use crate::ssh::Connexion;
+use crate::texte::nombre;
 use crate::{Erreur, dossier};
 
-/// Clés publiques du facteur, une par ligne (les anciennes restent : une rotation ne rend pas les accusés illisibles).
+/// Clés publiques du facteur, une par ligne (les anciennes restent : une rotation ne rend pas les accusés illisibles),
+/// suivie, pour une clé retirée, du dernier maillon du journal qu'elle a pu signer.
 pub const FICHIER_CLES: &str = "cles_accuses.txt";
 /// Dépôts faits sur le serveur : `<nom du dépôt> <SHA-256 du chiffré>` par ligne.
 pub const FICHIER_DEPOTS: &str = "depots.txt";
@@ -28,35 +33,147 @@ pub const FICHIER_DEPOTS: &str = "depots.txt";
 pub const DOSSIER: &str = "accuses";
 /// Accusés rangés : un nom de fichier par ligne, ceux que le serveur montre encore.
 pub const FICHIER_RANGES: &str = "accuses_ranges.txt";
+/// `depots.txt` lu au plus : 256 Mio, plus de deux millions de dépôts (113 octets chacun). [`noter_depot`] l'allonge à
+/// chaque dépôt : une borne trop courte rendrait tous les accusés illisibles, et [`ranger`], qui le raccourcit, avec
+/// eux.
+const TAILLE_MAX_DEPOTS: u64 = 1 << 28;
+/// `accuses_ranges.txt` lu au plus.
+const TAILLE_MAX_RANGES: u64 = 1 << 26;
 /// Un jour, en secondes.
 const JOUR: u64 = 86_400;
+
+/// Une clé publique du facteur.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CleFacteur {
+    /// La clé.
+    pub publique: Publique,
+    /// Pour une clé retirée du serveur : le dernier maillon du journal qu'elle a pu signer. Au-delà, un accusé à son
+    /// nom est un faux : qui a volé l'ancienne clé ne fabrique pas de remises d'aujourd'hui.
+    pub dernier_maillon: Option<u64>,
+}
+
+impl CleFacteur {
+    /// Une ligne de [`FICHIER_CLES`].
+    fn ligne(&self) -> String {
+        match self.dernier_maillon {
+            Some(m) => format!("{} {m}\n", self.publique.texte()),
+            None => format!("{}\n", self.publique.texte()),
+        }
+    }
+
+    /// Son identifiant, et sa limite si elle en a une.
+    fn nommee(&self) -> String {
+        let id = self.publique.identifiant();
+        self.dernier_maillon.map(|m| format!("{id}, retirée après le maillon {m}")).unwrap_or(id)
+    }
+
+    fn depuis_ligne(ligne: &str) -> Result<CleFacteur, Erreur> {
+        let (cle, dernier_maillon) = match ligne.split_once(' ') {
+            Some((c, m)) => {
+                (c, Some(nombre(m).ok_or_else(|| Erreur::new(format!("{FICHIER_CLES} : maillon illisible")))?))
+            }
+            None => (ligne, None),
+        };
+        Ok(CleFacteur { publique: Publique::depuis_texte(cle).map_err(|e| erreur(&e))?, dernier_maillon })
+    }
+
+    /// Le fichier que donne l'administrateur : la clé, et pour une ancienne (`facteur/anciennes/…`) les lignes
+    /// `retiree_apres_maillon: N` et `retiree_le: T`.
+    fn depuis_fichier(texte: &str) -> Result<CleFacteur, Erreur> {
+        let mut lignes = texte.lines().filter(|l| !l.trim().is_empty());
+        let publique = Publique::depuis_texte(lignes.next().unwrap_or_default()).map_err(|e| erreur(&e))?;
+        let mut dernier_maillon = None;
+        for l in lignes {
+            match l.split_once(": ").map(|(c, v)| (c, nombre(v))) {
+                Some(("retiree_apres_maillon", Some(m))) if dernier_maillon.is_none() => dernier_maillon = Some(m),
+                Some(("retiree_le", Some(_))) => {}
+                _ => return Err(Erreur::new("clé du facteur : ligne en trop dans ce fichier")),
+            }
+        }
+        Ok(CleFacteur { publique, dernier_maillon })
+    }
+}
 
 fn erreur(e: &plisur_facteur::Erreur) -> Erreur {
     Erreur::new(e.to_string())
 }
 
-/// Ajoute la clé publique du facteur lue dans `source` (telle que l'administrateur la donne : la ligne
-/// `plisur-accuses-hybride:…`). Rend la clé et dit si elle était déjà connue.
-pub fn ajouter_cle(dossier_client: &Path, source: &str) -> Result<(Publique, bool), Erreur> {
-    let cle = Publique::depuis_texte(source).map_err(|e| erreur(&e))?;
-    let mut cles = cles(dossier_client)?;
-    if cles.contains(&cle) {
-        return Ok((cle, true));
+/// Accusés déjà vérifiés dans ce programme, par empreinte de leur texte et des clés connues : l'écran refait le relevé
+/// à chaque action, et vérifier deux signatures par accusé, à chaque fois, le figerait au-delà de quelques milliers.
+static VERIFIES: Mutex<BTreeMap<[u8; 32], Accuse>> = Mutex::new(BTreeMap::new());
+/// Accusés gardés en mémoire, au plus ; au-delà, on recommence.
+const VERIFIES_MAX: usize = 100_000;
+
+/// Vérifie l'accusé `texte` avec `cles`, ou se souvient de l'avoir fait : le même texte avec les mêmes clés donne
+/// toujours le même résultat. Un refus n'est pas retenu.
+fn verifier(texte: &str, cles: &[CleFacteur]) -> Result<Accuse, Erreur> {
+    let mut h = Sha256::new();
+    for c in cles {
+        h.update(c.ligne().as_bytes());
     }
-    cles.push(cle.clone());
-    let texte: String = cles.iter().map(|c| format!("{}\n", c.texte())).collect();
+    h.update(b"\0");
+    h.update(texte.as_bytes());
+    let empreinte: [u8; 32] = h.finalize().into();
+    let connus = || VERIFIES.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some(a) = connus().get(&empreinte) {
+        return Ok(a.clone());
+    }
+    let publiques: Vec<Publique> = cles.iter().map(|c| c.publique.clone()).collect();
+    let v = accuse::verifier(texte, &publiques).map_err(|e| erreur(&e))?;
+    let a = v.accuse;
+    if let Some(dernier) = cles.get(v.cle).and_then(|c| c.dernier_maillon).filter(|d| a.maillon > *d) {
+        return Err(Erreur::new(format!(
+            "accusé du maillon {} signé par une clé retirée après le maillon {dernier} : c'est un faux",
+            a.maillon
+        )));
+    }
+    let mut connus = connus();
+    if connus.len() >= VERIFIES_MAX {
+        connus.clear();
+    }
+    connus.insert(empreinte, a.clone());
+    Ok(a)
+}
+
+/// Ajoute la clé publique du facteur lue dans `source` (telle que l'administrateur la donne : la ligne
+/// `plisur-accuses-hybride:…`, ou le fichier d'une ancienne clé, avec sa limite). Rend la clé et dit si elle était déjà
+/// connue telle quelle. Une limite déjà connue ne se lève ni ne recule jamais.
+pub fn ajouter_cle(dossier_client: &Path, source: &str) -> Result<(CleFacteur, bool), Erreur> {
+    let mut cle = CleFacteur::depuis_fichier(source)?;
+    let mut cles = cles(dossier_client)?;
+    if let Some(connue) = cles.iter_mut().find(|c| c.publique == cle.publique) {
+        cle.dernier_maillon = connue.dernier_maillon.into_iter().chain(cle.dernier_maillon).min();
+        if *connue == cle {
+            return Ok((cle, true));
+        }
+        *connue = cle.clone();
+    } else {
+        cles.push(cle.clone());
+    }
+    let texte: String = cles.iter().map(CleFacteur::ligne).collect();
     dossier::preparer(dossier_client)?;
     dossier::ecrire_prive(&dossier_client.join(FICHIER_CLES), texte.as_bytes(), false)?;
     Ok((cle, false))
 }
 
 /// Les clés publiques du facteur connues de ce poste.
-pub fn cles(dossier_client: &Path) -> Result<Vec<Publique>, Erreur> {
+pub fn cles(dossier_client: &Path) -> Result<Vec<CleFacteur>, Erreur> {
     let f = dossier_client.join(FICHIER_CLES);
     if std::fs::symlink_metadata(&f).is_err() {
         return Ok(Vec::new());
     }
-    dossier::lire(&f)?.lines().map(|l| Publique::depuis_texte(l).map_err(|e| erreur(&e))).collect()
+    dossier::lire(&f)?.lines().map(CleFacteur::depuis_ligne).collect()
+}
+
+/// Retire de `depots.txt` les dépôts de l'envoi `id`, abandonné : ses accusés ne sont plus attendus.
+pub(crate) fn oublier_depots(dossier_client: &Path, id: &str) -> Result<(), Erreur> {
+    let f = dossier_client.join(FICHIER_DEPOTS);
+    if std::fs::symlink_metadata(&f).is_err() {
+        return Ok(());
+    }
+    let texte = dossier::lire_au_plus(&f, TAILLE_MAX_DEPOTS)?;
+    let gardees: String = texte.lines().filter(|l| l.split('.').next() != Some(id)).map(|l| format!("{l}\n")).collect();
+    dossier::ecrire_prive(&f, gardees.as_bytes(), false)
 }
 
 /// Garde l'empreinte d'un chiffré déposé (appelé après chaque dépôt réussi).
@@ -81,6 +198,21 @@ pub const AVERTISSEMENT_CLASSIQUE: &str = "une partie a voyagé par la dérogati
      post-quantique ; le fichier, lui, restait chiffré post-quantique de bout en bout : seuls les échanges autour \
      (comptes, tailles, heures) étaient exposés. Demandez à l'administrateur pourquoi la dérogation était utilisée";
 
+/// Où en est la remise d'un envoi, d'après ses dépôts et leurs accusés.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Remise {
+    /// Le manifeste, déposé en dernier, n'est pas parti : l'envoi est coupé, le destinataire ne peut pas l'ouvrir, même
+    /// si chaque morceau déjà parti a son accusé.
+    Coupe,
+    /// Tout est déposé, mais des accusés manquent encore.
+    #[default]
+    EnAttente,
+    /// Chaque dépôt, manifeste compris, a son accusé signé et vérifié.
+    Complete,
+    /// Un accusé au moins est au nom d'un autre compte que celui choisi à l'envoi : il ne prouve pas la remise.
+    AutreCompte,
+}
+
 /// Ce que disent les accusés d'un envoi.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Bilan {
@@ -94,6 +226,27 @@ pub struct Bilan {
     pub maillon: u64,
     /// Un dépôt au moins est arrivé par la dérogation D9.
     pub classique: bool,
+    /// Le manifeste a été déposé : l'envoi est entier sur le serveur.
+    pub manifeste_depose: bool,
+    /// Un accusé au moins est au nom d'un autre compte que celui de l'envoi, alors dans [`Bilan::destinataire`].
+    pub autre_compte: bool,
+}
+
+impl Bilan {
+    /// Où en est la remise : complète seulement si le manifeste est parti et que chaque dépôt a son accusé.
+    pub fn remise(&self) -> Remise {
+        match self.manifeste_depose {
+            _ if self.autre_compte => Remise::AutreCompte,
+            false => Remise::Coupe,
+            true if self.remis == self.deposes => Remise::Complete,
+            true => Remise::EnAttente,
+        }
+    }
+}
+
+/// Le nom de dépôt d'un manifeste d'envoi (`<envoi>.manifeste`), et non d'un morceau.
+fn est_manifeste(nom: &str) -> bool {
+    nom.split_once('.').is_some_and(|(_, suite)| suite == "manifeste")
 }
 
 /// Le relevé des accusés : par envoi, les accusés qui ne correspondent à rien de ce poste, et ceux refusés.
@@ -115,7 +268,7 @@ fn ranges(dossier_client: &Path) -> Result<BTreeSet<String>, Erreur> {
     if std::fs::symlink_metadata(&f).is_err() {
         return Ok(BTreeSet::new());
     }
-    Ok(dossier::lire_au_plus(&f, 1 << 22)?
+    Ok(dossier::lire_au_plus(&f, TAILLE_MAX_RANGES)?
         .lines()
         .filter(|l| crate::nom::nom_de_fichier_valide(l))
         .map(str::to_owned)
@@ -128,7 +281,8 @@ fn ecrire_ranges(dossier_client: &Path, noms: &BTreeSet<String>) -> Result<(), E
 }
 
 /// Télécharge les accusés nouveaux de `/accuses` dans le dossier du client, puis fait le relevé de tous. Un accusé
-/// rangé n'est pas retéléchargé ; la liste des rangés ne garde que ceux que le serveur montre encore.
+/// rangé n'est pas retéléchargé ; la liste des rangés ne garde que ceux que le serveur montre encore. Un accusé que le
+/// serveur donne mal est signalé avec les refusés, sans arrêter les autres.
 pub fn relever(connexion: &mut Connexion, dossier_client: &Path) -> Result<Releve, Erreur> {
     let local = dossier_client.join(DOSSIER);
     dossier::preparer(dossier_client)?;
@@ -136,10 +290,12 @@ pub fn relever(connexion: &mut Connexion, dossier_client: &Path) -> Result<Relev
     let ranges = ranges(dossier_client)?;
     let mut encore = BTreeSet::new();
     let mut telecharges = 0u64;
+    let mut sautes = Vec::new();
     for recu in connexion.liste("/accuses")? {
         let max = u64::try_from(TAILLE_MAX).unwrap_or(u64::MAX);
         if !crate::nom::nom_de_fichier_valide(&recu.nom) || recu.taille > max {
-            return Err(Erreur::new(format!("nom ou taille refusés venant du serveur : {:?}", recu.nom)));
+            sautes.push((affichable(&recu.nom), "nom ou taille refusés venant du serveur".to_owned()));
+            continue;
         }
         if ranges.contains(&recu.nom) {
             encore.insert(recu.nom);
@@ -149,7 +305,14 @@ pub fn relever(connexion: &mut Connexion, dossier_client: &Path) -> Result<Relev
         if std::fs::symlink_metadata(&cible).is_ok() {
             continue;
         }
-        let contenu = connexion.lire("/accuses", &recu.nom, recu.taille)?;
+        let contenu = match connexion.lire("/accuses", &recu.nom, recu.taille) {
+            Ok(c) => c,
+            Err(e) if connexion.vivante() => {
+                sautes.push((recu.nom, e.to_string()));
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
         dossier::ecrire_prive(&cible, &contenu, true)?;
         telecharges = telecharges.saturating_add(1);
     }
@@ -158,6 +321,7 @@ pub fn relever(connexion: &mut Connexion, dossier_client: &Path) -> Result<Relev
     }
     let mut r = releve(dossier_client)?;
     r.telecharges = telecharges;
+    r.refuses.extend(sautes);
     Ok(r)
 }
 
@@ -170,13 +334,14 @@ pub struct Rangement {
     pub autres: u64,
     /// Accusés retirés en tout.
     pub accuses: u64,
-    /// États d'envoi (`envois/<id>.txt`) des envois rangés, retirés : terminés et remis, ils ne servent plus (#51).
+    /// États d'envoi (`envois/<id>.txt`) des envois rangés, retirés : terminés et remis, ils ne servent plus.
     pub etats: u64,
 }
 
 /// Range (retire du poste) les accusés des envois entièrement remis dont le dernier accusé a plus de `jours` jours,
 /// avec leurs lignes de `depots.txt`, et les accusés valides d'autres dépôts aussi anciens. Jamais un envoi pas
-/// entièrement remis, ni un accusé refusé (signature fausse, clé inconnue) : ils restent, pour qu'on les examine.
+/// entièrement remis (un envoi coupé avant son manifeste ne l'est pas), ni un accusé refusé (signature fausse, clé
+/// inconnue) : ils restent, pour qu'on les examine.
 /// Ordre sûr : les noms rangés d'abord, puis `depots.txt`, puis les accusés ; une coupure ne fait jamais revenir un
 /// envoi « en attente ».
 pub fn ranger(dossier_client: &Path, jours: u32, maintenant: u64) -> Result<Rangement, Erreur> {
@@ -187,26 +352,32 @@ pub fn ranger(dossier_client: &Path, jours: u32, maintenant: u64) -> Result<Rang
     let avant = maintenant.saturating_sub(u64::from(jours).saturating_mul(JOUR));
     let f_depots = dossier_client.join(FICHIER_DEPOTS);
     let lignes: Vec<String> = if std::fs::symlink_metadata(&f_depots).is_ok() {
-        dossier::lire(&f_depots)?.lines().map(str::to_owned).collect()
+        dossier::lire_au_plus(&f_depots, TAILLE_MAX_DEPOTS)?.lines().map(str::to_owned).collect()
     } else {
         Vec::new()
     };
     // Envoi de chaque empreinte déposée, et empreintes déposées de chaque envoi.
     let mut envoi_de: BTreeMap<String, String> = BTreeMap::new();
     let mut deposees: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
+    let mut entiers: BTreeSet<String> = BTreeSet::new();
     for ligne in &lignes {
         let Some((nom, sha)) = ligne.split_once(' ') else { continue };
         let Some(envoi) = nom.split('.').next() else { continue };
         envoi_de.entry(sha.to_owned()).or_insert_with(|| envoi.to_owned());
         deposees.entry(envoi.to_owned()).or_default().insert(sha.to_owned());
+        if est_manifeste(nom) {
+            entiers.insert(envoi.to_owned());
+        }
     }
     // Accusés valides : par envoi, les empreintes remises, l'heure de la dernière remise et les fichiers.
     struct Vus {
         remises: BTreeSet<String>,
+        autre_compte: bool,
         dernier: u64,
         fichiers: Vec<PathBuf>,
     }
     let mut par_envoi: BTreeMap<String, Vus> = BTreeMap::new();
+    let comptes = crate::envoi::Envoi::comptes(dossier_client);
     let mut autres: Vec<PathBuf> = Vec::new();
     let local = dossier_client.join(DOSSIER);
     let mut fichiers: Vec<PathBuf> = match std::fs::read_dir(&local) {
@@ -215,17 +386,16 @@ pub fn ranger(dossier_client: &Path, jours: u32, maintenant: u64) -> Result<Rang
     };
     fichiers.sort();
     for chemin in fichiers {
-        let Ok(v) = dossier::lire(&chemin).and_then(|t| accuse::verifier(&t, &cles).map_err(|e| erreur(&e))) else {
-            continue;
-        };
-        let a = v.accuse;
+        let Ok(a) = dossier::lire(&chemin).and_then(|t| verifier(&t, &cles)) else { continue };
         match envoi_de.get(&a.sha256) {
             Some(envoi) => {
                 let vus = par_envoi.entry(envoi.clone()).or_insert_with(|| Vus {
                     remises: BTreeSet::new(),
+                    autre_compte: false,
                     dernier: 0,
                     fichiers: Vec::new(),
                 });
+                vus.autre_compte |= comptes.get(envoi).is_some_and(|c| *c != a.destinataire);
                 vus.remises.insert(a.sha256);
                 vus.dernier = vus.dernier.max(a.remis_le);
                 vus.fichiers.push(chemin);
@@ -237,7 +407,11 @@ pub fn ranger(dossier_client: &Path, jours: u32, maintenant: u64) -> Result<Rang
     let mut r = Rangement::default();
     let mut a_effacer: Vec<PathBuf> = Vec::new();
     for (envoi, vus) in par_envoi {
-        let complet = deposees.get(&envoi).is_some_and(|d| !d.is_empty() && *d == vus.remises);
+        // Coupé avant le manifeste, ou pas terminé d'après son état : il reste à reprendre, rien n'en est retiré.
+        let complet = entiers.contains(&envoi)
+            && !vus.autre_compte
+            && deposees.get(&envoi).is_some_and(|d| *d == vus.remises)
+            && !crate::envoi::Envoi::pas_termine(dossier_client, &envoi);
         // « Depuis plus de N jours » : la remise date d'au moins N jours (0 : toute remise, même de la seconde).
         if complet && vus.dernier <= avant {
             a_effacer.extend(vus.fichiers);
@@ -265,7 +439,7 @@ pub fn ranger(dossier_client: &Path, jours: u32, maintenant: u64) -> Result<Rang
     if !r.envois.is_empty() {
         dossier::ecrire_prive(&f_depots, gardees.as_bytes(), false)?;
     }
-    // 2 bis. L'état de ces envois (`envois/<id>.txt`) : terminés et remis, il ne sert plus (#51).
+    // 2 bis. L'état de ces envois (`envois/<id>.txt`) : terminés et remis, il ne sert plus.
     for envoi in &r.envois {
         if envoi.is_empty() || !envoi.bytes().all(|b| b.is_ascii_alphanumeric()) {
             continue;
@@ -299,11 +473,12 @@ pub fn releve(dossier_client: &Path) -> Result<Releve, Erreur> {
     let mut r = Releve::default();
     let f = dossier_client.join(FICHIER_DEPOTS);
     if std::fs::symlink_metadata(&f).is_ok() {
-        for ligne in dossier::lire(&f)?.lines() {
+        for ligne in dossier::lire_au_plus(&f, TAILLE_MAX_DEPOTS)?.lines() {
             let Some((nom, sha)) = ligne.split_once(' ') else { continue };
             let Some(envoi) = nom.split('.').next() else { continue };
             if par_empreinte.insert(sha.to_owned(), envoi.to_owned()).is_none() {
                 let b = r.envois.entry(envoi.to_owned()).or_default();
+                b.manifeste_depose |= est_manifeste(nom);
                 b.deposes = b.deposes.saturating_add(1);
             }
         }
@@ -314,21 +489,24 @@ pub fn releve(dossier_client: &Path) -> Result<Releve, Erreur> {
         Err(_) => Vec::new(),
     };
     fichiers.sort();
-    let mut vus = Vec::new();
+    let mut vus = BTreeSet::new();
+    let comptes = crate::envoi::Envoi::comptes(dossier_client);
     for chemin in fichiers {
         let nom = chemin.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let v = dossier::lire(&chemin).and_then(|t| accuse::verifier(&t, &cles).map_err(|e| erreur(&e)));
-        match v {
-            Ok(v) => {
-                let a = v.accuse;
-                if vus.contains(&a.sha256) {
+        match dossier::lire(&chemin).and_then(|t| verifier(&t, &cles)) {
+            Ok(a) => {
+                if !vus.insert(a.sha256.clone()) {
                     continue;
                 }
-                vus.push(a.sha256.clone());
-                match par_empreinte.get(&a.sha256).and_then(|envoi| r.envois.get_mut(envoi)) {
+                let envoi = par_empreinte.get(&a.sha256);
+                let ailleurs = envoi.and_then(|e| comptes.get(e)).is_some_and(|c| *c != a.destinataire);
+                match envoi.and_then(|e| r.envois.get_mut(e)) {
                     Some(b) => {
                         b.remis = b.remis.saturating_add(1);
-                        b.destinataire = a.destinataire;
+                        if ailleurs || !b.autre_compte {
+                            b.destinataire = a.destinataire;
+                        }
+                        b.autre_compte |= ailleurs;
                         b.maillon = b.maillon.max(a.maillon);
                         b.classique |= a.classique;
                     }
@@ -387,7 +565,7 @@ pub fn exporter(
     let mut depots: BTreeMap<String, String> = BTreeMap::new();
     let f = dossier_client.join(FICHIER_DEPOTS);
     if std::fs::symlink_metadata(&f).is_ok() {
-        for ligne in dossier::lire_au_plus(&f, 1 << 24)?.lines() {
+        for ligne in dossier::lire_au_plus(&f, TAILLE_MAX_DEPOTS)?.lines() {
             if let Some((nom, sha)) = ligne.split_once(' ') {
                 depots.entry(sha.to_owned()).or_insert_with(|| nom.to_owned());
             }
@@ -402,8 +580,7 @@ pub fn exporter(
         (format!("{ENTETE_RELEVE}\n"), Vec::new(), BTreeSet::new(), BTreeSet::new());
     for chemin in fichiers {
         let Ok(texte) = dossier::lire_au_plus(&chemin, u64::try_from(TAILLE_MAX).unwrap_or(u64::MAX)) else { continue };
-        let Ok(v) = accuse::verifier(&texte, &cles) else { continue };
-        let a = v.accuse;
+        let Ok(a) = verifier(&texte, &cles) else { continue };
         let Some(depot) = depots.get(&a.sha256) else { continue };
         if !vus.insert(a.sha256.clone()) {
             continue;
@@ -435,18 +612,21 @@ pub fn exporter(
     for (nom, texte) in &copies {
         dossier::ecrire_prive(&dedans.join(nom), texte.as_bytes(), true)?;
     }
-    let cles_texte: String = cles.iter().map(|c| format!("{}\n", c.texte())).collect();
+    let cles_texte: String = cles.iter().map(CleFacteur::ligne).collect();
     dossier::ecrire_prive(&sortie.join(FICHIER_CLES), cles_texte.as_bytes(), true)?;
     dossier::ecrire_prive(&sortie.join(EXPORT_RELEVE), releve.as_bytes(), true)?;
     let lisez_moi = format!(
         "Accusés de réception Plisur, exportés le {} (UTC)\n\n\
          {} : un accusé signé par le facteur du serveur pour chaque dépôt remis (Ed25519 et ML-DSA-65).\n\
          {FICHIER_CLES} : la clé publique du facteur ; comparez son identifiant avec celui que l'administrateur du \
-         serveur lit (plisur-admin facteur preparer).\n\
+         serveur lit (plisur-admin facteur preparer). Un nombre après une clé : le dernier maillon qu'elle a pu signer \
+         avant d'être remplacée.\n\
          {EXPORT_RELEVE} : une ligne par accusé (envoi, fichier, dépôt, empreinte SHA-256 du chiffré, destinataire, \
          heure de remise en UTC, maillon du journal du serveur, transport).\n\n\
          Vérifier, sans rien d'autre que le client Plisur (logiciel libre) : plisur accuses verifier <ce dossier>\n\
-         Chaque accusé est vérifié avec la clé, et chaque ligne du relevé comparée à son accusé.\n",
+         Chaque accusé est vérifié avec la clé, et chaque ligne du relevé comparée à son accusé : empreinte, \
+         destinataire, heure, maillon, transport. L'envoi, le nom du fichier et celui du dépôt sont déclarés par \
+         l'expéditeur ; le serveur ne les connaît pas, les accusés ne les prouvent pas.\n",
         crate::date::iso_utc(maintenant),
         EXPORT_ACCUSES
     );
@@ -459,13 +639,11 @@ pub fn exporter(
 }
 
 /// Vérifie un export des accusés (`dossier`, écrit par [`exporter`]) : chaque accusé avec les clés du facteur de
-/// l'export, chaque ligne du relevé contre son accusé (empreinte, destinataire, heure, maillon, transport). Rend le
-/// compte rendu ; refuse au premier écart.
+/// l'export, chaque ligne du relevé contre son accusé (empreinte, destinataire, heure, maillon, transport). L'envoi, le
+/// nom du fichier et le nom du dépôt sont déclarés par qui exporte : le facteur ne les a jamais vus, et le compte rendu
+/// le dit. Refuse au premier écart, et un accusé cité deux fois.
 pub fn verifier_export(dossier_export: &Path) -> Result<String, Erreur> {
-    let cles: Vec<Publique> = dossier::lire(&dossier_export.join(FICHIER_CLES))?
-        .lines()
-        .map(|l| Publique::depuis_texte(l).map_err(|e| erreur(&e)))
-        .collect::<Result<_, _>>()?;
+    let cles = cles(dossier_export)?;
     if cles.is_empty() {
         return Err(Erreur::new("export sans clé du facteur"));
     }
@@ -474,7 +652,7 @@ pub fn verifier_export(dossier_export: &Path) -> Result<String, Erreur> {
     if lignes.next() != Some(ENTETE_RELEVE) {
         return Err(Erreur::new(format!("{EXPORT_RELEVE} : en-tête inattendu")));
     }
-    let (mut n, mut envois) = (0u64, BTreeSet::new());
+    let (mut n, mut envois, mut cites) = (0u64, BTreeSet::new(), BTreeSet::new());
     for (i, ligne) in lignes.enumerate() {
         let numero = i.saturating_add(2);
         let faute = |quoi: &str| Erreur::new(format!("{EXPORT_RELEVE}, ligne {numero} : {quoi}"));
@@ -494,7 +672,7 @@ pub fn verifier_export(dossier_export: &Path) -> Result<String, Erreur> {
             &dossier_export.join(EXPORT_ACCUSES).join(nom),
             u64::try_from(TAILLE_MAX).unwrap_or(u64::MAX),
         )?;
-        let a = accuse::verifier(&texte, &cles).map_err(|e| faute(&format!("accusé {nom} refusé : {e}")))?.accuse;
+        let a = verifier(&texte, &cles).map_err(|e| faute(&format!("accusé {nom} refusé : {e}")))?;
         let attendu = (
             a.sha256.as_str(),
             a.destinataire.as_str(),
@@ -505,6 +683,9 @@ pub fn verifier_export(dossier_export: &Path) -> Result<String, Erreur> {
         if (*sha256, *destinataire, (*remis_le).to_owned(), (*maillon).to_owned(), *transport) != attendu {
             return Err(faute(&format!("ne correspond pas à l'accusé {nom}")));
         }
+        if !cites.insert(a.sha256) {
+            return Err(faute(&format!("l'accusé {nom} est déjà cité plus haut")));
+        }
         envois.insert(ligne.split(';').next().unwrap_or_default().to_owned());
         n = n.saturating_add(1);
     }
@@ -512,9 +693,10 @@ pub fn verifier_export(dossier_export: &Path) -> Result<String, Erreur> {
         return Err(Erreur::new("export vide"));
     }
     Ok(format!(
-        "Export vérifié : {n} accusé(s) signé(s) par le facteur (clé {}), {} envoi(s) ; chaque ligne du relevé correspond \
-         à son accusé.",
-        cles.iter().map(Publique::identifiant).collect::<Vec<_>>().join(", "),
+        "Export vérifié : {n} accusé(s) signé(s) par le facteur (clé {}), {} envoi(s). Pour chaque ligne du relevé, \
+         l'empreinte du chiffré, le destinataire, l'heure, le maillon et le transport sont ceux de l'accusé signé.\n\
+         L'envoi, le nom du fichier et celui du dépôt sont déclarés par l'expéditeur : les accusés ne les prouvent pas.",
+        cles.iter().map(CleFacteur::nommee).collect::<Vec<_>>().join(", "),
         envois.len()
     ))
 }

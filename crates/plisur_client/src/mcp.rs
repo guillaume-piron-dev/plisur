@@ -1,4 +1,4 @@
-//! Serveur MCP du client Plisur (#43, doc 16 § 3) : un agent IA peut voir les contacts, envoyer un fichier, recevoir
+//! Serveur MCP du client Plisur (doc 16 § 3) : un agent IA peut voir les contacts, envoyer un fichier, recevoir
 //! et relever les accusés, sous quatre garde-fous.
 //!
 //! - **Chaque envoi est confirmé par une personne**, par une demande `elicitation/create` que l'application de
@@ -42,6 +42,8 @@ pub struct Preparation {
     pub empreinte: String,
     /// Son compte sur le serveur Plisur.
     pub compte: String,
+    /// Aucun envoi n'est encore parti vers ce contact : rien ne dit que ce compte est le sien.
+    pub compte_nouveau: bool,
     /// Le nom du fichier.
     pub nom: String,
     /// Sa taille.
@@ -112,11 +114,8 @@ fn erreur(id: &Value, code: i64, message: &str) -> Value {
 /// Un texte venu de l'agent ou d'un fichier, pour une ligne du journal : sans caractère de contrôle ni caractère
 /// trompeur, 200 caractères au plus.
 pub fn propre(texte: &str) -> String {
-    let mut t: String = texte
-        .chars()
-        .take(200)
-        .map(|c| if c.is_control() || crate::nom::caractere_trompeur(c) { '\u{fffd}' } else { c })
-        .collect();
+    let mut t: String =
+        texte.chars().take(200).map(|c| if crate::nom::a_remplacer(c) { '\u{fffd}' } else { c }).collect();
     if texte.chars().nth(200).is_some() {
         t.push('…');
     }
@@ -126,7 +125,7 @@ pub fn propre(texte: &str) -> String {
 /// Un texte montré à la personne dans la question : chaque caractère invisible ou qui change le sens d'écriture
 /// devient « \u{fffd} », pour qu'il s'affiche tel qu'il est (les noms en contenant sont déjà refusés en amont).
 pub fn visible(texte: &str) -> String {
-    texte.chars().map(|c| if c.is_control() || crate::nom::caractere_trompeur(c) { '\u{fffd}' } else { c }).collect()
+    texte.chars().map(|c| if crate::nom::a_remplacer(c) { '\u{fffd}' } else { c }).collect()
 }
 
 /// Les outils, tels que `tools/list` les décrit.
@@ -248,7 +247,8 @@ impl<R: BufRead, W: Write, A: Actions> Serveur<R, W, A> {
             "initialize" => {
                 let demandee = params.and_then(|p| p.get("protocolVersion")).and_then(Value::as_str).unwrap_or("");
                 let version = VERSIONS.iter().find(|v| **v == demandee).or_else(|| VERSIONS.first()).copied();
-                // `{}` vaut le mode formulaire (révision 2025-11-25, compatibilité) ; `{ "url": {} }` seul ne suffit pas.
+                // `{}` vaut le mode formulaire (révision 2025-11-25, compatibilité) ; `{ "url": {} }` seul ne suffit
+                // pas.
                 self.formulaire = match params.and_then(|p| p.pointer("/capabilities/elicitation")) {
                     Some(Value::Object(o)) => o.is_empty() || o.contains_key("form"),
                     _ => false,
@@ -312,14 +312,19 @@ impl<R: BufRead, W: Write, A: Actions> Serveur<R, W, A> {
         let p = self.actions.preparer(contact, fichier, compte)?;
         let question = format!(
             "Un agent IA demande à envoyer un fichier par Plisur.\n\nFichier : {} ({} octets)\nSHA-256 : {}\nÀ : {} \
-             (empreinte {})\nCompte sur le serveur : {}\n\nIl sera chiffré pour ce contact seul. Confirmez seulement \
+             (empreinte {})\nCompte sur le serveur : {}{}\n\nIl sera chiffré pour ce contact seul. Confirmez seulement \
              si c'est bien ce que vous voulez envoyer.",
             visible(&p.nom),
             p.taille,
             p.sha256,
             visible(&p.contact),
             p.empreinte,
-            visible(&p.compte)
+            visible(&p.compte),
+            if p.compte_nouveau {
+                " (PREMIER envoi à ce contact : vérifiez que ce compte est bien le sien)"
+            } else {
+                ""
+            }
         );
         match self.demander(appel, &question) {
             Ok(Confirmation::Oui) => self.actions.envoyer(&p),
@@ -432,6 +437,7 @@ mod tests {
                 contact: contact.into(),
                 empreinte: "12345 67890".into(),
                 compte: compte.into(),
+                compte_nouveau: compte != "habituel",
                 nom: fichier.into(),
                 taille: 12,
                 sha256: "ab".repeat(32),
@@ -537,6 +543,9 @@ mod tests {
         for attendu in ["facture.pdf", "12 octets", &"ab".repeat(32), "Cabinet Martin", "12345 67890", "cabinet"] {
             assert!(message.contains(attendu), "{attendu} absent de la question : {message}");
         }
+        assert!(message.contains("PREMIER envoi"), "{message}");
+        let (s, _, _) = session(&[INIT_AVEC, &ENVOI.replace("\"cabinet\"", "\"habituel\""), OUI]);
+        assert!(!s.iter().any(|m| m.to_string().contains("PREMIER envoi")));
         assert_eq!(question["params"]["requestedSchema"]["required"], json!(["confirmer"]));
         assert_eq!(texte(reponse_a(&s, 7)), "Envoi complet.\n");
         assert_eq!(f.appels, ["preparer Cabinet Martin facture.pdf cabinet", "envoyer facture.pdf"]);

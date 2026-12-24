@@ -35,7 +35,17 @@ Table du 23/12/2026. Depuis : serveur M2 corrigé le 24/12 (aucun lien suivi dan
 | Client H1 — identifiant d'envoi devenu chemin | corrigé | `identifiant_valide` (32 chiffres hexadécimaux) partout où un identifiant nomme un fichier ; marque crue seulement si elle désigne nos propres noms ; tests `identifiants_hostiles_refuses`, `depot_au_nom_hostile_ignore` |
 | Client H2 — fichier reçu entier en mémoire | corrigé | `telecharger_recu` : par blocs de 64 Kio dans un temporaire privé, taille exacte exigée |
 | Client M2 — textes venus d'ailleurs affichés tels quels | corrigé | `nom::affichable` (contrôles et caractères trompeurs neutralisés, 300 caractères) dans le compte rendu et le journal de l'agent ; déposant d'un manifeste du serveur validé comme nom de compte |
-| Client M1, M3, M4, B1 à B8 | à faire | |
+| Client B3 — un mauvais nom du serveur arrête toute la réception | corrigé (24/12) | fichier fautif sauté et signalé, noms cachés ou réservés par le client refusés, `plisur-agent` n'oublie plus un nom qui commence par un point ; tests `un_fichier_fautif_n_arrete_pas_la_reception`, `un_fichier_bloque_ne_retient_que_lui` |
+| Client M1 — ancien envoi rejoué | corrigé (24/12) | envois ouverts notés par identifiant signé, date d'envoi montrée, ancien signalé ; test `ancien_envoi_represente_pas_rouvert` |
+| Client M3 — kit en clair sur le poste | corrigé (24/12), à essayer sous Windows | protégé par DPAPI, copie lisible sur demande, effacé une fois la copie vérifiée ; tests `copie_lisible_ailleurs_puis_original_efface`, `kit_copie_verifie_puis_efface_de_l_ecran` |
+| Client M4 — dépôt sans signature d'un dossier | corrigé (24/12) | dit « d'origine inconnue », marques d'ouverture hors du dossier lu ; test `depot_sans_signature_d_un_dossier_d_origine_inconnue` |
+| Client B1 — noms trompeurs | corrigé (24/12) | nom neutralisé à l'arrivée, avis ; tests `noms_trompeurs_neutralises_a_l_arrivee`, `nom_trompeur_change_a_l_arrivee_et_dit` |
+| Client B2 — quarantaine de macOS | écrit (24/12), pas essayé | `com.apple.quarantine` posé avant que le fichier prenne sa place ; test réservé à macOS, aucun Mac |
+| Client B4 — une clé sous deux noms | corrigé (24/12) | carte refusée, contact vérifié préféré, alphabets mêlés signalés ; test `une_cle_un_seul_nom` |
+| Client B5 — compte du destinataire pas lié au contact | corrigé (24/12) | compte retenu, autre compte refusé à l'agent IA, accusé d'un autre compte dit « AILLEURS » ; tests `compte_retenu_et_autre_compte_refuse_a_l_agent`, `accuse_d_un_autre_compte_ne_prouve_pas_la_remise` |
+| Client B6 — noms d'origine dans le journal de l'agent | corrigé (24/12) | repère haché et identifiant d'envoi ; test `journal_sans_nom_de_fichier`. `plisur-mcp` garde le nom des fichiers que l'agent IA veut envoyer |
+| Client B7 — ancienne clé du facteur sans limite | corrigé (24/12) | dernier maillon retenu et porté par l'export ; test `ancienne_cle_du_facteur_bornee_a_son_dernier_maillon` |
+| Client B8 — écrasement entre le choix du nom et l'écriture | corrigé (24/12) | `dossier::placer` ; test `nom_pris_au_dernier_moment` |
 | Textes F1 — « même piraté, rien à livrer » | corrigé | README, accueil, aide (et données structurées), NIS 2, sécurité : la limite du mode A et de root est dite |
 | Textes F3, F4 — compatibilité | corrigé | README et accueil : WinSCP 6.5+, OpenSSH 9+, lftp, rclone 1.76, clé Ed25519 ; curl, paramiko, libssh2 nommés |
 | Textes F2 — exemple de `conservation.txt` refusé | corrigé | commentaires sur leur propre ligne, règle dite |

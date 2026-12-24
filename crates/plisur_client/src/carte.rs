@@ -72,8 +72,8 @@ impl Carte {
     }
 
     /// Relit une carte ; toute autre écriture que celle de [`Carte::texte`] est refusée, à deux exceptions près, qui ne
-    /// changent ni le sens ni l'empreinte : les fins de ligne Windows et la marque UTF-8 en tête, qu'ajoutent éditeurs et
-    /// messageries (carte reçue par courriel, recopiée sous Windows).
+    /// changent ni le sens ni l'empreinte : les fins de ligne Windows et la marque UTF-8 en tête, qu'ajoutent éditeurs
+    /// et messageries (carte reçue par courriel, recopiée sous Windows).
     pub fn depuis_texte(texte: &str) -> Result<Carte, Erreur> {
         let texte = texte.strip_prefix('\u{feff}').unwrap_or(texte).replace("\r\n", "\n");
         let (v, _) = champs(&texte, "carte", ENTETE, &["nom", "age", "recuperation", "ed25519", "mldsa65"], &[])?;

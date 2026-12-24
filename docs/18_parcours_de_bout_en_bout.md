@@ -86,7 +86,7 @@ Le destinataire sans compte (un cabinet, par exemple) passe par les étapes 1, 2
 
 Chaque niveau attrape ce que le précédent ne voit pas.
 
-1. **Tests unitaires et d'intégration** : 346 aujourd'hui (24/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
+1. **Tests unitaires et d'intégration** : 401 aujourd'hui (24/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
 2. **Banc** : vrais OpenSSH, vrais clients SFTP, vrais paquets (`cargo xtask banc` : 214 vérifications ;
    `cargo xtask conteneur` : 22, dont les clients OpenSSH de Debian 12 et d'Ubuntu 24.04 ; `cargo xtask paquets` : 51,
    `.deb` et `.rpm` sur Debian 13, Ubuntu 26.04 et Fedora 43).

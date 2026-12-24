@@ -1,4 +1,4 @@
-//! Champs relevés par une IA locale dans les fichiers reçus (#42, doc 16 § 3), pour `plisur-agent --extraire` : par
+//! Champs relevés par une IA locale dans les fichiers reçus (doc 16 § 3), pour `plisur-agent --extraire` : par
 //! exemple le numéro, la date, le montant et le fournisseur d'une facture, écrits à côté du fichier dans
 //! `<fichier>.champs.json` pour un logiciel qui lit le dossier.
 //!
@@ -23,7 +23,7 @@ use serde_json::{Map, Value, json};
 
 use crate::Erreur;
 use crate::classement::{adresse_locale, demander, extrait};
-use crate::nom::affichable;
+use crate::nom::{affichable, raccourci};
 
 /// Champs demandés au plus.
 pub const CHAMPS_MAX: usize = 20;
@@ -169,12 +169,16 @@ impl Extracteur {
     }
 }
 
+/// Partie du nom du fichier reprise dans celui des champs, au plus.
+const NOM_LONG: usize = 200;
+
 /// Écrit le fichier des champs de `fichier` à côté de lui (`<nom>.champs.json`, ou un nom libre), d'un coup ; rend son
 /// chemin.
 pub fn ecrire_a_cote(fichier: &Path, modele: &str, valeurs: &[(String, String)]) -> Result<std::path::PathBuf, Erreur> {
     let nom = fichier.file_name().and_then(|n| n.to_str()).ok_or_else(|| Erreur::new("nom de fichier illisible"))?;
     let dossier = fichier.parent().ok_or_else(|| Erreur::new("fichier sans dossier"))?;
-    let cible = crate::ouverture::nom_libre(dossier, &format!("{nom}.champs.json"))?;
+    // Assez court pour « .champs (n).json » et pour le nom provisoire de l'écriture.
+    let cible = crate::ouverture::nom_libre(dossier, &format!("{}.champs.json", raccourci(nom, NOM_LONG)))?;
     crate::dossier::ecrire_prive(&cible, texte(nom, modele, valeurs).as_bytes(), true)?;
     Ok(cible)
 }
@@ -272,6 +276,9 @@ mod tests {
         let j: Value = serde_json::from_str(&std::fs::read_to_string(&c1).unwrap()).unwrap();
         assert_eq!((j["format"].as_str(), j["champs"]["numero"].as_str()), (Some(FORMAT), Some("193")));
         assert_eq!(j["avertissement"].as_str(), Some(AVERTISSEMENT));
+        // Un nom de la longueur permise : les champs s'écrivent quand même.
+        let long = d.path().join(format!("{}.csv", "é".repeat(125)));
+        assert!(ecrire_a_cote(&long, x.modele(), &v).unwrap().exists());
         // Pas du texte : pas de champs, et pas de requête.
         let pdf = d.path().join("facture.pdf");
         std::fs::write(&pdf, [0x25, 0x50, 0x44, 0x46, 0x00, 0xff]).unwrap();

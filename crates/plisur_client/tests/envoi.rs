@@ -16,6 +16,7 @@ use plisur_client::carnet::Carnet;
 use plisur_client::envoi::{Avancement, Depot, DepotDossier, Envoi, chiffrer};
 use plisur_client::identite::Identite;
 use plisur_client::ouverture::ouvrir_dossier;
+use sha2::{Digest as _, Sha256};
 
 struct Personne {
     dossier: PathBuf,
@@ -91,11 +92,14 @@ fn envoi_coupe_repris_puis_ouvert_a_l_identique() {
     let mut fragile = Fragile { dedans: DepotDossier::new(&boite).unwrap(), reste: 2, deposes: 0 };
     assert!(envoi.poursuivre(&alice.identite, &alice.carnet, &mut fragile).is_err());
     assert_eq!(fichiers(&boite).len(), 2);
-    assert_eq!(Envoi::en_cours(&alice.dossier).unwrap(), vec![(id.clone(), "Bob".into(), "bilan 2026.pdf".into())]);
+    let coupe = (id.clone(), "Bob".to_owned(), "bilan 2026.pdf".to_owned());
+    assert_eq!(Envoi::en_cours(&alice.dossier), (vec![coupe.clone()], 0));
     // L'écran Envoyés le montre coupé, 2 morceaux sur 4 ; un état abîmé à côté est compté, sans cacher l'autre.
     std::fs::write(alice.dossier.join("envois").join(format!("{:032x}.txt", 9)), "abîmé\n").unwrap();
     let (resumes, illisibles) = Envoi::resumes(&alice.dossier);
     assert_eq!(illisibles, 1);
+    assert_eq!(Envoi::en_cours(&alice.dossier), (vec![coupe], 1), "un état abîmé ne bloque pas les autres");
+    assert_eq!(Envoi::noms(&alice.dossier).len(), 1);
     assert_eq!(resumes.len(), 1);
     let r = &resumes[0];
     assert_eq!(
@@ -113,7 +117,7 @@ fn envoi_coupe_repris_puis_ouvert_a_l_identique() {
     let bilan = reprise.poursuivre(&alice.identite, &alice.carnet, &mut depot).unwrap();
     assert_eq!((bilan.deposes, bilan.deja, bilan.total, bilan.termine), (2, 2, 4, true));
     assert_eq!(depot.deposes, 3);
-    assert!(Envoi::en_cours(&alice.dossier).unwrap().is_empty());
+    assert!(Envoi::en_cours(&alice.dossier).0.is_empty());
     let (resumes, _) = Envoi::resumes(&alice.dossier);
     assert_eq!((resumes[0].deposes, resumes[0].morceaux, resumes[0].termine), (4, 4, true));
 
@@ -129,9 +133,35 @@ fn envoi_coupe_repris_puis_ouvert_a_l_identique() {
     assert_eq!(r2.ouverts[0].chemin, recus.join("bilan 2026.pdf"));
     assert!(!recus.join("bilan 2026 (2).pdf").exists());
     // Un fichier du même nom qui n'est pas celui-là n'est jamais écrasé : l'envoi rouvert (marque oubliée) va à côté.
-    plisur_client::ouverture::effacer_marque(&boite, &id);
+    plisur_client::ouverture::effacer_marque(&bob.dossier, &id);
     ouvrir_dossier(&bob.identite, &bob.carnet, &boite, &recus).unwrap();
     assert_eq!(std::fs::read(recus.join("bilan 2026 (2).pdf")).unwrap(), contenu(3500));
+}
+
+/// Un envoi de 2 000 morceaux (16 Gio à 8 Mio le morceau) coupé vers la fin se reprend (relecture du 24/12, point 3 :
+/// au-delà de 64 Kio d'état, soit environ 840 morceaux, il ne se reprenait plus et bloquait les autres commandes).
+#[test]
+fn envoi_de_milliers_de_morceaux_repris() {
+    let d = tempfile::tempdir().unwrap();
+    let (alice, bob) = (personne(d.path(), "Alice"), personne(d.path(), "Bob"));
+    connaitre(&alice, &bob);
+    let source = d.path().join("gros.bin");
+    std::fs::write(&source, contenu(2000)).unwrap();
+    let e = Envoi::nouveau_par(&alice.dossier, &alice.carnet, "Bob", &source, 100, 1).unwrap();
+    let fichier = alice.dossier.join("envois").join(format!("{}.txt", e.id()));
+    let mut etat = std::fs::read_to_string(&fichier).unwrap();
+    for (i, o) in contenu(2000).iter().enumerate().take(1998) {
+        etat.push_str(&format!("envoye: {} {}\n", i + 1, plisur_client::envoi::hex(&Sha256::digest([*o]))));
+    }
+    assert!(etat.len() > 65_536);
+    std::fs::write(&fichier, etat).unwrap();
+    assert_eq!(Envoi::en_cours(&alice.dossier).0.len(), 1);
+    let mut depot = DepotDossier::new(&d.path().join("boite")).unwrap();
+    let b = Envoi::reprendre(&alice.dossier, e.id())
+        .unwrap()
+        .poursuivre(&alice.identite, &alice.carnet, &mut depot)
+        .unwrap();
+    assert_eq!((b.deposes, b.deja, b.total, b.termine), (2, 1998, 2000, true));
 }
 
 /// Alice envoie `n` octets à Bob ; rend la boîte de Bob.
@@ -247,7 +277,36 @@ fn reprise_refusee_si_le_fichier_ou_la_cle_du_destinataire_change() {
     assert!(e.to_string().contains("nom de fichier refusé"), "{e}");
 }
 
-/// Un dépôt bridé : chaque dépôt attend `pause` (une liaison lente simulée, #53).
+/// Un envoi dont la suite ne viendra pas se met de côté, sur demande seulement ; il ne revient plus et rien n'est
+/// détruit (relecture du 24/12, point 13).
+#[test]
+fn envoi_incomplet_mis_de_cote() {
+    use plisur_client::ecart::{DOSSIER_ECARTES, attentes_notees, ecarter, noter_refus, refus_notes};
+    let d = tempfile::tempdir().unwrap();
+    let (alice, bob) = (personne(d.path(), "Alice"), personne(d.path(), "Bob"));
+    connaitre(&alice, &bob);
+    connaitre(&bob, &alice);
+    let source = d.path().join("contrat.pdf");
+    std::fs::write(&source, contenu(3000)).unwrap();
+    let boite = d.path().join("boite");
+    let mut e = Envoi::nouveau_par(&alice.dossier, &alice.carnet, "Bob", &source, 100, 1000).unwrap();
+    let mut coupe = Fragile { dedans: DepotDossier::new(&boite).unwrap(), reste: 2, deposes: 0 };
+    assert!(e.poursuivre(&alice.identite, &alice.carnet, &mut coupe).is_err());
+    let recus = d.path().join("recus");
+    let r = ouvrir_dossier(&bob.identite, &bob.carnet, &boite, &recus).unwrap();
+    assert_eq!((r.incomplets.len(), r.attentes[0].fichiers.len()), (1, 2), "{r:?}");
+    noter_refus(&boite, &r).unwrap();
+    assert!(refus_notes(&boite).unwrap().is_empty());
+    assert_eq!(attentes_notees(&boite).unwrap()[0].quoi, e.id());
+    // Comme la réception l'affiche : « envoi <identifiant> ».
+    assert_eq!(ecarter(&boite, &format!("envoi {}", e.id())).unwrap().len(), 2);
+    assert!(attentes_notees(&boite).unwrap().is_empty());
+    let r = ouvrir_dossier(&bob.identite, &bob.carnet, &boite, &recus).unwrap();
+    assert!(r.incomplets.is_empty(), "{r:?}");
+    assert_eq!(fichiers(&boite.join(DOSSIER_ECARTES)).len(), 2, "rien n'est détruit");
+}
+
+/// Un dépôt bridé : chaque dépôt attend `pause` (une liaison lente simulée).
 struct Lent {
     dedans: DepotDossier,
     pause: std::time::Duration,
@@ -293,7 +352,7 @@ fn une_liaison_lente_est_dite_pendant_l_envoi_avec_le_conseil() {
     assert_eq!((avis_vus, b.avis), (0, None));
 }
 
-/// #61 : un envoi refusé, mis de côté, n'est plus réessayé ni signalé ; ses fichiers restent, chiffrés, dans `ecartes/`.
+/// Un envoi refusé, mis de côté, n'est plus réessayé ni signalé ; ses fichiers restent, chiffrés, dans `ecartes/`.
 /// Un envoi ouvert, ou ce qui n'a pas été refusé, ne s'écarte pas.
 #[test]
 fn envoi_refuse_mis_de_cote_sans_rien_detruire() {
@@ -333,4 +392,72 @@ fn envoi_refuse_mis_de_cote_sans_rien_detruire() {
         assert!(std::fs::metadata(boite.join(DOSSIER_ECARTES).join(n)).unwrap().len() > 0, "{n}");
     }
     assert!(ecarter(&boite, &r.refuses[0].quoi).is_err(), "déjà mis de côté");
+}
+
+/// Un envoi commencé vers un compte ne se finit pas vers un autre (relecture du 24/12, point 9) ; un état d'avant, sans
+/// compte, prend celui de la reprise ; un envoi coupé s'abandonne, un envoi terminé non.
+#[test]
+fn envoi_lie_a_son_compte_et_abandon() {
+    let d = tempfile::tempdir().unwrap();
+    let (alice, bob) = (personne(d.path(), "Alice"), personne(d.path(), "Bob"));
+    connaitre(&alice, &bob);
+    let source = d.path().join("contrat.pdf");
+    std::fs::write(&source, contenu(3000)).unwrap();
+    let boite = d.path().join("boite");
+    let commencer = |compte: Option<&str>| {
+        let mut e = Envoi::nouveau_par(&alice.dossier, &alice.carnet, "Bob", &source, 100, 1000).unwrap();
+        if let Some(c) = compte {
+            e.vers_compte(c).unwrap();
+        }
+        let mut coupe = Fragile { dedans: DepotDossier::new(&boite).unwrap(), reste: 1, deposes: 0 };
+        assert!(e.poursuivre(&alice.identite, &alice.carnet, &mut coupe).is_err());
+        e.id().to_owned()
+    };
+    let id = commencer(Some("bob"));
+    let mut e = Envoi::reprendre(&alice.dossier, &id).unwrap();
+    assert_eq!(e.compte(), Some("bob"));
+    assert!(e.vers_compte("carol").unwrap_err().to_string().contains("compte « bob »"));
+    assert!(e.vers_dossier().is_err() && e.vers_compte("Pas Un Compte").is_err());
+    e.vers_compte("bob").unwrap();
+    // Un état écrit par l'ancienne version n'a pas de ligne « compte ».
+    let ancien = commencer(None);
+    let mut a = Envoi::reprendre(&alice.dossier, &ancien).unwrap();
+    assert_eq!(a.compte(), None);
+    a.vers_compte("bob").unwrap();
+    assert_eq!(Envoi::reprendre(&alice.dossier, &ancien).unwrap().compte(), Some("bob"));
+
+    // Abandon : l'état et les dépôts de cet envoi seulement ; le fichier d'origine reste.
+    for i in [&id, &ancien] {
+        plisur_client::accuses::noter_depot(&alice.dossier, &format!("{i}.000001.morceau"), &"a".repeat(64)).unwrap();
+    }
+    assert_eq!(Envoi::abandonner(&alice.dossier, &id).unwrap(), "contrat.pdf");
+    assert!(source.exists() && Envoi::reprendre(&alice.dossier, &id).is_err());
+    let depots = std::fs::read_to_string(alice.dossier.join("depots.txt")).unwrap();
+    assert!(!depots.contains(&id) && depots.contains(&ancien), "{depots}");
+    assert!(alice.carnet.compte_propose("Bob", "eve").unwrap(), "aucun envoi fini : compte encore inconnu");
+    a.poursuivre(&alice.identite, &alice.carnet, &mut DepotDossier::new(&boite).unwrap()).unwrap();
+    assert!(alice.carnet.compte_propose("Bob", "eve").is_err() && !alice.carnet.compte_propose("Bob", "bob").unwrap());
+    assert!(Envoi::abandonner(&alice.dossier, &ancien).unwrap_err().to_string().contains("terminé"));
+}
+
+/// La copie en clair faite pour un agent IA part avec l'envoi, repris ou abandonné ; rien d'autre n'est effacé.
+#[test]
+fn copie_de_l_agent_ia_retiree_a_la_fin() {
+    let d = tempfile::tempdir().unwrap();
+    let (alice, bob) = (personne(d.path(), "Alice"), personne(d.path(), "Bob"));
+    connaitre(&alice, &bob);
+    let attente = alice.dossier.join(plisur_client::envoi::ATTENTE);
+    let mut depot = DepotDossier::new(&d.path().join("boite")).unwrap();
+    for (n, abandon) in [("un", false), ("deux", true)] {
+        let copie = attente.join(n).join("facture.pdf");
+        std::fs::create_dir_all(copie.parent().unwrap()).unwrap();
+        std::fs::write(&copie, b"x").unwrap();
+        let mut e = Envoi::nouveau(&alice.dossier, &alice.carnet, "Bob", &copie, 1).unwrap();
+        if abandon {
+            Envoi::abandonner(&alice.dossier, e.id()).unwrap();
+        } else {
+            e.poursuivre(&alice.identite, &alice.carnet, &mut depot).unwrap();
+        }
+        assert!(!copie.exists() && attente.exists(), "{n}");
+    }
 }

@@ -143,9 +143,10 @@ an.
 - **Kit de récupération** (§ 5) : une seconde identité `age1pq`, née avec l'identité. Sa clé publique est sur la carte
   (ligne `recuperation:`) et entre dans l'empreinte : un tiers qui la remplacerait sur une carte changerait le numéro
   de sécurité. Tout envoi est chiffré pour les deux clés. Le secret n'est écrit qu'une fois, dans
-  `kit_de_recuperation.txt` (0600), à imprimer puis effacer ; il garde aussi l'empreinte de la carte à laquelle il
-  appartient. Sur un poste neuf, l'identité neuve rouvre avec `--kit` ce qui était envoyé à l'ancienne ; ses
-  correspondants voient une clé changée et la revérifient. Carte et identité changées avant toute publication.
+  `kit_de_recuperation.txt` (0600 ; depuis le 24/12, protégé par DPAPI sous Windows), à copier ailleurs ou imprimer,
+  puis effacer ; il garde aussi l'empreinte de la carte à laquelle il appartient. Sur un poste neuf, l'identité neuve
+  rouvre avec `--kit` ce qui était envoyé à l'ancienne ; ses correspondants voient une clé changée et la revérifient.
+  Carte et identité changées avant toute publication.
 - **Dépôts mode A** ouverts par le client d'après le manifeste que le serveur chiffre pour le destinataire : nom sûr,
   taille et SHA-256 du clair vérifiés. Ils ne sont signés par personne : le client le dit (c'est la limite M-06 du
   mode A). Pour qu'un kit les rouvre aussi, l'administrateur enregistre les deux clés de la carte comme destinataires.

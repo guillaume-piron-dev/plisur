@@ -40,9 +40,20 @@ Le client crée sur ce poste votre identité : une clé de réception `age` post
 (Ed25519 et ML-DSA-65) ; votre clé SSH (Ed25519) est créée sur le poste la première fois que vous la demandez (§ 3).
 Sous Windows, ces clés sont protégées par DPAPI. Rien n'est créé sur le serveur. Il écrit aussi un **kit de récupération** et vous dit où :
 
-1. imprimez-le (ou recopiez-le à la main) et rangez-le à part, loin de ce poste ;
+1. enregistrez-en une copie lisible sur une clé USB : `plisur kit enregistrer <dossier>` ; imprimez-la ou recopiez-la si
+   vous préférez le papier ;
 2. vérifiez votre copie : `plisur kit verifier <fichier>` ;
-3. effacez ensuite le fichier du poste.
+3. rangez-la loin de ce poste : elle est en clair, qui la lit peut ouvrir vos fichiers ;
+4. retirez ensuite le kit du poste : `plisur kit effacer` (refusé tant qu'aucune copie n'est vérifiée).
+
+Sur le poste, le kit est protégé comme vos clés (DPAPI sous Windows ; fichier réservé à votre compte ailleurs). Celui
+qu'une version d'avant avait laissé en clair est protégé à la première ouverture. Tout se fait aussi à l'écran, onglet
+**Clé et récupération**. [tests : `copie_lisible_ailleurs_puis_original_efface`,
+`kit_copie_verifie_puis_efface_de_l_ecran`]
+
+Vérifiez bien la copie, pas le fichier d'origine : le client note la date de la dernière copie vérifiée, et
+`plisur diagnostic` comme l'onglet **Clé et récupération** avertissent tant qu'il n'y en a aucune. Après une mise à jour,
+cet avis paraît une fois pour les identités plus anciennes : vérifiez votre copie, il disparaît.
 
 C'est le seul moyen de rouvrir vos fichiers si ce poste est perdu. [banc : client, `kit_de_recuperation`]
 
@@ -106,21 +117,42 @@ qu'il vous l'a bien envoyé. [tests d'écran : `recus_en_tableau_nouveau_ou_ouve
 L'onglet **Clé et récupération** dit comment vos clés sont protégées sur ce poste, vous avertit tant que le fichier du
 kit y est encore, et vérifie votre copie du kit (le même contrôle que `plisur kit verifier`).
 
+Le compte rendu et le détail d'un reçu disent **quand le fichier a été envoyé**, d'après l'expéditeur qui l'a signé, et
+avertissent s'il a mis plus de 30 jours à vous parvenir : demandez alors si c'est encore la bonne version. Un envoi déjà
+ouvert que le serveur présenterait de nouveau n'est pas rouvert : une ligne `AVIS` le dit. [test :
+`ancien_envoi_represente_pas_rouvert`]
+
+Un nom qui tromperait est changé à l'arrivée, et une ligne `AVIS` le dit : un caractère invisible ou une longue suite
+d'espaces devient « _ » ; un fichier que l'ordinateur interprète sans qu'on l'ouvre, ou dont il cache le type
+(`desktop.ini`, `.lnk`, `.url`, `.library-ms`…), reçoit `.a_verifier` à la fin. Le contenu ne change pas. [tests :
+`noms_trompeurs_neutralises_a_l_arrivee`, `nom_trompeur_change_a_l_arrivee_et_dit`]
+
 Un fichier effacé du serveur ne laisse sur le poste qu'un repère vide (pour ne pas le retélécharger) : sa copie chiffrée
 ne prend plus de place. `plisur diagnostic` dit la place prise par le client. [banc : client,
 `copies_videes_apres_effacement`]
 
 **Depuis un dossier** (une clé USB, un partage) : `plisur ouvrir --depuis <dossier> --vers <dossier>` vérifie et ouvre
-de la même façon, et l'écran **Reçus** le montre aussi. [banc : client, `ouvrir_depuis_un_dossier_note_l_historique`]
+de la même façon, et l'écran **Reçus** le montre aussi. Un dépôt sans signature trouvé là est dit « d'origine inconnue » :
+n'importe qui a pu le fabriquer, même s'il cite un compte. [banc : client, `ouvrir_depuis_un_dossier_note_l_historique`]
 
-**Poste perdu, ou poste neuf** : installez le client, créez une nouvelle identité, puis rouvrez ce qui vous attend
-avec votre kit :
+**Poste perdu, ou poste neuf** : le kit rouvre vos fichiers, mais il ne vous connecte pas au serveur, qui ne connaît
+encore que les clés de l'ancien poste. Dans l'ordre :
+
+1. si le poste est perdu ou volé, prévenez tout de suite l'administrateur : il ferme l'accès de l'ancien ;
+2. installez le client et créez une nouvelle identité (§ 2) ; elle a son propre kit, à ranger comme le premier, sans
+   jeter l'ancien ;
+3. remettez vos nouvelles clés à l'administrateur (§ 3), et attendez qu'il les ait mises en place ;
+4. choisissez votre serveur, avec la même empreinte qu'avant (§ 4) ;
+5. ajoutez et vérifiez de nouveau vos contacts (§ 6) : un envoi signé ne s'ouvre que si son expéditeur est vérifié sur ce
+   poste ; donnez-leur votre nouvelle carte, car votre clé a changé pour eux aussi ;
+6. rouvrez ce qui vous attend avec votre **ancien** kit, en ligne de commande :
 
 ```sh
-plisur recevoir --vers <dossier> --kit <fichier du kit>
+plisur recevoir --vers <dossier> --kit <fichier de l'ancien kit>
 ```
 
-Remettez ensuite vos nouvelles clés à l'administrateur (§ 3).
+Le même kit rouvre aussi une copie chiffrée gardée ailleurs : `plisur ouvrir --depuis <dossier> --vers <dossier> --kit
+<fichier de l'ancien kit>`. [tests : `kit_rouvre_sur_un_poste_neuf`, `poste_perdu_dit_dans_le_bon_ordre`]
 
 ## 6. Envoyer à votre tour (mode B)
 
@@ -132,14 +164,26 @@ plisur contact numero <nom>             # à comparer avec lui, de vive voix
 plisur contact verifier <nom> <numéro>
 plisur envoyer <nom> <fichier> --vers-serveur <son compte>
 plisur envois                           # les envois pas encore terminés
-plisur reprendre <envoi> --vers-serveur <son compte>
+plisur reprendre <envoi>
+plisur abandonner <envoi>               # l'oublier, s'il ne doit pas repartir
 ```
 
-Une coupure ne fait pas tout renvoyer : `reprendre` repart de là où l'envoi s'est arrêté. [banc : client,
+Une coupure ne fait pas tout renvoyer : `reprendre` repart de là où l'envoi s'est arrêté, vers le compte du début (un
+envoi coupé avant la mise à jour qui note ce compte le demande : `--vers-serveur <son compte>`). Un envoi dont le
+fichier a changé ou disparu ne se reprend plus : abandonnez-le et recommencez. Votre fichier n'est jamais touché. [banc : client,
 `contacts_verifies`, `envoi_mode_b_par_sftp`, `coupure_puis_reprise`]
 
+Plisur retient le compte de chaque contact après un envoi fini. Un agent IA ne peut pas en choisir un autre ; au premier
+envoi, la question qu'il vous pose le dit. Une ligne `AILLEURS` au relevé des accusés veut dire que l'accusé est au nom
+d'un autre compte que celui que vous aviez choisi : la remise n'est pas prouvée. [tests :
+`compte_retenu_et_autre_compte_refuse_a_l_agent`, `accuse_d_un_autre_compte_ne_prouve_pas_la_remise`]
+
+Une clé n'a qu'un nom dans votre carnet : une carte qui porte la clé d'un contact déjà connu sous un autre nom n'est pas
+ajoutée, et un nom qui mêle plusieurs alphabets (un « о » cyrillique dans « Bоb ») est signalé. [test :
+`une_cle_un_seul_nom`]
+
 Dans la fenêtre, l'onglet **Envoyés** montre tous les envois du poste, du plus récent au plus ancien : « Coupé » (avec
-les morceaux déjà partis), « Déposé », ou « Remis » quand les accusés signés le prouvent (§ 7). [tests d'écran :
+les morceaux déjà partis ; choisissez-le pour le reprendre ou l'abandonner), « Déposé », ou « Remis » quand les accusés signés le prouvent (§ 7). [tests d'écran :
 `envoyes_disent_coupe_depose_ou_remis`]
 
 ## 7. Les accusés de réception
@@ -152,6 +196,15 @@ plisur serveur cle-accuses <fichier>
 plisur accuses
 plisur accuses ranger <jours>           # retire du poste les accusés remis depuis plus de <jours> jours
 ```
+
+Quand l'administrateur change la clé, il vous donne la nouvelle et le fichier de l'ancienne : passez les deux à
+`cle-accuses`. Vos accusés d'avant restent vérifiables ; un accusé plus récent au nom de l'ancienne clé est refusé.
+[test : `ancienne_cle_du_facteur_bornee_a_son_dernier_maillon`]
+
+`REMIS` : chaque dépôt de l'envoi, manifeste compris, a son accusé signé. `ATTENTE` : tout est parti, des accusés
+manquent encore. `COUPÉ` : une partie seulement est partie ; même si elle est remise, le destinataire ne peut rien
+ouvrir tant que l'envoi n'est pas repris (§ 6). `accuses ranger` ne touche pas à un envoi coupé.
+[test : `envoi_coupe_jamais_dit_remis_ni_range`]
 
 `accuses ranger` retire aussi, pour ces envois remis, leurs lignes de `depots.txt` et leur état (`envois/`). Dans la
 fenêtre : « Ranger les accusés… » (onglet Accusés), avec le nombre de jours.
@@ -169,7 +222,8 @@ plisur accuses verifier <dossier de l'export>
 ```
 
 Chaque accusé est vérifié avec la clé du facteur, et chaque ligne du relevé comparée à son accusé : une heure ou une
-empreinte retouchée est refusée. Comparez aussi l'identifiant de la clé avec celui que l'administrateur lit sur le
+empreinte retouchée est refusée. Ce que l'accusé prouve : ce contenu chiffré a été remis à ce compte, à cette heure. Le
+nom du fichier, lui, est déclaré par l'expéditeur : le serveur ne le connaît pas. Comparez aussi l'identifiant de la clé avec celui que l'administrateur lit sur le
 serveur. [tests : `export_des_accuses_verifiable_par_un_tiers_et_retouche_refusee`]
 
 ## 8. En cas de problème
@@ -200,7 +254,12 @@ réception. Selon la raison :
 - « nom de fichier dangereux », « nom refusé » : le nom donné par l'expéditeur n'est pas sûr sur tous les systèmes ;
   demandez-lui de renommer le fichier et de le renvoyer ;
 - `ATTENTE … incomplet` : tous les morceaux ne sont pas encore arrivés ; rien à faire, la prochaine réception le
-  rouvre.
+  rouvre. Si l'expéditeur a renoncé, l'envoi se met de côté comme un refus (ci-dessous), sinon il attend sans fin.
+
+Une ligne `AVIS` dit ce que le serveur a donné de travers (un nom dangereux, une taille fausse, un fichier illisible) :
+ce fichier est laissé sur le serveur, les autres arrivent quand même. Si la liaison tombe, ce qui était déjà arrivé
+s'ouvre et le reste vient à la réception suivante. [tests : `un_fichier_fautif_n_arrete_pas_la_reception`,
+`liaison_coupee_ce_qui_est_arrive_s_ouvre`]
 
 Un refus qui ne se lèvera pas (signature fausse, morceau modifié, envoi qui ne vous est pas destiné) se **met de
 côté** : dans la fenêtre, onglet **Reçus**, chaque refus de la dernière réception a un bouton « Mettre de côté » ; en
@@ -213,8 +272,8 @@ un « expéditeur inconnu » que vous attendiez : vérifiez plutôt sa carte, l'
 **Connexion lente.** Pendant un envoi, Plisur mesure le débit de chaque morceau déposé. Sous 2 Mbit/s (250 Ko/s),
 mesurés pendant au moins deux secondes, il le dit, avec le débit et le temps qu'il reste ; dans la fenêtre, un bandeau
 « ⚠ Connexion lente » s'affiche sous la barre d'avancement ; en ligne de commande, une ligne `AVIS` part sur la sortie
-d'erreur, et le bilan la répète. L'envoi continue : une coupure n'est pas grave, `plisur reprendre` (ou « Reprendre
-l'envoi coupé ») le finit sans renvoyer ce qui est parti. Le conseil : brancher un câble réseau, ou se rapprocher de la
+d'erreur, et le bilan la répète. L'envoi continue : une coupure n'est pas grave, `plisur reprendre` (ou
+« Reprendre cet envoi », onglet **Envoyés**) le finit sans renvoyer ce qui est parti. Le conseil : brancher un câble réseau, ou se rapprocher de la
 box Wi-Fi. `plisur diagnostic --reseau` dit aussi le temps d'établissement de la connexion : au-delà de 3 s, il
 avertit. Mesures qui ont fixé ces seuils : 20 Mo en 19 s à côté d'une box, en 2 min 33 s à travers trois murs
 (constat C19, doc 11).

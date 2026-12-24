@@ -1,4 +1,4 @@
-//! Envoi en mode B (doc 04), par morceaux reprenables (#28), avec un manifeste signé (doc 05 § 3 et § 4).
+//! Envoi en mode B (doc 04), par morceaux reprenables, avec un manifeste signé (doc 05 § 3 et § 4).
 //!
 //! Le fichier est lu par morceaux de 8 Mio. Chaque morceau devient un fichier age chiffré pour le destinataire,
 //! déposé à part : une coupure ne renvoie que le morceau en cours. Le clair d'un morceau commence par son en-tête :
@@ -36,6 +36,7 @@
 //! vérifié, et s'arrête si sa clé change en cours d'envoi. L'état local (`envois/<envoi>.txt`) garde l'empreinte de
 //! chaque morceau déposé : à la reprise, le fichier est relu et comparé ; s'il a changé, l'envoi s'arrête.
 
+use std::collections::BTreeMap;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -62,7 +63,11 @@ pub const ENTETE_MANIFESTE: &str = "plisur-envoi v1";
 pub const DOMAINE_MANIFESTE: &[u8] = b"plisur-envoi-v1\0";
 /// Dossier des envois en cours, dans le dossier du client.
 pub const DOSSIER: &str = "envois";
+/// Dossier des copies en attente d'une confirmation, pour un agent IA (`plisur-mcp`), dans le dossier du client.
+pub const ATTENTE: &str = "mcp_attente";
 const ENTETE_ETAT: &str = "plisur-envoi-etat v1";
+/// État d'un envoi lu au plus : 16 Mio, le double de ce que demandent [`MORCEAUX_MAX`] morceaux (78 octets chacun).
+const TAILLE_MAX_ETAT: u64 = 1 << 24;
 
 /// Où déposer les fichiers chiffrés : le serveur Plisur par SFTP ([`crate::ssh::DepotServeur`]), ou un dossier.
 pub trait Depot {
@@ -191,6 +196,8 @@ pub(crate) struct Etat {
     taille: u64,
     taille_morceau: u64,
     cree_le: u64,
+    /// Compte du destinataire sur le serveur ; absent pour un dépôt dans un dossier, ou un état d'avant cette ligne.
+    compte: Option<String>,
     envoyes: Vec<String>,
     termine: bool,
 }
@@ -203,6 +210,9 @@ impl Etat {
              taille_morceau: {}\ncree_le: {}\n",
             self.envoi, self.pour, self.pour_empreinte, self.nom, self.taille, self.taille_morceau, self.cree_le
         );
+        if let Some(c) = &self.compte {
+            t.push_str(&format!("compte: {c}\n"));
+        }
         for (i, h) in self.envoyes.iter().enumerate() {
             t.push_str(&format!("envoye: {} {h}\n", i.saturating_add(1)));
         }
@@ -232,6 +242,7 @@ impl Etat {
             taille: nombre(champ("taille")?)?,
             taille_morceau: nombre(champ("taille_morceau")?)?,
             cree_le: nombre(champ("cree_le")?)?,
+            compte: None,
             envoyes: Vec::new(),
             termine: false,
         };
@@ -241,6 +252,14 @@ impl Etat {
             }
             if l == "termine: oui" {
                 e.termine = true;
+                continue;
+            }
+            if let Some(c) = l.strip_prefix("compte: ")
+                && e.compte.is_none()
+                && e.envoyes.is_empty()
+                && crate::ssh::compte_valide(c)
+            {
+                e.compte = Some(c.to_owned());
                 continue;
             }
             let (n, h) = l.strip_prefix("envoye: ").and_then(|r| r.split_once(' ')).ok_or_else(illisible)?;
@@ -264,7 +283,7 @@ impl Etat {
 pub struct Bilan {
     /// Morceaux déposés cette fois.
     pub deposes: u64,
-    /// L'avis « connexion lente » (#53), si la liaison l'a été pendant cet envoi.
+    /// L'avis « connexion lente », si la liaison l'a été pendant cet envoi.
     pub avis: Option<String>,
     /// Morceaux déjà déposés avant (reprise).
     pub deja: u64,
@@ -310,6 +329,8 @@ pub struct Resume {
     pub morceaux: u64,
     /// Manifeste signé déposé : l'envoi est complet sur le serveur.
     pub termine: bool,
+    /// Compte du destinataire sur le serveur, s'il est connu.
+    pub compte: Option<String>,
 }
 
 /// Un envoi, nouveau ou repris.
@@ -375,6 +396,7 @@ impl Envoi {
             taille: m.len(),
             taille_morceau: taille_morceau.max(1),
             cree_le: maintenant,
+            compte: None,
             envoyes: Vec::new(),
             termine: false,
         };
@@ -392,45 +414,36 @@ impl Envoi {
             return Err(Erreur::new("identifiant d'envoi invalide"));
         }
         let f = dossier_envois(dossier_client).join(format!("{id}.txt"));
-        let etat = Etat::depuis_texte(&dossier::lire(&f)?)?;
+        let etat = Etat::depuis_texte(&dossier::lire_au_plus(&f, TAILLE_MAX_ETAT)?)?;
         if etat.envoi != id {
             return Err(Erreur::new("état d'envoi illisible"));
         }
         Ok(Envoi { fichier_etat: f, etat })
     }
 
-    /// Les envois pas encore terminés : (identifiant, contact, nom du fichier).
-    pub fn en_cours(dossier_client: &Path) -> Result<Vec<(String, String, String)>, Erreur> {
-        let d = dossier_envois(dossier_client);
-        let Ok(entrees) = std::fs::read_dir(&d) else { return Ok(Vec::new()) };
-        let mut v = Vec::new();
-        for e in entrees.flatten() {
-            let p = e.path();
-            if p.extension().is_some_and(|x| x == "txt") {
-                let etat = Etat::depuis_texte(&dossier::lire(&p)?)?;
-                if !etat.termine {
-                    v.push((etat.envoi, etat.pour, etat.nom));
-                }
-            }
-        }
-        v.sort();
-        Ok(v)
+    /// Vrai si l'état de l'envoi `id` se lit et le dit pas terminé : il peut encore être repris.
+    pub(crate) fn pas_termine(dossier_client: &Path, id: &str) -> bool {
+        Envoi::reprendre(dossier_client, id).is_ok_and(|e| !e.etat.termine)
     }
 
-    /// Tous les envois connus de ce poste, terminés ou non : (identifiant, destinataire, nom du fichier).
-    pub fn tous(dossier_client: &Path) -> Result<Vec<(String, String, String)>, Erreur> {
-        let d = dossier_envois(dossier_client);
-        let Ok(entrees) = std::fs::read_dir(&d) else { return Ok(Vec::new()) };
-        let mut v = Vec::new();
-        for e in entrees.flatten() {
-            let p = e.path();
-            if p.extension().is_some_and(|x| x == "txt") {
-                let etat = Etat::depuis_texte(&dossier::lire(&p)?)?;
-                v.push((etat.envoi, etat.pour, etat.nom));
-            }
-        }
+    /// Les envois pas encore terminés, (identifiant, contact, nom du fichier), et le nombre d'états illisibles, sautés
+    /// : un état abîmé ne cache pas les autres.
+    pub fn en_cours(dossier_client: &Path) -> (Vec<(String, String, String)>, usize) {
+        let (resumes, illisibles) = Envoi::resumes(dossier_client);
+        let mut v: Vec<_> = resumes.into_iter().filter(|r| !r.termine).map(|r| (r.id, r.pour, r.nom)).collect();
         v.sort();
-        Ok(v)
+        (v, illisibles)
+    }
+
+    /// Le nom du fichier de chaque envoi connu de ce poste, terminé ou non, par identifiant ; un état illisible est
+    /// sauté.
+    pub fn noms(dossier_client: &Path) -> BTreeMap<String, String> {
+        Envoi::resumes(dossier_client).0.into_iter().map(|r| (r.id, r.nom)).collect()
+    }
+
+    /// Le compte du serveur vers lequel est parti chaque envoi, quand son état le dit, par identifiant.
+    pub(crate) fn comptes(dossier_client: &Path) -> BTreeMap<String, String> {
+        Envoi::resumes(dossier_client).0.into_iter().filter_map(|r| Some((r.id, r.compte?))).collect()
     }
 
     /// Tous les envois connus de ce poste, du plus récent au plus ancien, et le nombre d'états illisibles : sautés,
@@ -444,7 +457,7 @@ impl Envoi {
             if !p.extension().is_some_and(|x| x == "txt") {
                 continue;
             }
-            let lu = dossier::lire(&p).and_then(|t| Etat::depuis_texte(&t)).and_then(|etat| {
+            let lu = dossier::lire_au_plus(&p, TAILLE_MAX_ETAT).and_then(|t| Etat::depuis_texte(&t)).and_then(|etat| {
                 let morceaux = nombre_de_morceaux(etat.taille, etat.taille_morceau)?;
                 Ok(Resume {
                     deposes: u64::try_from(etat.envoyes.len()).unwrap_or(u64::MAX),
@@ -455,6 +468,7 @@ impl Envoi {
                     taille: etat.taille,
                     cree_le: etat.cree_le,
                     termine: etat.termine,
+                    compte: etat.compte,
                 })
             });
             match lu {
@@ -469,6 +483,65 @@ impl Envoi {
     /// Identifiant de l'envoi.
     pub fn id(&self) -> &str {
         &self.etat.envoi
+    }
+
+    /// Le compte du destinataire sur le serveur, s'il a été choisi.
+    pub fn compte(&self) -> Option<&str> {
+        self.etat.compte.as_deref()
+    }
+
+    /// Choisit le compte du destinataire sur le serveur, une fois pour toutes : la suite d'un envoi coupé qui partirait
+    /// vers un autre compte n'arriverait entière nulle part.
+    pub fn vers_compte(&mut self, compte: &str) -> Result<(), Erreur> {
+        crate::ssh::verifier_compte(compte)?;
+        match &self.etat.compte {
+            Some(c) if c == compte => Ok(()),
+            Some(c) => Err(Erreur::new(format!(
+                "cet envoi a commencé vers le compte « {c} » : il ne se reprend pas vers « {compte} ». Pour changer de \
+                 compte, abandonnez-le (plisur abandonner {}) et recommencez",
+                self.etat.envoi
+            ))),
+            None => {
+                self.etat.compte = Some(compte.to_owned());
+                self.garder()
+            }
+        }
+    }
+
+    /// Refuse de finir dans un dossier un envoi commencé vers un compte du serveur.
+    pub fn vers_dossier(&self) -> Result<(), Erreur> {
+        match &self.etat.compte {
+            None => Ok(()),
+            Some(c) => Err(Erreur::new(format!(
+                "cet envoi a commencé vers le compte « {c} » du serveur : reprenez-le avec --vers-serveur"
+            ))),
+        }
+    }
+
+    /// Abandonne l'envoi coupé `id` : il ne se reprendra plus. Son état et ses lignes de `depots.txt` sont retirés du
+    /// poste, avec la copie en clair qu'un agent IA en aurait fait faire ; le fichier d'origine n'est pas touché. Ce
+    /// qui est déjà parti reste chez le destinataire, chiffré et illisible sans la suite. Un envoi terminé ne
+    /// s'abandonne pas. Rend le nom du fichier.
+    pub fn abandonner(dossier_client: &Path, id: &str) -> Result<String, Erreur> {
+        let e = Envoi::reprendre(dossier_client, id)?;
+        if e.etat.termine {
+            return Err(Erreur::new("cet envoi est terminé : il n'y a rien à abandonner"));
+        }
+        crate::accuses::oublier_depots(dossier_client, id)?;
+        e.retirer_copie();
+        std::fs::remove_file(&e.fichier_etat)
+            .map_err(|x| Erreur::new(format!("{} : {x}", e.fichier_etat.display())))?;
+        Ok(e.etat.nom)
+    }
+
+    /// Retire la copie en clair faite pour un agent IA (`mcp_attente/<hasard>/<nom>`), si c'est elle qui part. Rien
+    /// d'autre n'est jamais effacé : la source d'un envoi ordinaire est le fichier de l'utilisateur.
+    fn retirer_copie(&self) {
+        let Some(client) = self.fichier_etat.parent().and_then(Path::parent) else { return };
+        let Ok(attente) = std::fs::canonicalize(client.join(ATTENTE)) else { return };
+        if let Some(d) = self.etat.source.parent().filter(|d| d.parent() == Some(attente.as_path())) {
+            let _ = std::fs::remove_dir_all(d);
+        }
     }
 
     fn garder(&self) -> Result<(), Erreur> {
@@ -493,7 +566,7 @@ impl Envoi {
     }
 
     /// Comme [`Envoi::poursuivre`], en disant où en est l'envoi après chaque morceau déposé : `suivi` reçoit
-    /// l'avancement, le débit mesuré et, si la liaison est lente, l'avis à montrer (#53).
+    /// l'avancement, le débit mesuré et, si la liaison est lente, l'avis à montrer.
     pub fn poursuivre_suivi(
         &mut self,
         identite: &Identite,
@@ -597,6 +670,11 @@ impl Envoi {
         depot.deposer(&self.nom_manifeste(), &chiffrer_pour(&destinataires, texte.as_bytes())?)?;
         self.etat.termine = true;
         self.garder()?;
+        self.retirer_copie();
+        if let Some(c) = &self.etat.compte {
+            // Un confort pour la suite : l'envoi, lui, est fini.
+            let _ = carnet.noter_compte(&self.etat.pour, c);
+        }
         Ok(Bilan { deposes, avis, deja, total, termine: true })
     }
 }

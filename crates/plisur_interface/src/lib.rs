@@ -18,7 +18,8 @@ use chrono::TimeZone as _;
 use slint::ComponentHandle as _;
 
 use plisur_client::Erreur;
-use plisur_client::carnet::{Ajout, Carnet, Etat};
+use plisur_client::accuses::Remise;
+use plisur_client::carnet::{Carnet, Etat};
 use plisur_client::carte::Carte;
 use plisur_client::envoi::{Avancement, Bilan, Envoi, Resume};
 use plisur_client::historique::Recu;
@@ -48,6 +49,8 @@ pub struct AccuseVu {
     pub remis: u64,
     /// Une partie a voyagé par la dérogation D9.
     pub classique: bool,
+    /// Où en est la remise.
+    pub remise: Remise,
 }
 
 /// Un contact du carnet.
@@ -74,8 +77,6 @@ pub struct Vue {
     pub verifies: Vec<String>,
     /// Contacts encore à vérifier (ou dont la clé a changé).
     pub a_verifier: usize,
-    /// Un envoi coupé attend d'être repris.
-    pub envoi_coupe: Option<String>,
     /// Fichiers reçus et ouverts sur ce poste, du plus ancien au plus récent.
     pub recus: Vec<Recu>,
     /// Lignes illisibles de l'historique des reçus.
@@ -83,8 +84,11 @@ pub struct Vue {
     /// Envois des reçus déjà ouverts depuis la fenêtre (les autres sont « Nouveau »).
     pub ouverts: BTreeSet<String>,
     /// Refus de la dernière relève dont un fichier est encore dans la boîte : réessayés à chaque relève tant qu'ils ne
-    /// sont pas mis de côté (#61).
+    /// sont pas mis de côté.
     pub refus: Vec<plisur_client::ecart::RefusNote>,
+    /// Envois incomplets à la dernière relève, dont un fichier est encore dans la boîte : ils attendent leur suite, ou
+    /// se mettent de côté si elle ne vient pas.
+    pub attentes: Vec<plisur_client::ecart::RefusNote>,
     /// Envois de ce poste, du plus récent au plus ancien.
     pub envois: Vec<Resume>,
     /// États d'envoi illisibles, sautés.
@@ -93,10 +97,14 @@ pub struct Vue {
     pub cles_protegees: bool,
     /// Le fichier du kit de récupération est encore dans le dossier du client.
     pub kit_sur_le_poste: Option<PathBuf>,
+    /// Quand une copie du kit a été vérifiée sur ce poste (secondes depuis 1970, UTC), s'il y en a une.
+    pub kit_verifie_le: Option<u64>,
     /// Dossier où vont les fichiers ouverts.
     pub dossier_recus: PathBuf,
     /// Envois et leurs accusés.
     pub accuses: Vec<AccuseVu>,
+    /// Pourquoi les accusés du poste ne se lisent pas (vide s'ils se lisent, ou sans clé du facteur).
+    pub accuses_illisibles: String,
     /// La clé publique du facteur est connue (sans elle, aucun accusé n'est cru).
     pub cle_accuses: bool,
     /// Tous les contacts, par nom.
@@ -105,8 +113,8 @@ pub struct Vue {
 
 /// Le dossier où vont les fichiers reçus : `Documents/Plisur - reçus` (ou le dossier de l'utilisateur s'il n'a pas de
 /// Documents) pour le dossier de données du compte ; `fichiers_recus` dans le dossier du client quand l'écran est lancé
-/// sur un autre dossier (`--dossier`, `PLISUR_DOSSIER` : un second profil, un essai), pour que deux profils ne mêlent pas
-/// leurs fichiers et qu'un essai n'écrive pas dans les vrais Documents (#48).
+/// sur un autre dossier (`--dossier`, `PLISUR_DOSSIER` : un second profil, un essai), pour que deux profils ne mêlent
+/// pas leurs fichiers et qu'un essai n'écrive pas dans les vrais Documents.
 pub fn dossier_recus(dossier_client: &Path) -> PathBuf {
     let du_compte = plisur_client::dossier::du_compte().is_some_and(|d| d == dossier_client);
     match std::env::home_dir().filter(|m| m.is_absolute() && du_compte) {
@@ -126,7 +134,9 @@ pub fn vue(dossier: &Path) -> Result<Vue, Erreur> {
     }
     let identite = Identite::lire(dossier)?;
     v.nom = Some(identite.nom().to_owned());
-    v.empreinte = identite.carte()?.chiffres();
+    let carte = identite.carte()?;
+    v.empreinte = carte.chiffres();
+    v.kit_verifie_le = plisur_client::kit::copie_verifiee_le(dossier, &plisur_client::envoi::hex(&carte.empreinte()));
     v.serveur = match Serveur::lire(dossier) {
         Ok(s) => format!("{}:{}, compte {}", s.hote, s.port, s.compte),
         Err(_) => String::new(),
@@ -148,34 +158,43 @@ pub fn vue(dossier: &Path) -> Result<Vue, Erreur> {
     v.contacts.sort_by(|a, b| a.nom.cmp(&b.nom));
     // Un état d'envoi abîmé est compté et sauté : il ne cache ni les autres envois ni le reste de l'écran.
     (v.envois, v.envois_illisibles) = Envoi::resumes(dossier);
-    v.envoi_coupe = v.envois.iter().filter(|e| !e.termine).map(|e| e.id.clone()).min();
     let h = plisur_client::historique::lire(dossier)?;
     (v.recus, v.recus_illisibles) = (h.recus, h.illisibles);
     v.ouverts = plisur_client::historique::ouverts(dossier).unwrap_or_default();
     let boite = dossier.join(plisur_client::ssh::DOSSIER_BOITE);
-    v.refus = plisur_client::ecart::refus_notes(&boite)
-        .unwrap_or_default()
-        .into_iter()
-        .filter(|r| r.fichiers.iter().any(|n| boite.join(n).is_file()))
-        .collect();
+    let encore_la = |notes: Result<Vec<plisur_client::ecart::RefusNote>, Erreur>| -> Vec<_> {
+        let notes = notes.unwrap_or_default().into_iter();
+        notes.filter(|r| r.fichiers.iter().any(|n| boite.join(n).is_file())).collect()
+    };
+    v.refus = encore_la(plisur_client::ecart::refus_notes(&boite));
+    v.attentes = encore_la(plisur_client::ecart::attentes_notees(&boite));
     v.cles_protegees = plisur_client::dossier::protege_par_windows(&plisur_client::identite::fichier(dossier));
     let kit = dossier.join(plisur_client::kit::FICHIER);
     v.kit_sur_le_poste = std::fs::symlink_metadata(&kit).is_ok().then_some(kit);
-    v.cle_accuses = !plisur_client::accuses::cles(dossier).unwrap_or_default().is_empty();
+    match plisur_client::accuses::cles(dossier) {
+        Ok(cles) => v.cle_accuses = !cles.is_empty(),
+        Err(e) => v.accuses_illisibles = e.to_string(),
+    }
     let noms: BTreeMap<String, String> = v.envois.iter().map(|e| (e.id.clone(), e.nom.clone())).collect();
-    if let Ok(r) = plisur_client::accuses::releve(dossier) {
-        v.accuses = r
-            .envois
-            .into_iter()
-            .map(|(envoi, b)| AccuseVu {
-                fichier: noms.get(&envoi).cloned().unwrap_or_default(),
-                envoi,
-                destinataire: b.destinataire,
-                deposes: b.deposes,
-                remis: b.remis,
-                classique: b.classique,
-            })
-            .collect();
+    if v.cle_accuses {
+        match plisur_client::accuses::releve(dossier) {
+            Ok(r) => {
+                v.accuses = r
+                    .envois
+                    .into_iter()
+                    .map(|(envoi, b)| AccuseVu {
+                        remise: b.remise(),
+                        fichier: noms.get(&envoi).cloned().unwrap_or_default(),
+                        envoi,
+                        destinataire: b.destinataire,
+                        deposes: b.deposes,
+                        remis: b.remis,
+                        classique: b.classique,
+                    })
+                    .collect();
+            }
+            Err(e) => v.accuses_illisibles = e.to_string(),
+        }
     }
     Ok(v)
 }
@@ -370,11 +389,13 @@ pub fn peut_lancer_un_programme(nom: &str) -> bool {
     nom.rsplit_once('.').is_some_and(|(_, ext)| LANCEURS.contains(&ext.to_lowercase().as_str()))
 }
 
-/// La ligne d'un refus de la dernière relève (#61) : ce qui vient de l'expéditeur est rendu affichable.
+/// La ligne d'un refus de la dernière relève, ou d'un envoi qui attend sa suite : ce qui vient de l'expéditeur est
+/// rendu affichable.
 pub fn ligne_refus(r: &plisur_client::ecart::RefusNote) -> LigneRefus {
     LigneRefus {
         quoi: plisur_client::nom::affichable(&r.quoi).into(),
         raison: plisur_client::nom::affichable(&r.raison).into(),
+        fichier: r.fichiers.first().map(String::as_str).unwrap_or_default().into(),
     }
 }
 
@@ -390,6 +411,11 @@ pub fn ligne_recu(r: &Recu, ouverts: &BTreeSet<String>) -> LigneRecu {
         taille: taille(r.taille).into(),
         chemin: r.chemin.display().to_string().into(),
         envoi: r.envoi.as_str().into(),
+        envoye: r.envoye_le.map(date).unwrap_or_default().into(),
+        ancien: plisur_client::ouverture::avertissement_ancien(r.envoye_le, r.le)
+            .map(|a| phrase(&a))
+            .unwrap_or_default()
+            .into(),
         sans_signature: r.mode_a,
         classique: r.classique,
         avertissement: plisur_client::ouverture::avertissement_classique(r.mode_a, r.classique)
@@ -402,15 +428,26 @@ pub fn ligne_recu(r: &Recu, ouverts: &BTreeSet<String>) -> LigneRecu {
 /// La ligne de l'écran Accusés pour un envoi.
 pub fn ligne_accuse(a: &AccuseVu) -> LigneAccuse {
     let titre = if a.fichier.is_empty() { format!("Envoi {}", a.envoi) } else { a.fichier.clone() };
-    let remis = a.deposes > 0 && a.remis == a.deposes;
-    let etat = if remis {
-        format!("Remis à {} : {} dépôt(s) sur {}, accusés signés vérifiés.", a.destinataire, a.remis, a.deposes)
-    } else {
-        format!(
+    let remis = a.remise == Remise::Complete;
+    let etat = match a.remise {
+        Remise::Complete => {
+            format!("Remis à {} : {} dépôt(s) sur {}, accusés signés vérifiés.", a.destinataire, a.remis, a.deposes)
+        }
+        Remise::Coupe => format!(
+            "Coupé : {} dépôt(s) sur {} remis, mais l'envoi n'est pas complet : le destinataire ne peut pas encore \
+             l'ouvrir. Reprenez-le dans l'onglet Envoyés.",
+            a.remis, a.deposes
+        ),
+        Remise::AutreCompte => format!(
+            "L'accusé est au nom du compte {}, pas de celui que vous aviez choisi : la remise n'est pas prouvée. \
+             Demandez à l'administrateur.",
+            a.destinataire
+        ),
+        Remise::EnAttente => format!(
             "En attente : {} dépôt(s) sur {} remis. Le facteur n'est pas encore passé, ou le destinataire ne reçoit \
              plus : demandez à l'administrateur.",
             a.remis, a.deposes
-        )
+        ),
     };
     LigneAccuse {
         titre: titre.into(),
@@ -442,17 +479,19 @@ pub fn ligne_contact(c: &ContactVu) -> LigneContact {
 /// `cle_accuses` : la clé du facteur est connue.
 pub fn ligne_envoi(e: &Resume, accuses: &BTreeMap<&str, &AccuseVu>, cle_accuses: bool) -> LigneEnvoi {
     let a = accuses.get(e.id.as_str());
-    let remis = e.termine && a.is_some_and(|a| a.deposes > 0 && a.remis == a.deposes);
+    let remis = e.termine && a.is_some_and(|a| a.remise == Remise::Complete);
     let (court, etat) = if !e.termine {
         (
             "Coupé",
             format!(
-                "Coupé : {} morceau(x) sur {} partis. « Reprendre l'envoi coupé » (onglet Envoyer) envoie le reste.",
+                "Coupé : {} morceau(x) sur {} partis. Choisissez-le pour le reprendre ou l'abandonner.",
                 e.deposes, e.morceaux
             ),
         )
     } else if let Some(a) = a.filter(|_| remis) {
         ("Remis", format!("Remis à {} : accusés signés vérifiés.", a.destinataire))
+    } else if let Some(a) = a.filter(|a| a.remise == Remise::AutreCompte) {
+        ("Déposé", format!("Déposé, mais l'accusé est au nom d'un autre compte ({}) : voir Accusés.", a.destinataire))
     } else if let Some(a) = a {
         ("Déposé", format!("Déposé ; {} dépôt(s) sur {} remis d'après les accusés signés.", a.remis, a.deposes))
     } else if cle_accuses {
@@ -472,6 +511,8 @@ pub fn ligne_envoi(e: &Resume, accuses: &BTreeMap<&str, &AccuseVu>, cle_accuses:
         etat: etat.into(),
         remis,
         coupe: !e.termine,
+        id: e.id.as_str().into(),
+        compte: e.compte.as_deref().unwrap_or_default().into(),
     }
 }
 
@@ -482,8 +523,8 @@ pub fn protection_en_clair(protegees: bool) -> String {
     } else if cfg!(windows) {
         "Clés pas encore protégées par Windows : elles le seront à la prochaine ouverture de Plisur.".into()
     } else {
-        "Clés dans des fichiers réservés à votre compte (droits 600). Chiffrez le disque de ce poste (LUKS, FileVault) : \
-         c'est lui qui les protège si le poste est volé."
+        "Clés dans des fichiers réservés à votre compte (droits 600). Chiffrez le disque de ce poste (LUKS, \
+         FileVault) : c'est lui qui les protège si le poste est volé."
             .into()
     }
 }
@@ -542,8 +583,8 @@ pub fn ouvrir_avec_le_systeme(chemin: &Path, dans_le_dossier: bool) -> Result<()
     let nom = chemin.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     if !dans_le_dossier && peut_lancer_un_programme(&nom) {
         return Err(Erreur::new(format!(
-            "« {nom} » peut lancer un programme : Plisur ne l'ouvre pas lui-même. Vérifiez auprès de l'expéditeur qu'il \
-             vous l'a bien envoyé avant de l'ouvrir depuis son dossier."
+            "« {nom} » peut lancer un programme : Plisur ne l'ouvre pas lui-même. Vérifiez auprès de l'expéditeur \
+             qu'il vous l'a bien envoyé avant de l'ouvrir depuis son dossier."
         )));
     }
     let l = lancement(chemin, dans_le_dossier)?;
@@ -567,8 +608,8 @@ pub fn ouvrir_avec_le_systeme(chemin: &Path, dans_le_dossier: bool) -> Result<()
     Ok(())
 }
 
-/// Enregistre une copie du fichier reçu `source` dans le dossier existant `vers`, sans jamais rien écraser (« nom (2) »…),
-/// avec la marque « venu d'Internet » sous Windows, entière ou pas du tout ; rend le chemin écrit.
+/// Enregistre une copie du fichier reçu `source` dans le dossier existant `vers`, sans jamais rien écraser (« nom (2)
+/// »…), avec la marque « venu d'Internet » sous Windows, entière ou pas du tout ; rend le chemin écrit.
 pub fn enregistrer_copie(source: &Path, vers: &Path) -> Result<PathBuf, Erreur> {
     let m = std::fs::symlink_metadata(source).map_err(|_| {
         Erreur::new(format!("{} : introuvable (déplacé ou effacé depuis qu'il a été reçu ?)", source.display()))
@@ -583,27 +624,39 @@ pub fn enregistrer_copie(source: &Path, vers: &Path) -> Result<PathBuf, Erreur> 
     if !plisur_client::nom::nom_de_fichier_valide(nom) {
         return Err(Erreur::new(format!("{} : nom de fichier refusé", source.display())));
     }
-    let copie = plisur_client::ouverture::nom_libre(vers, nom)?;
     // Copie sous un nom provisoire, marquée, puis renommée : une copie coupée (disque plein, clé USB retirée) ne passe
     // jamais pour le fichier entier.
-    let provisoire = vers.join(format!(".{nom}.plisur-copie"));
-    let fait = std::fs::copy(source, &provisoire)
-        .map(|_| plisur_client::ouverture::marquer_venu_d_internet(&provisoire))
-        .and_then(|()| std::fs::rename(&provisoire, &copie));
-    if let Err(e) = fait {
-        let _ = std::fs::remove_file(&provisoire);
-        return Err(Erreur::new(format!("{} : {e}", copie.display())));
-    }
-    Ok(copie)
+    let provisoire = vers.join(plisur_client::ouverture::nom_provisoire(nom));
+    let _ = std::fs::remove_file(&provisoire);
+    std::fs::copy(source, &provisoire)
+        .map_err(|e| Erreur::new(format!("{} : {e}", vers.display())))
+        .and_then(|_| {
+            plisur_client::ouverture::marquer_venu_d_internet(&provisoire);
+            plisur_client::ouverture::placer_libre(&provisoire, vers, nom, &mut |_| Ok(()))
+        })
+        .inspect_err(|_| {
+            let _ = std::fs::remove_file(&provisoire);
+        })
+}
+
+/// Enregistre une copie du reçu `r` dans `vers` ([`enregistrer_copie`]) et le note ouvert ; rend le message pour
+/// l'écran.
+pub fn enregistrer_recu(dossier: &Path, r: &Recu, vers: &Path) -> Result<String, Erreur> {
+    let copie = enregistrer_copie(&r.chemin, vers)?;
+    plisur_client::historique::marquer_ouvert(dossier, &r.envoi)?;
+    Ok(format!(
+        "Copie enregistrée : {}. Elle porte, comme l'original, la marque « venu d'Internet » sous Windows.",
+        copie.display()
+    ))
 }
 
 /// Exporte les accusés vérifiés de ce poste dans un nouveau dossier sous `vers` (`plisur_client::accuses::exporter`).
 pub fn exporter_accuses(dossier: &Path, vers: &Path) -> Result<String, Erreur> {
-    let noms: BTreeMap<String, String> = Envoi::resumes(dossier).0.into_iter().map(|e| (e.id, e.nom)).collect();
+    let noms = Envoi::noms(dossier);
     let e = plisur_client::accuses::exporter(dossier, vers, &noms, maintenant())?;
     Ok(format!(
-        "{} accusé(s) de {} envoi(s) exporté(s) dans {}, avec la clé du facteur et le relevé (releve.csv). Qui le reçoit \
-         le vérifie avec « plisur accuses verifier <dossier> ».",
+        "{} accusé(s) de {} envoi(s) exporté(s) dans {}, avec la clé du facteur et le relevé (releve.csv). Qui le \
+         reçoit le vérifie avec « plisur accuses verifier <dossier> ».",
         e.accuses,
         e.envois,
         e.dossier.display()
@@ -615,8 +668,8 @@ pub fn ranger_accuses(dossier: &Path, jours: &str) -> Result<String, Erreur> {
     let n: u32 = jours.trim().parse().map_err(|_| Erreur::new("nombre de jours attendu (par exemple 365)"))?;
     let r = plisur_client::accuses::ranger(dossier, n, maintenant())?;
     Ok(format!(
-        "{} accusé(s) retiré(s) du poste : {} envoi(s) remis depuis plus de {n} jour(s). Les envois pas encore remis et \
-         les accusés refusés restent.",
+        "{} accusé(s) retiré(s) du poste : {} envoi(s) remis depuis plus de {n} jour(s). Les envois pas encore remis \
+         et les accusés refusés restent.",
         r.accuses,
         r.envois.len()
     ))
@@ -624,11 +677,15 @@ pub fn ranger_accuses(dossier: &Path, jours: &str) -> Result<String, Erreur> {
 
 /// Vérifie que le kit de récupération `fichier` est bien celui de l'identité de ce poste.
 pub fn verifier_kit(dossier: &Path, fichier: &Path) -> Result<String, Erreur> {
-    let kit = plisur_client::kit::Kit::lire(fichier)?;
-    Identite::lire(dossier)?.verifier_kit(&kit)?;
+    let (kit, copie) = plisur_client::kit::verifier_copie(dossier, fichier, maintenant())?;
     Ok(format!(
-        "Kit valide : il appartient à « {} » et rouvrirait vos fichiers sur un poste neuf. Rangez-le loin de ce poste.",
-        kit.nom()
+        "Kit valide : il appartient à « {} » et rouvrirait vos fichiers sur un poste neuf. {}",
+        kit.nom(),
+        if copie {
+            "Rangez-le loin de ce poste."
+        } else {
+            "C'est le fichier d'origine : vérifiez aussi la copie que vous gardez à part."
+        }
     ))
 }
 
@@ -659,7 +716,7 @@ pub fn envoyer(dossier: &Path, contact: &str, compte: &str, fichier: &Path, main
     envoyer_suivi(dossier, contact, compte, fichier, maintenant, &mut |_| {})
 }
 
-/// Comme [`envoyer`], en disant où en est l'envoi après chaque morceau (avancement, avis « connexion lente », #53).
+/// Comme [`envoyer`], en disant où en est l'envoi après chaque morceau (avancement, avis « connexion lente »).
 pub fn envoyer_suivi(
     dossier: &Path,
     contact: &str,
@@ -668,12 +725,13 @@ pub fn envoyer_suivi(
     maintenant: u64,
     suivi: &mut dyn FnMut(&Avancement),
 ) -> Result<String, Erreur> {
+    plisur_client::ssh::verifier_compte(compte)?;
     let identite = Identite::lire(dossier)?;
     let carnet = Carnet::ouvrir(dossier)?;
     let mut envoi = Envoi::nouveau(dossier, &carnet, contact, fichier, maintenant)?;
+    envoi.vers_compte(compte)?;
     let id = envoi.id().to_owned();
-    let coupe =
-        |e: Erreur| Erreur::new(format!("{e}\nL'envoi {id} est gardé : « Reprendre l'envoi coupé » le finira."));
+    let coupe = |e: Erreur| Erreur::new(format!("{e}\nL'envoi {id} est gardé : reprenez-le dans l'onglet Envoyés."));
     let mut connexion = connecter(dossier, &identite).map_err(coupe)?;
     let r = DepotServeur::new(&mut connexion, compte)
         .map(|d| d.noter_dans(dossier))
@@ -697,12 +755,22 @@ pub fn reprendre_suivi(
     let identite = Identite::lire(dossier)?;
     let carnet = Carnet::ouvrir(dossier)?;
     let mut envoi = Envoi::reprendre(dossier, id)?;
+    envoi.vers_compte(compte)?;
     let mut connexion = connecter(dossier, &identite)?;
     let r = DepotServeur::new(&mut connexion, compte)
         .map(|d| d.noter_dans(dossier))
         .and_then(|mut d| envoi.poursuivre_suivi(&identite, &carnet, &mut d, suivi));
     connexion.fermer();
     r.map(|b| texte_du_bilan(id, &b))
+}
+
+/// Abandonne l'envoi coupé `id` (`plisur_client::envoi::Envoi::abandonner`).
+pub fn abandonner(dossier: &Path, id: &str) -> Result<String, Erreur> {
+    let nom = Envoi::abandonner(dossier, id)?;
+    Ok(format!(
+        "Envoi de « {nom} » abandonné. Votre fichier n'est pas touché ; ce qui est déjà parti reste chiffré, \
+         illisible sans la suite."
+    ))
 }
 
 /// Relève ce qui attend sur le serveur : télécharge, vérifie, ouvre dans `vers`, puis efface sur le serveur ce qui est
@@ -738,11 +806,14 @@ pub fn relever_recus(dossier: &Path, vers: &Path) -> Result<String, Erreur> {
     for a in &r.avis {
         t.push_str(&format!("\n{a}"));
     }
-    Ok(t)
+    match &r.reception.interrompue {
+        Some(e) => Err(Erreur::new(format!("Relève interrompue, le reste viendra à la prochaine : {e}\n{t}"))),
+        None => Ok(t),
+    }
 }
 
-/// Met de côté le refus de la dernière relève dont `fichier` fait partie (#61) : ses fichiers, toujours chiffrés,
-/// vont dans `recus/ecartes/` du dossier du client et ne reviennent plus.
+/// Met de côté le refus, ou l'envoi incomplet, de la dernière relève dont `fichier` fait partie : ses fichiers,
+/// toujours chiffrés, vont dans `recus/ecartes/` du dossier du client et ne reviennent plus.
 pub fn ecarter_refus(dossier: &Path, fichier: &str) -> Result<String, Erreur> {
     let boite = dossier.join(plisur_client::ssh::DOSSIER_BOITE);
     let noms = plisur_client::ecart::ecarter(&boite, fichier)?;
@@ -771,16 +842,7 @@ pub fn relever_accuses(dossier: &Path) -> Result<String, Erreur> {
 pub fn ajouter_carte(dossier: &Path, fichier: &Path) -> Result<String, Erreur> {
     let carte = Carte::depuis_texte(&plisur_client::dossier::lire(fichier)?)?;
     let nom = carte.nom.clone();
-    Ok(match Carnet::ouvrir(dossier)?.ajouter(carte)? {
-        Ajout::Nouveau => format!(
-            "Contact « {nom} » ajouté, pas encore vérifié : comparez le numéro de sécurité avec lui, de vive voix."
-        ),
-        Ajout::Inchange => format!("Contact « {nom} » déjà connu avec cette carte : rien de changé."),
-        Ajout::CleChangee => format!(
-            "ATTENTION : la clé de « {nom} » a changé. Envoi bloqué jusqu'à une nouvelle vérification : appelez-le pour \
-             savoir pourquoi, puis comparez le nouveau numéro."
-        ),
-    })
+    Ok(Carnet::ouvrir(dossier)?.ajouter(carte)?.message(&nom))
 }
 
 /// Le numéro de sécurité à comparer avec `nom`.
@@ -818,7 +880,8 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
     f.set_serveur(v.serveur.clone().into());
     f.set_contacts_verifies(modele(v.verifies.iter().map(|n| n.as_str().into()).collect()));
     f.set_contacts_a_verifier(i32::try_from(v.a_verifier).unwrap_or(i32::MAX));
-    f.set_reprise_possible(v.envoi_coupe.is_some());
+    let coupe = v.envois.iter().position(|e| !e.termine).and_then(|i| i32::try_from(i).ok());
+    f.set_premier_coupe(coupe.unwrap_or(-1));
     if usize::try_from(f.get_contact_choisi()).map_or(true, |i| i >= v.verifies.len()) {
         f.set_contact_choisi(if v.verifies.is_empty() { -1 } else { 0 });
     }
@@ -828,6 +891,7 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
     f.set_recus_nouveaux(i32::try_from(nouveaux).unwrap_or(i32::MAX));
     f.set_recus_illisibles(i32::try_from(v.recus_illisibles).unwrap_or(i32::MAX));
     f.set_refus(modele(v.refus.iter().map(ligne_refus).collect()));
+    f.set_attentes(modele(v.attentes.iter().map(ligne_refus).collect()));
     f.set_dossier_recus(v.dossier_recus.display().to_string().into());
     let documents: slint::SharedString =
         v.dossier_recus.parent().unwrap_or(&v.dossier_recus).display().to_string().into();
@@ -843,8 +907,10 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
     f.set_protection(protection_en_clair(v.cles_protegees).into());
     f.set_cles_protegees(v.cles_protegees);
     f.set_kit_sur_le_poste(v.kit_sur_le_poste.as_ref().map(|k| k.display().to_string()).unwrap_or_default().into());
+    f.set_kit_verifie(v.kit_verifie_le.map(date).unwrap_or_default().into());
     f.set_accuses(modele(v.accuses.iter().map(ligne_accuse).collect()));
     f.set_cle_accuses_presente(v.cle_accuses);
+    f.set_accuses_illisibles(v.accuses_illisibles.as_str().into());
     f.set_contacts(modele(v.contacts.iter().map(ligne_contact).collect()));
 }
 
@@ -871,6 +937,16 @@ fn en_arriere_plan(
     dossier: PathBuf,
     action: impl FnOnce(&Path) -> Result<String, Erreur> + Send + 'static,
 ) {
+    en_arriere_plan_puis(f, dossier, action, |_| {});
+}
+
+/// Comme [`en_arriere_plan`], puis, si l'action a réussi, `ensuite` dans la fenêtre (fermer un champ).
+fn en_arriere_plan_puis(
+    f: &FenetrePlisur,
+    dossier: PathBuf,
+    action: impl FnOnce(&Path) -> Result<String, Erreur> + Send + 'static,
+    ensuite: impl FnOnce(&FenetrePlisur) + Send + 'static,
+) {
     f.set_en_cours(true);
     f.set_message("".into());
     f.set_avis_lent("".into());
@@ -881,6 +957,9 @@ fn en_arriere_plan(
         let v = vue(&dossier);
         let _ = faible.upgrade_in_event_loop(move |f| {
             f.set_en_cours(false);
+            if r.is_ok() {
+                ensuite(&f);
+            }
             dire(&f, r);
             if let Ok(v) = v {
                 montrer(&f, &v);
@@ -889,7 +968,7 @@ fn en_arriere_plan(
     });
 }
 
-/// Le suivi d'un envoi à l'écran : la barre d'avancement, et l'avis « connexion lente » dès qu'il apparaît (#53).
+/// Le suivi d'un envoi à l'écran : la barre d'avancement, et l'avis « connexion lente » dès qu'il apparaît.
 fn suivi_fenetre(f: &FenetrePlisur) -> impl FnMut(&Avancement) + Send + 'static {
     let faible = f.as_weak();
     move |a: &Avancement| {
@@ -918,9 +997,9 @@ fn dossier_de(chemin: &Path) -> slint::SharedString {
 }
 
 /// Un fichier glissé sur la fenêtre : sur l'onglet Contacts, une carte à ajouter ; sur Clé et récupération, la copie du
-/// kit à vérifier ; sur Reçus (champ de copie ouvert) et Accusés (champ d'export ouvert), le dossier où écrire (celui du
-/// fichier si c'est un fichier) ; ailleurs, le fichier à envoyer (l'onglet Envoyer s'affiche). Rien n'est lu ni envoyé
-/// tant que l'utilisateur n'a pas cliqué.
+/// kit à vérifier ; sur Reçus (champ de copie ouvert) et Accusés (champ d'export ouvert), le dossier où écrire (celui
+/// du fichier si c'est un fichier) ; ailleurs, le fichier à envoyer (l'onglet Envoyer s'affiche). Rien n'est lu ni
+/// envoyé tant que l'utilisateur n'a pas cliqué.
 pub fn fichier_depose(f: &FenetrePlisur, chemin: &Path) {
     let texte: slint::SharedString = chemin.display().to_string().into();
     match f.get_onglet() {
@@ -964,11 +1043,9 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     f.on_creer_identite(move || {
         let Some(f) = faible.upgrade() else { return };
         let r = Identite::creer(&d, f.get_nom_nouvelle_identite().trim()).map(|_| {
-            format!(
-                "Identité créée. Imprimez maintenant votre kit de récupération ({}), rangez-le à part, puis effacez ce \
-                 fichier : c'est le seul moyen de rouvrir vos fichiers si ce poste est perdu.",
-                d.join(plisur_client::kit::FICHIER).display()
-            )
+            "Identité créée. Enregistrez maintenant une copie de votre kit de récupération sur une clé USB, onglet \
+             Clé et récupération : c'est le seul moyen de rouvrir vos fichiers si ce poste est perdu."
+                .to_owned()
         });
         sur_le_poste(&f, &d, r);
     });
@@ -990,12 +1067,18 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
-    f.on_reprendre(move || {
+    f.on_reprendre(move |id, compte| {
         let Some(f) = faible.upgrade() else { return };
-        let Some(id) = vue(&d).ok().and_then(|v| v.envoi_coupe) else { return };
-        let compte = f.get_compte_destinataire().trim().to_owned();
+        let compte = compte.trim().to_owned();
         let mut suivi = suivi_fenetre(&f);
         en_arriere_plan(&f, d.clone(), move |d| reprendre_suivi(d, &id, &compte, &mut suivi));
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_abandonner(move |id| {
+        let Some(f) = faible.upgrade() else { return };
+        let r = abandonner(&d, &id);
+        sur_le_poste(&f, &d, r);
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
@@ -1006,14 +1089,11 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
-    f.on_ecarter_refus(move |i| {
+    f.on_ecarter_refus(move |fichier| {
         let Some(f) = faible.upgrade() else { return };
-        // Désigné par son premier fichier, pas par sa place : une relève entre-temps ne fait pas écarter un autre refus.
-        let fichier = vue(&d).ok().and_then(|v| {
-            usize::try_from(i).ok().and_then(|i| v.refus.get(i)).and_then(|r| r.fichiers.first().cloned())
-        });
-        let r = fichier
-            .map_or_else(|| Err(Erreur::new("ce refus n'est plus là : relevez à nouveau")), |n| ecarter_refus(&d, &n));
+        // Désigné par son premier fichier, pas par sa place : une relève entre-temps ne fait pas écarter un autre
+        // refus.
+        let r = ecarter_refus(&d, &fichier);
         sur_le_poste(&f, &d, r);
     });
     let d = dossier.to_path_buf();
@@ -1049,7 +1129,7 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
             f.set_numero_saisi("".into());
         }
         sur_le_poste(&f, &d, r);
-        // Le champ et le bouton disparaissent : le focus revient au contact, pas à la fenêtre (#47).
+        // Le champ et le bouton disparaissent : le focus revient au contact, pas à la fenêtre.
         f.set_focus_contact_voulu(reussi);
     });
     let d = dossier.to_path_buf();
@@ -1065,7 +1145,7 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
         }
         sur_le_poste(&f, &d, r);
         if reussi {
-            // Le nouveau contact est choisi et prend le focus : le lecteur d'écran dit qui vient d'arriver (#47).
+            // Le nouveau contact est choisi et prend le focus : le lecteur d'écran dit qui vient d'arriver.
             if let Some(i) = vue(&d).ok().and_then(|v| v.contacts.iter().position(|c| !avant.contains(&c.nom))) {
                 let i = i32::try_from(i).unwrap_or(i32::MAX);
                 f.set_contact_detail(i);
@@ -1117,38 +1197,28 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     f.on_enregistrer_recu(move || {
         let Some(f) = faible.upgrade() else { return };
         let Some(r) = vue(&d).ok().and_then(|v| recu_a_la_ligne(&v, f.get_recu_choisi()).cloned()) else { return };
-        let fait = enregistrer_copie(&r.chemin, Path::new(f.get_destination().trim())).and_then(|copie| {
-            plisur_client::historique::marquer_ouvert(&d, &r.envoi).map(|()| {
-                format!(
-                    "Copie enregistrée : {}. Elle porte, comme l'original, la marque « venu d'Internet » sous Windows.",
-                    copie.display()
-                )
-            })
-        });
-        if fait.is_ok() {
-            f.set_enregistrement_ouvert(false);
-        }
-        sur_le_poste(&f, &d, fait);
+        let vers = PathBuf::from(f.get_destination().trim());
+        // Plusieurs Gio vers une clé USB prennent des minutes : jamais dans la fenêtre.
+        en_arriere_plan_puis(
+            &f,
+            d.clone(),
+            move |d| enregistrer_recu(d, &r, &vers),
+            |f| f.set_enregistrement_ouvert(false),
+        );
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
     f.on_exporter_accuses(move || {
         let Some(f) = faible.upgrade() else { return };
-        let r = exporter_accuses(&d, Path::new(f.get_export_vers().trim()));
-        if r.is_ok() {
-            f.set_export_ouvert(false);
-        }
-        sur_le_poste(&f, &d, r);
+        let vers = PathBuf::from(f.get_export_vers().trim());
+        en_arriere_plan_puis(&f, d.clone(), move |d| exporter_accuses(d, &vers), |f| f.set_export_ouvert(false));
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
     f.on_ranger_accuses(move || {
         let Some(f) = faible.upgrade() else { return };
-        let r = ranger_accuses(&d, f.get_jours_rangement().as_str());
-        if r.is_ok() {
-            f.set_rangement_ouvert(false);
-        }
-        sur_le_poste(&f, &d, r);
+        let jours = f.get_jours_rangement();
+        en_arriere_plan_puis(&f, d.clone(), move |d| ranger_accuses(d, &jours), |f| f.set_rangement_ouvert(false));
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
@@ -1159,13 +1229,24 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
-    f.on_afficher_kit(move || {
+    f.on_enregistrer_kit(move || {
         let Some(f) = faible.upgrade() else { return };
-        let kit = d.join(plisur_client::kit::FICHIER);
-        let r = ouvrir_avec_le_systeme(&kit, true).map(|()| {
-            "Le kit est montré dans son dossier : imprimez-le ou recopiez-le, vérifiez la copie, puis effacez le fichier."
-                .to_owned()
+        let r = plisur_client::kit::enregistrer_copie(&d, Path::new(f.get_kit_vers().trim())).map(|c| {
+            f.set_kit_a_verifier(c.display().to_string().into());
+            format!(
+                "Copie du kit : {}. Elle est en clair : qui la lit peut ouvrir vos fichiers. Imprimez-la ou rangez-la \
+                 loin de ce poste, puis vérifiez-la.",
+                c.display()
+            )
         });
+        sur_le_poste(&f, &d, r);
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_effacer_kit(move || {
+        let Some(f) = faible.upgrade() else { return };
+        let r = plisur_client::kit::effacer(&d)
+            .map(|()| "Kit effacé de ce poste. Gardez votre copie vérifiée : il ne se refait pas.".to_owned());
         sur_le_poste(&f, &d, r);
     });
 }
@@ -1216,6 +1297,7 @@ mod tests {
             envoi: "e".into(),
             mode_a: true,
             classique: true,
+            envoye_le: None,
         };
         let l = ligne_recu(&r, &BTreeSet::new());
         assert!(l.classique && l.sans_signature && l.nouveau && l.ouvrable);
@@ -1223,6 +1305,10 @@ mod tests {
         assert!(l.avertissement.ends_with("client à jour."));
         let l = ligne_recu(&Recu { classique: false, ..r.clone() }, &BTreeSet::from(["e".to_owned()]));
         assert!(!l.classique && l.avertissement.is_empty() && !l.nouveau);
+        assert!(l.envoye.is_empty() && l.ancien.is_empty(), "un reçu d'avant ne dit pas quand il a été envoyé");
+        let vieux = Recu { envoye_le: Some(1_760_000_000), le: 1_770_000_000, ..r.clone() };
+        let l = ligne_recu(&vieux, &BTreeSet::new());
+        assert!(!l.envoye.is_empty() && l.ancien.starts_with("Envoyé 115 jours avant"), "{}", l.ancien);
         let l = ligne_recu(&Recu { chemin: PathBuf::from("facture.PDF.Exe"), ..r }, &BTreeSet::new());
         assert!(!l.ouvrable, "un programme ne s'ouvre pas d'un clic");
         let a = ligne_accuse(&AccuseVu { classique: true, ..AccuseVu::default() });

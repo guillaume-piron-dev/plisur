@@ -119,7 +119,7 @@ pub fn ligne_historique(ligne: &str) {
 }
 
 /// L'historique entier : chaque ligne non vide est un reçu ou une illisible, et les reçus réécrits se relisent tous ;
-/// de même pour le fichier des reçus ouverts et pour celui des refus (#61), lus sur le même texte.
+/// de même pour le fichier des reçus ouverts et pour celui des refus, lus sur le même texte.
 pub fn historique(texte: &str) {
     let h = historique::depuis_texte(texte);
     let lignes = texte.lines().filter(|l| !l.is_empty()).count();
@@ -131,7 +131,7 @@ pub fn historique(texte: &str) {
     if relu.illisibles != 0 || relu.recus != h.recus {
         panic!("historique réécrit relu autrement");
     }
-    // Le même texte lu comme `recus_ouverts.txt` (état « Nouveau / Ouvert » de l'écran Reçus, #13).
+    // Le même texte lu comme `recus_ouverts.txt` (état « Nouveau / Ouvert » de l'écran Reçus).
     let (ouverts, illisibles) = historique::ouverts_depuis_texte(texte);
     if ouverts.len().saturating_add(illisibles) != lignes {
         panic!("ligne des reçus ouverts perdue");
@@ -140,7 +140,7 @@ pub fn historique(texte: &str) {
     if historique::ouverts_depuis_texte(&refait) != (ouverts, 0) {
         panic!("reçus ouverts réécrits relus autrement");
     }
-    // Le même texte lu comme `refus_recus.txt` (refus à mettre de côté, #61).
+    // Le même texte lu comme `refus_recus.txt` (refus à mettre de côté).
     let notes = crate::ecart::refus_depuis_texte(texte);
     if crate::ecart::refus_depuis_texte(&crate::ecart::texte_des_notes(&notes)) != notes {
         panic!("refus notés réécrits relus autrement");
@@ -193,6 +193,7 @@ pub fn mcp(octets: &[u8]) {
                 contact: contact.into(),
                 empreinte: "0".into(),
                 compte: compte.into(),
+                compte_nouveau: false,
                 nom: fichier.into(),
                 taille: 0,
                 sha256: String::new(),

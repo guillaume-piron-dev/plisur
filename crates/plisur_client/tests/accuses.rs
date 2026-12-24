@@ -8,7 +8,7 @@
 )]
 
 use plisur_client::accuses::{
-    DOSSIER, EXPORT_ACCUSES, EXPORT_RELEVE, FICHIER_DEPOTS, FICHIER_RANGES, Rangement, ajouter_cle, exporter,
+    DOSSIER, EXPORT_ACCUSES, EXPORT_RELEVE, FICHIER_DEPOTS, FICHIER_RANGES, Rangement, Remise, ajouter_cle, exporter,
     noter_depot, ranger, releve, verifier_export,
 };
 use plisur_facteur::accuse::Accuse;
@@ -171,6 +171,13 @@ fn export_des_accuses_verifiable_par_un_tiers_et_retouche_refusee() {
     let e2 = exporter(&d, &vers, &noms, 1_798_000_000).unwrap();
     assert_eq!(e2.dossier, vers.join("accuses_plisur_20261223_0426 (2)"));
 
+    // Le nom du fichier n'est dans aucun accusé : le compte rendu et la notice disent qu'il n'est pas prouvé (relecture
+    // du 24/12, point 10). Un accusé cité deux fois, sous deux noms, est refusé.
+    let notice = std::fs::read_to_string(e.dossier.join("lisez_moi.txt")).unwrap();
+    assert!(m.contains("les accusés ne les prouvent pas") && notice.contains("ne les prouvent pas"), "{m}{notice}");
+    std::fs::write(e.dossier.join(EXPORT_RELEVE), format!("{r}{}\n", lignes[1].replace("bilan", "autre"))).unwrap();
+    assert!(verifier_export(&e.dossier).unwrap_err().to_string().contains("déjà cité"));
+
     // Retouches : une heure changée dans le relevé, puis un accusé lui-même.
     std::fs::write(e.dossier.join(EXPORT_RELEVE), r.replace("04:26:40Z;1;", "05:26:40Z;1;")).unwrap();
     let f = verifier_export(&e.dossier).unwrap_err().to_string();
@@ -185,4 +192,163 @@ fn export_des_accuses_verifiable_par_un_tiers_et_retouche_refusee() {
     let autre = Cle::depuis_graines(&[11; 32], Some(&[12; 32])).unwrap();
     std::fs::write(e.dossier.join("cles_accuses.txt"), format!("{}\n", autre.publique().texte())).unwrap();
     assert!(verifier_export(&e.dossier).is_err());
+}
+
+/// Un envoi coupé après quelques morceaux, tous remis : ses accusés ne prouvent pas la remise du fichier, et `ranger`
+/// ne retire rien de ce qu'il faut pour le reprendre (relecture du 24/12, point 1).
+#[test]
+fn envoi_coupe_jamais_dit_remis_ni_range() {
+    const MAINTENANT: u64 = 1_830_000_000;
+    let t = tempfile::tempdir().unwrap();
+    let d = t.path();
+    let facteur = Cle::depuis_graines(&[9; 32], Some(&[10; 32])).unwrap();
+    ajouter_cle(d, &facteur.publique().texte()).unwrap();
+    let id = format!("{:032x}", 7);
+    let dossier = d.join(DOSSIER);
+    std::fs::create_dir_all(&dossier).unwrap();
+    let remettre = |n: u8, nom: &str| {
+        let sha = format!("{n:064x}");
+        noter_depot(d, &format!("{id}.{nom}"), &sha).unwrap();
+        std::fs::write(dossier.join(format!("{n}.accuse")), accuse(n, &sha, false).signer(&facteur).unwrap()).unwrap();
+    };
+    // L'état tel que le client l'écrit : deux morceaux partis sur trois, pas de « termine ».
+    let etat = format!(
+        "plisur-envoi-etat v1\nenvoi: {id}\npour: Bob\npour_empreinte: {}\nsource: /tmp/contrat.pdf\nnom: \
+         contrat.pdf\ntaille: 3\ntaille_morceau: 1\ncree_le: 1\nenvoye: 1 {}\nenvoye: 2 {}\n",
+        "a".repeat(64),
+        "b".repeat(64),
+        "c".repeat(64)
+    );
+    std::fs::create_dir_all(d.join("envois")).unwrap();
+    let fichier_etat = d.join("envois").join(format!("{id}.txt"));
+    std::fs::write(&fichier_etat, &etat).unwrap();
+    remettre(1, "000001.morceau");
+    remettre(2, "000002.morceau");
+    let r = releve(d).unwrap();
+    assert_eq!((r.envois[&id].remis, r.envois[&id].deposes), (2, 2));
+    assert_eq!(r.envois[&id].remise(), Remise::Coupe);
+    assert_eq!(ranger(d, 0, MAINTENANT).unwrap(), Rangement::default(), "un envoi coupé ne se range pas");
+    assert!(plisur_client::envoi::Envoi::reprendre(d, &id).is_ok(), "il se reprend toujours");
+    // Le reste part, mais l'état dit encore « pas terminé » (coupure juste après le manifeste) : remis, pas rangé.
+    remettre(3, "000003.morceau");
+    assert_eq!(releve(d).unwrap().envois[&id].remise(), Remise::Coupe);
+    remettre(4, "manifeste");
+    assert_eq!(releve(d).unwrap().envois[&id].remise(), Remise::Complete);
+    assert_eq!(ranger(d, 0, MAINTENANT).unwrap(), Rangement::default());
+    // Terminé : il se range.
+    std::fs::write(&fichier_etat, format!("{etat}termine: oui\n")).unwrap();
+    assert_eq!(ranger(d, 0, MAINTENANT).unwrap().envois, [id]);
+}
+
+/// Des milliers de dépôts : le relevé, le rangement et l'export lisent toujours `depots.txt` (relecture du 24/12, point
+/// 2 : au-delà de 64 Kio, soit 579 dépôts, tout s'arrêtait).
+/// Une clé retirée du serveur ne signe plus rien de nouveau (relecture du 23/12, B7).
+#[test]
+fn ancienne_cle_du_facteur_bornee_a_son_dernier_maillon() {
+    let t = tempfile::tempdir().unwrap();
+    let d = t.path();
+    let vieille = Cle::depuis_graines(&[9; 32], Some(&[10; 32])).unwrap();
+    let texte = vieille.publique().texte();
+    std::fs::create_dir_all(d.join(DOSSIER)).unwrap();
+    for n in [2u8, 5] {
+        let sha = n.to_string().repeat(64);
+        noter_depot(d, &format!("e{n}.manifeste"), &sha).unwrap();
+        let a = accuse(n, &sha, false).signer(&vieille).unwrap();
+        std::fs::write(d.join(DOSSIER).join(format!("{n}.accuse")), a).unwrap();
+    }
+    ajouter_cle(d, &texte).unwrap();
+    assert_eq!(releve(d).unwrap().refuses, [], "clé en service");
+    // L'export d'avant la rotation, puis le fichier de l'ancienne clé donné par l'administrateur : dernier maillon, 3.
+    let (cle, deja) = ajouter_cle(d, &format!("{texte}\nretiree_apres_maillon: 3\nretiree_le: 1798000000\n")).unwrap();
+    assert_eq!((cle.dernier_maillon, deja), (Some(3), false));
+    let r = releve(d).unwrap();
+    assert_eq!((r.envois["e2"].remise(), r.envois["e5"].remise()), (Remise::Complete, Remise::EnAttente));
+    assert!(r.refuses.len() == 1 && r.refuses[0].1.contains("clé retirée après le maillon 3"), "{:?}", r.refuses);
+    // La clé seule, redonnée, ne lève pas la limite ; une seule ligne au fichier.
+    assert_eq!(ajouter_cle(d, &texte).unwrap(), (cle, true));
+    assert_eq!(std::fs::read_to_string(d.join("cles_accuses.txt")).unwrap(), format!("{texte} 3\n"));
+    assert!(ajouter_cle(d, &format!("{texte}\nautre: 1\n")).is_err() && ajouter_cle(d, "").is_err());
+    // L'export porte la limite : un tiers la vérifie aussi.
+    let e = exporter(d, t.path(), &std::collections::BTreeMap::new(), 1_830_000_000).unwrap();
+    assert_eq!(e.accuses, 1);
+    verifier_export(&e.dossier).unwrap();
+    std::fs::write(e.dossier.join("cles_accuses.txt"), format!("{texte} 1\n")).unwrap();
+    assert!(verifier_export(&e.dossier).unwrap_err().to_string().contains("clé retirée"));
+}
+
+/// Un accusé au nom d'un autre compte que celui choisi ne prouve pas la remise (relecture du 23/12, B5).
+#[test]
+fn accuse_d_un_autre_compte_ne_prouve_pas_la_remise() {
+    let t = tempfile::tempdir().unwrap();
+    let d = t.path();
+    let facteur = Cle::depuis_graines(&[9; 32], Some(&[10; 32])).unwrap();
+    ajouter_cle(d, &facteur.publique().texte()).unwrap();
+    std::fs::create_dir_all(d.join(DOSSIER)).unwrap();
+    std::fs::create_dir_all(d.join("envois")).unwrap();
+    for (n, envoi, compte) in [(1u8, "a1", "cabinet"), (2, "a2", "notaire")] {
+        let sha = n.to_string().repeat(64);
+        noter_depot(d, &format!("{envoi}.manifeste"), &sha).unwrap();
+        std::fs::write(d.join(DOSSIER).join(format!("{n}.accuse")), accuse(n, &sha, false).signer(&facteur).unwrap())
+            .unwrap();
+        let etat = format!(
+            "plisur-envoi-etat v1\nenvoi: {envoi}\npour: Bob\npour_empreinte: {}\nsource: /x\nnom: x\ntaille: 0\n\
+             taille_morceau: 8\ncree_le: 1\ncompte: {compte}\ntermine: oui\n",
+            "0".repeat(64)
+        );
+        std::fs::write(d.join("envois").join(format!("{envoi}.txt")), etat).unwrap();
+    }
+    let r = releve(d).unwrap();
+    assert_eq!(r.envois["a1"].remise(), Remise::Complete);
+    assert_eq!((r.envois["a2"].remise(), r.envois["a2"].destinataire.as_str()), (Remise::AutreCompte, "cabinet"));
+    assert_eq!(ranger(d, 0, 1_830_000_000).unwrap().envois, ["a1"], "un envoi remis ailleurs n'est pas rangé");
+}
+
+#[test]
+fn accuses_lus_apres_des_milliers_de_depots() {
+    let t = tempfile::tempdir().unwrap();
+    let d = t.path();
+    let facteur = Cle::depuis_graines(&[9; 32], Some(&[10; 32])).unwrap();
+    ajouter_cle(d, &facteur.publique().texte()).unwrap();
+    let lignes: String = (0..5000u32).map(|i| format!("{i:032x}.manifeste {i:064x}\n")).collect();
+    std::fs::write(d.join(FICHIER_DEPOTS), lignes).unwrap();
+    std::fs::create_dir_all(d.join(DOSSIER)).unwrap();
+    let a = accuse(1, &format!("{:064x}", 4999), false).signer(&facteur).unwrap();
+    std::fs::write(d.join(DOSSIER).join("1.accuse"), a).unwrap();
+    let r = releve(d).unwrap();
+    assert_eq!(r.envois.len(), 5000);
+    assert_eq!(r.envois[&format!("{:032x}", 4999)].remise(), Remise::Complete);
+    assert_eq!(exporter(d, d, &std::collections::BTreeMap::new(), 1_798_000_000).unwrap().accuses, 1);
+    assert_eq!(ranger(d, 0, 1_830_000_000).unwrap().envois, [format!("{:032x}", 4999)]);
+    assert_eq!(std::fs::read_to_string(d.join(FICHIER_DEPOTS)).unwrap().lines().count(), 4999);
+}
+
+/// Un accusé déjà vérifié ne l'est pas de nouveau tant que ni lui ni les clés ne changent ; retouché, ou sans sa clé,
+/// il est refusé (relecture du 24/12, point 12).
+#[test]
+fn releve_repete_rapide_et_toujours_juste() {
+    let t = tempfile::tempdir().unwrap();
+    let d = t.path();
+    let facteur = Cle::depuis_graines(&[21; 32], Some(&[22; 32])).unwrap();
+    ajouter_cle(d, &facteur.publique().texte()).unwrap();
+    std::fs::create_dir_all(d.join(DOSSIER)).unwrap();
+    for n in 1..=200u8 {
+        let a = accuse(n, &format!("{n:064x}"), false).signer(&facteur).unwrap();
+        std::fs::write(d.join(DOSSIER).join(format!("{n:03}.accuse")), a).unwrap();
+    }
+    let mesurer = || {
+        let debut = std::time::Instant::now();
+        let r = releve(d).unwrap();
+        (r.autres.len(), r.refuses.len(), debut.elapsed())
+    };
+    let premier = mesurer();
+    let second = (0..5).map(|_| mesurer()).min_by_key(|m| m.2).unwrap();
+    assert_eq!((premier.0, second.0), (200, 200));
+    assert!(second.2 < premier.2 / 2, "première lecture {:?}, seconde {:?}", premier.2, second.2);
+    let f = d.join(DOSSIER).join("001.accuse");
+    let texte = std::fs::read_to_string(&f).unwrap();
+    std::fs::write(&f, texte.replace("destinataire: cabinet", "destinataire: autre")).unwrap();
+    assert_eq!((mesurer().0, mesurer().1), (199, 1));
+    let autre = Cle::depuis_graines(&[23; 32], Some(&[24; 32])).unwrap();
+    std::fs::write(d.join("cles_accuses.txt"), format!("{}\n", autre.publique().texte())).unwrap();
+    assert_eq!(mesurer().1, 200, "les accusés d'une clé qu'on ne connaît plus ne sont plus crus");
 }

@@ -336,7 +336,9 @@ ML-DSA-65).
 - **Vérifier un accusé** qu'on vous présente : `plisur-admin accuse verifier <fichier>`.
 - **La changer** (chaque année, ou au moindre doute) : `sudo plisur-admin facteur rotation`. Les anciennes parties
   publiques sont gardées dans `/etc/plisur/facteur/anciennes/` : les accusés déjà rendus restent vérifiables. Donnez
-  la nouvelle partie publique aux utilisateurs du client. [banc du facteur : rotation, accusé d'avant vérifié]
+  la nouvelle partie publique aux utilisateurs du client, avec le fichier de l'ancienne
+  (`/etc/plisur/facteur/anciennes/`) : il dit le dernier maillon qu'elle a pu signer, et leur client
+  (`plisur serveur cle-accuses`, pour chaque fichier) refuse alors un accusé plus récent à son nom. [banc du facteur : rotation, accusé d'avant vérifié]
 
 ## 8. Surveiller
 

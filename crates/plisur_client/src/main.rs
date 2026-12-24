@@ -18,11 +18,14 @@
 //! plisur [--dossier <d>] contact verifier <nom> <numéro>
 //! plisur [--dossier <d>] envoyer <contact> <fichier> (--vers-serveur <compte> | --vers-dossier <d>)
 //! plisur [--dossier <d>] envois
-//! plisur [--dossier <d>] reprendre <envoi> (--vers-serveur <compte> | --vers-dossier <d>)
+//! plisur [--dossier <d>] reprendre <envoi> [--vers-serveur <compte> | --vers-dossier <d>]
+//! plisur [--dossier <d>] abandonner <envoi>
 //! plisur [--dossier <d>] recevoir --vers <d> [--garder] [--kit <fichier>]
 //! plisur [--dossier <d>] ecarter <ce qui est refusé>
 //! plisur [--dossier <d>] ouvrir --depuis <d> --vers <d> [--kit <fichier>]
 //! plisur [--dossier <d>] kit verifier <fichier>
+//! plisur [--dossier <d>] kit enregistrer <dossier ou fichier neuf>
+//! plisur [--dossier <d>] kit effacer
 //! plisur [--dossier <d>] diagnostic [--reseau]
 //! ```
 //!
@@ -36,7 +39,8 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use plisur_client::Erreur;
-use plisur_client::carnet::{Ajout, Carnet, Etat};
+use plisur_client::accuses::Remise;
+use plisur_client::carnet::{Carnet, Etat};
 use plisur_client::carte::Carte;
 use plisur_client::envoi::{Bilan, DepotDossier, Envoi};
 use plisur_client::identite::Identite;
@@ -72,17 +76,21 @@ const AIDE: &str = "usage :
                                                       dépose sur le serveur pour son compte (--vers-dossier <d> :
                                                       dans un dossier à la place)
   plisur [--dossier <d>] envois                       les envois pas encore terminés
-  plisur [--dossier <d>] reprendre <envoi> --vers-serveur <compte>
-                                                      reprend un envoi coupé, sans renvoyer ce qui est parti
-                                                      (ou --vers-dossier <d>)
+  plisur [--dossier <d>] reprendre <envoi> [--vers-serveur <compte>]
+                                                      reprend un envoi coupé, sans renvoyer ce qui est parti, vers le
+                                                      compte du début (ou --vers-dossier <d>)
+  plisur [--dossier <d>] abandonner <envoi>           oublie un envoi coupé qui ne se reprendra pas
   plisur [--dossier <d>] recevoir --vers <d> [--garder] [--kit <fichier>]
                                                       télécharge ce qui vous attend sur le serveur, l'ouvre, puis
                                                       l'efface sur le serveur (--garder : l'y laisse ; --kit :
                                                       rouvre aussi avec un kit de récupération, poste neuf)
-  plisur [--dossier <d>] ecarter <ce qui est refusé>  met de côté un envoi refusé à la dernière réception : ses
+  plisur [--dossier <d>] ecarter <ce qui est refusé>  met de côté un envoi refusé, ou en attente d'une suite qui ne
+                                                      viendra pas, à la dernière réception : ses
                                                       fichiers, toujours chiffrés, vont dans recus/ecartes/ et
                                                       ne reviennent plus (rien n'est détruit)
   plisur [--dossier <d>] kit verifier <fichier>       vérifie qu'un kit de récupération est bien le vôtre
+  plisur [--dossier <d>] kit enregistrer <dossier>    en écrit une copie lisible, à imprimer ou à ranger à part
+  plisur [--dossier <d>] kit effacer                  retire le kit de ce poste, une fois une copie vérifiée
   plisur [--dossier <d>] ouvrir --depuis <d> --vers <d>
                                                       vérifie et ouvre ce que vous avez reçu
   plisur [--dossier <d>] diagnostic [--reseau]        l'état du client sur ce poste, sans rien de secret, à lire
@@ -113,9 +121,9 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             let carte = i.carte()?;
             ecrire(&format!(
                 "Identité créée pour « {} » dans {}\nEmpreinte : {}\nVotre carte : plisur identite carte\n\nKIT DE \
-                 RÉCUPÉRATION : {}\nImprimez-le (ou recopiez-le à la main), rangez-le à part, loin de ce poste, puis \
-                 effacez ce fichier. C'est le seul moyen de rouvrir vos fichiers si ce poste est perdu. Vérifiez votre \
-                 copie : plisur kit verifier <fichier>\n",
+                 RÉCUPÉRATION : {}\nC'est le seul moyen de rouvrir vos fichiers si ce poste est perdu. Mettez-en une \
+                 copie sur une clé USB (plisur kit enregistrer <dossier>), imprimez-la ou recopiez-la, vérifiez-la \
+                 (plisur kit verifier <fichier>), rangez-la loin de ce poste, puis retirez le kit d'ici : plisur kit effacer\n",
                 i.nom(),
                 dossier.display(),
                 carte.chiffres(),
@@ -123,12 +131,29 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             ))
         }
         ["kit", "verifier", fichier] => {
-            let kit = plisur_client::kit::Kit::lire(std::path::Path::new(fichier))?;
-            Identite::lire(&dossier)?.verifier_kit(&kit)?;
+            let (kit, copie) =
+                plisur_client::kit::verifier_copie(&dossier, std::path::Path::new(fichier), maintenant())?;
             ecrire(&format!(
-                "Kit valide : il appartient à « {} » et rouvrirait vos fichiers sur un poste neuf (option --kit).\n",
-                kit.nom()
+                "Kit valide : il appartient à « {} » et rouvrirait vos fichiers sur un poste neuf (option --kit).\n{}",
+                kit.nom(),
+                if copie {
+                    ""
+                } else {
+                    "C'est le fichier d'origine : vérifiez aussi la copie que vous gardez à part.\n"
+                }
             ))
+        }
+        ["kit", "enregistrer", vers] => {
+            let c = plisur_client::kit::enregistrer_copie(&dossier, std::path::Path::new(vers))?;
+            ecrire(&format!(
+                "Copie du kit : {}\nElle est EN CLAIR : qui la lit peut ouvrir vos fichiers. Imprimez-la ou rangez-la \
+                 loin de ce poste, et vérifiez-la : plisur kit verifier <fichier>\n",
+                c.display()
+            ))
+        }
+        ["kit", "effacer"] => {
+            plisur_client::kit::effacer(&dossier)?;
+            ecrire("Kit effacé de ce poste. Gardez votre copie vérifiée : il ne se refait pas.\n")
         }
         ["identite", "carte"] => ecrire(&Identite::lire(&dossier)?.carte()?.texte()),
         ["diagnostic", options @ ..] if options.iter().all(|o| *o == "--reseau") => {
@@ -156,19 +181,24 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             let texte = plisur_client::dossier::lire(std::path::Path::new(fichier))?;
             let (cle, deja) = plisur_client::accuses::ajouter_cle(&dossier, &texte)?;
             ecrire(&format!(
-                "Clé du facteur {} : {}\nComparez cet identifiant, de vive voix, avec celui que l'administrateur lit sur le \
-                 serveur (sudo plisur-admin facteur preparer, ligne « identifiant »).\n",
+                "Clé du facteur {} : {}\nComparez cet identifiant, de vive voix, avec celui que l'administrateur lit \
+                 sur le serveur (sudo plisur-admin facteur preparer, ligne « identifiant »).\n",
                 if deja { "déjà connue" } else { "ajoutée" },
-                cle.identifiant()
-            ))
+                cle.publique.identifiant()
+            ))?;
+            match cle.dernier_maillon {
+                None => Ok(()),
+                Some(m) => ecrire(&format!(
+                    "Clé retirée du serveur : un accusé à son nom au-delà du maillon {m} du journal est refusé.\n"
+                )),
+            }
         }
         ["accuses", "exporter", vers] => {
-            let noms: std::collections::BTreeMap<String, String> =
-                Envoi::resumes(&dossier).0.into_iter().map(|e| (e.id, e.nom)).collect();
+            let noms = Envoi::noms(&dossier);
             let e = plisur_client::accuses::exporter(&dossier, std::path::Path::new(vers), &noms, maintenant())?;
             ecrire(&format!(
-                "{} accusé(s) de {} envoi(s) exporté(s) dans {}\nÀ vérifier par qui le reçoit : plisur accuses verifier \
-                 <dossier>\n",
+                "{} accusé(s) de {} envoi(s) exporté(s) dans {}\nÀ vérifier par qui le reçoit : plisur accuses \
+                 verifier <dossier>\n",
                 e.accuses,
                 e.envois,
                 e.dossier.display()
@@ -179,9 +209,9 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
         }
         ["accuses", "ranger", jours] => {
             let jours: u32 = jours.parse().map_err(|_| Erreur::new("nombre de jours attendu"))?;
+            // Avant de ranger : l'état d'un envoi rangé, et son nom avec lui, part du poste.
+            let envois = Envoi::noms(&dossier);
             let r = plisur_client::accuses::ranger(&dossier, jours, maintenant())?;
-            let envois: std::collections::BTreeMap<String, String> =
-                Envoi::tous(&dossier)?.into_iter().map(|(id, _, nom)| (id, nom)).collect();
             let mut t = String::new();
             for id in &r.envois {
                 let nom = envois.get(id).map(String::as_str).unwrap_or("?");
@@ -203,23 +233,31 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             let r = plisur_client::accuses::relever(&mut connexion, &dossier);
             connexion.fermer();
             let r = r?;
-            let envois: std::collections::BTreeMap<String, String> =
-                Envoi::tous(&dossier)?.into_iter().map(|(id, _, nom)| (id, nom)).collect();
+            let envois = Envoi::noms(&dossier);
             let mut t = format!("{} accusé(s) téléchargé(s)\n", r.telecharges);
             for (id, b) in &r.envois {
                 let nom = envois.get(id).map(String::as_str).unwrap_or("?");
-                if b.remis == b.deposes && b.deposes > 0 {
-                    t.push_str(&format!(
-                        "REMIS    envoi {id} ({nom}) : {} dépôt(s) sur {} remis à {}, accusés signés vérifiés (maillon {} \
-                         du journal)\n",
+                match b.remise() {
+                    Remise::Complete => t.push_str(&format!(
+                        "REMIS    envoi {id} ({nom}) : {} dépôt(s) sur {} remis à {}, accusés signés vérifiés \
+                         (maillon {} du journal)\n",
                         b.remis, b.deposes, b.destinataire, b.maillon
-                    ));
-                } else {
-                    t.push_str(&format!(
-                        "ATTENTE  envoi {id} ({nom}) : {} dépôt(s) sur {} remis ; le facteur n'est pas encore passé, ou le \
-                         destinataire ne reçoit plus (demandez à l'administrateur)\n",
+                    )),
+                    Remise::Coupe => t.push_str(&format!(
+                        "COUPÉ    envoi {id} ({nom}) : {} dépôt(s) sur {} remis, mais le manifeste n'est pas parti : \
+                         le destinataire ne peut pas encore l'ouvrir (plisur reprendre {id} …)\n",
                         b.remis, b.deposes
-                    ));
+                    )),
+                    Remise::AutreCompte => t.push_str(&format!(
+                        "AILLEURS envoi {id} ({nom}) : l'accusé est au nom du compte {}, pas de celui que vous aviez \
+                         choisi ; la remise n'est pas prouvée (demandez à l'administrateur)\n",
+                        b.destinataire
+                    )),
+                    Remise::EnAttente => t.push_str(&format!(
+                        "ATTENTE  envoi {id} ({nom}) : {} dépôt(s) sur {} remis ; le facteur n'est pas encore passé, \
+                         ou le destinataire ne reçoit plus (demandez à l'administrateur)\n",
+                        b.remis, b.deposes
+                    )),
                 }
                 if b.classique {
                     t.push_str(&format!(
@@ -270,19 +308,8 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             let texte = plisur_client::dossier::lire(std::path::Path::new(fichier))?;
             let carte = Carte::depuis_texte(&texte)?;
             let nom = carte.nom.clone();
-            match Carnet::ouvrir(&dossier)?.ajouter(carte)? {
-                Ajout::Nouveau => ecrire(&format!(
-                    "Contact « {nom} » ajouté, pas encore vérifié : comparez le numéro de sécurité avec lui \
-                     (plisur contact numero \"{nom}\").\n"
-                )),
-                Ajout::Inchange => {
-                    ecrire(&format!("Contact « {nom} » déjà connu avec cette carte : rien de changé.\n"))
-                }
-                Ajout::CleChangee => ecrire(&format!(
-                    "ATTENTION : la clé de « {nom} » a changé. Envoi bloqué jusqu'à une nouvelle vérification : \
-                     appelez-le pour savoir pourquoi, puis comparez le nouveau numéro.\n"
-                )),
-            }
+            let r = Carnet::ouvrir(&dossier)?.ajouter(carte)?;
+            ecrire(&format!("{}\n", r.message(&nom)))
         }
         ["contact", "lister"] => {
             for c in Carnet::ouvrir(&dossier)?.lister()? {
@@ -321,9 +348,11 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             }
         }
         ["envoyer", contact, fichier, "--vers-serveur", compte] => {
+            plisur_client::ssh::verifier_compte(compte)?;
             let identite = Identite::lire(&dossier)?;
             let carnet = Carnet::ouvrir(&dossier)?;
             let mut envoi = Envoi::nouveau(&dossier, &carnet, contact, std::path::Path::new(fichier), maintenant())?;
+            envoi.vers_compte(compte)?;
             let id = envoi.id().to_owned();
             let reprise = || format!("Envoi {id} interrompu : plisur reprendre {id} --vers-serveur {compte}");
             let mut connexion =
@@ -338,13 +367,19 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
                 Err(e) => Err(Erreur::new(format!("{e}\n{}", reprise()))),
             }
         }
-        ["reprendre", id, "--vers-serveur", compte] => {
+        ["reprendre", id] | ["reprendre", id, "--vers-serveur", _] => {
             let identite = Identite::lire(&dossier)?;
             let carnet = Carnet::ouvrir(&dossier)?;
             let mut envoi = Envoi::reprendre(&dossier, id)?;
+            // Sans compte donné, celui du début de l'envoi ; donné, il doit être le même.
+            let compte = args.get(3).map(|c| (*c).to_owned()).or_else(|| envoi.compte().map(str::to_owned));
+            let compte = compte.ok_or_else(|| {
+                Erreur::new("compte du destinataire inconnu pour cet envoi : ajoutez --vers-serveur <compte>")
+            })?;
+            envoi.vers_compte(&compte)?;
             let mut connexion = connecter(&dossier, &identite)?;
             let mut suivi = suivi_console();
-            let r = DepotServeur::new(&mut connexion, compte)
+            let r = DepotServeur::new(&mut connexion, &compte)
                 .map(|d| d.noter_dans(&dossier))
                 .and_then(|mut d| envoi.poursuivre_suivi(&identite, &carnet, &mut d, &mut suivi));
             connexion.fermer();
@@ -373,6 +408,11 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
                 dossier.join(plisur_client::ssh::DOSSIER_BOITE).display()
             ))?;
             ecrire(&texte_ouverture(&r.ouverture))?;
+            if !r.ouverture.attentes.is_empty() {
+                ecrire(
+                    "Si la suite d'un envoi en attente ne doit plus venir : « plisur ecarter <envoi> » le met de côté.\n",
+                )?;
+            }
             if !r.ouverture.refuses.is_empty() {
                 ecrire(
                     "Un refus revient à chaque réception tant que ses fichiers sont là : « plisur ecarter <ce qui est \
@@ -383,7 +423,17 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             if !garder {
                 ecrire(&format!("{} fichier(s) effacé(s) sur le serveur après ouverture\n", r.effaces))?;
             }
-            verdict(&r.ouverture)
+            match r.reception.interrompue {
+                Some(e) => Err(Erreur::new(format!("réception interrompue, le reste viendra à la prochaine : {e}"))),
+                None => verdict(&r.ouverture),
+            }
+        }
+        ["abandonner", id] => {
+            let nom = Envoi::abandonner(&dossier, id)?;
+            ecrire(&format!(
+                "Envoi {id} ({nom}) abandonné : il ne se reprendra plus. Le fichier d'origine n'est pas touché ; ce \
+                 qui est déjà parti reste chiffré, illisible sans la suite.\n"
+            ))
         }
         ["ecarter", quoi @ ..] if !quoi.is_empty() => {
             let boite = dossier.join(plisur_client::ssh::DOSSIER_BOITE);
@@ -396,19 +446,22 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
             ))
         }
         ["envois"] => {
-            for (id, contact, nom) in Envoi::en_cours(&dossier)? {
+            let (envois, illisibles) = Envoi::en_cours(&dossier);
+            for (id, contact, nom) in envois {
                 ecrire(&format!("{id}  pour {contact}  {nom}\n"))?;
             }
-            Ok(())
+            if illisibles == 0 {
+                Ok(())
+            } else {
+                Err(Erreur::new(format!("{illisibles} état(s) d'envoi illisible(s) dans envois/, sauté(s)")))
+            }
         }
         ["reprendre", id, "--vers-dossier", vers] => {
             let identite = Identite::lire(&dossier)?;
             let carnet = Carnet::ouvrir(&dossier)?;
-            let b = Envoi::reprendre(&dossier, id)?.poursuivre(
-                &identite,
-                &carnet,
-                &mut DepotDossier::new(std::path::Path::new(vers))?,
-            )?;
+            let mut envoi = Envoi::reprendre(&dossier, id)?;
+            envoi.vers_dossier()?;
+            let b = envoi.poursuivre(&identite, &carnet, &mut DepotDossier::new(std::path::Path::new(vers))?)?;
             ecrire(&bilan(id, &b))
         }
         ["ouvrir", "--depuis", depuis, "--vers", vers, options @ ..] => {
@@ -426,7 +479,8 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
                 kit.as_ref(),
             )?;
             let mut texte = texte_ouverture(&r);
-            // Comme pour `recevoir` : l'écran Reçus montre aussi ce qui a été ouvert depuis un dossier (#46) ; un échec
+            texte.extend(r.avis.iter().map(|a| format!("AVIS     {a}\n")));
+            // Comme pour `recevoir` : l'écran Reçus montre aussi ce qui a été ouvert depuis un dossier ; un échec
             // de l'historique ne défait rien de ce qui est ouvert, il est dit.
             if let Err(e) = plisur_client::historique::noter_ouverture(&dossier, &r) {
                 texte.push_str(&format!("Historique des reçus pas mis à jour : {e}\n"));
@@ -482,7 +536,7 @@ fn bilan(id: &str, b: &Bilan) -> String {
     )
 }
 
-/// Suivi d'un envoi sur la ligne de commande : l'avis « connexion lente » (#53) s'écrit dès qu'il apparaît, une fois,
+/// Suivi d'un envoi sur la ligne de commande : l'avis « connexion lente » s'écrit dès qu'il apparaît, une fois,
 /// sur la sortie d'erreur, pendant que l'envoi continue.
 fn suivi_console() -> impl FnMut(&plisur_client::envoi::Avancement) {
     let mut dit = false;

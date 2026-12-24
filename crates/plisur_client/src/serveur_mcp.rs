@@ -1,4 +1,4 @@
-//! `plisur-mcp` : le serveur MCP du client Plisur (#43, doc 16 § 3), pour un agent IA qui doit envoyer ou recevoir
+//! `plisur-mcp` : le serveur MCP du client Plisur (doc 16 § 3), pour un agent IA qui doit envoyer ou recevoir
 //! des fichiers. L'application de l'agent le lance et lui parle sur l'entrée et la sortie standard :
 //!
 //! ```text
@@ -9,14 +9,14 @@
 //! dossier du client, une ligne par appel (heure, outil, arguments, issue). Rien n'est écrit sur la sortie standard
 //! hors du protocole ; les erreurs de lancement vont sur la sortie d'erreur.
 
-use std::collections::BTreeMap;
 use std::io::{Read as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use plisur_client::Erreur;
+use plisur_client::accuses::Remise;
 use plisur_client::carnet::{Carnet, Etat};
-use plisur_client::envoi::{Envoi, hex};
+use plisur_client::envoi::{ATTENTE, Envoi, hex};
 use plisur_client::identite::Identite;
 use plisur_client::mcp::{Actions, Preparation, Serveur};
 use plisur_client::nom::nom_de_fichier_valide;
@@ -34,8 +34,6 @@ Dossier : --dossier, sinon PLISUR_DOSSIER, sinon le dossier de données de votre
 
 /// Journal des actions de l'agent, dans le dossier du client.
 const JOURNAL: &str = "journal_agent.txt";
-/// Copies des fichiers en attente de confirmation, dans le dossier du client.
-const ATTENTE: &str = "mcp_attente";
 /// Fichiers listés au plus par `fichiers_a_envoyer`.
 const LISTE_MAX: usize = 500;
 
@@ -168,7 +166,9 @@ impl Actions for Poste {
         if !compte_valide(compte) {
             return Err(Erreur::new("« compte » invalide (minuscules, chiffres, - et _)"));
         }
-        let carte = Carnet::ouvrir(&self.dossier)?.pour_envoyer(contact)?.map_err(|r| Erreur::new(r.to_string()))?;
+        let carnet = Carnet::ouvrir(&self.dossier)?;
+        let carte = carnet.pour_envoyer(contact)?.map_err(|r| Erreur::new(r.to_string()))?;
+        let compte_nouveau = carnet.compte_propose(contact, compte)?;
         let source = self.envois.join(fichier);
         let m = std::fs::symlink_metadata(&source).map_err(|e| io(&source, &e))?;
         if !m.is_file() {
@@ -190,6 +190,7 @@ impl Actions for Poste {
                 contact: contact.to_owned(),
                 empreinte: carte.chiffres(),
                 compte: compte.to_owned(),
+                compte_nouveau,
                 nom: fichier.to_owned(),
                 taille,
                 sha256,
@@ -212,11 +213,15 @@ impl Actions for Poste {
                 return Err(e);
             }
         };
+        if let Err(e) = envoi.vers_compte(&p.compte) {
+            self.retirer(&p.copie);
+            return Err(e);
+        }
         let id = envoi.id().to_owned();
         let reprise = || {
             format!(
                 "Envoi {id} interrompu ; le fichier confirmé reste sur le poste. Pour le finir, vous (pas l'agent) : \
-                 plisur reprendre {id} --vers-serveur {}",
+                 plisur reprendre {id} --vers-serveur {} (ou plisur abandonner {id}, qui efface cette copie)",
                 p.compte
             )
         };
@@ -229,8 +234,8 @@ impl Actions for Poste {
             Ok(b) if b.termine => {
                 self.retirer(&p.copie);
                 Ok(format!(
-                    "Envoi {id} : « {} » ({} octets) envoyé à {}, chiffré pour lui seul ({} morceau(x), manifeste signé). \
-                     L'accusé de réception viendra quand il l'aura reçu (outil accuses).\n",
+                    "Envoi {id} : « {} » ({} octets) envoyé à {}, chiffré pour lui seul ({} morceau(x), manifeste \
+                     signé). L'accusé de réception viendra quand il l'aura reçu (outil accuses).\n",
                     p.nom, p.taille, p.contact, b.total
                 ))
             }
@@ -266,6 +271,9 @@ impl Actions for Poste {
         for a in &r.avis {
             t.push_str(&format!("AVIS     {a}\n"));
         }
+        if let Some(e) = &r.reception.interrompue {
+            t.push_str(&format!("INTERROMPUE : {e} ; le reste viendra à la prochaine réception\n"));
+        }
         Ok(t)
     }
 
@@ -275,18 +283,31 @@ impl Actions for Poste {
         let r = plisur_client::accuses::relever(&mut connexion, &self.dossier);
         connexion.fermer();
         let r = r?;
-        let envois: BTreeMap<String, String> =
-            Envoi::tous(&self.dossier)?.into_iter().map(|(id, _, nom)| (id, nom)).collect();
+        let envois = Envoi::noms(&self.dossier);
         let mut t = format!("{} accusé(s) téléchargé(s)\n", r.telecharges);
         for (id, b) in &r.envois {
             let nom = envois.get(id).map(String::as_str).unwrap_or("?");
-            if b.remis == b.deposes && b.deposes > 0 {
-                t.push_str(&format!(
+            match b.remise() {
+                Remise::Complete => t.push_str(&format!(
                     "REMIS    envoi {id} ({nom}) à {}, accusés signés vérifiés (maillon {} du journal)\n",
                     b.destinataire, b.maillon
-                ));
-            } else {
-                t.push_str(&format!("ATTENTE  envoi {id} ({nom}) : {} dépôt(s) sur {} remis\n", b.remis, b.deposes));
+                )),
+                Remise::Coupe => t.push_str(&format!(
+                    "COUPÉ    envoi {id} ({nom}) : {} dépôt(s) sur {} remis, mais l'envoi n'est pas complet : le \
+                     destinataire ne peut pas encore l'ouvrir\n",
+                    b.remis, b.deposes
+                )),
+                Remise::AutreCompte => t.push_str(&format!(
+                    "AILLEURS envoi {id} ({nom}) : l'accusé est au nom du compte {}, pas de celui choisi ; la remise \
+                     n'est pas prouvée\n",
+                    b.destinataire
+                )),
+                Remise::EnAttente => {
+                    t.push_str(&format!(
+                        "ATTENTE  envoi {id} ({nom}) : {} dépôt(s) sur {} remis\n",
+                        b.remis, b.deposes
+                    ));
+                }
             }
         }
         for (f, e) in &r.refuses {

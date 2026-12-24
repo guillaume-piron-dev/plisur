@@ -24,7 +24,7 @@ pub fn par_defaut() -> Option<PathBuf> {
 }
 
 /// Le dossier de données du compte (`%APPDATA%\Plisur`, `~/.local/share/plisur`…), sans tenir compte de
-/// `PLISUR_DOSSIER` : l'écran s'en sert pour savoir si on l'a lancé sur un autre dossier (#48).
+/// `PLISUR_DOSSIER` : l'écran s'en sert pour savoir si on l'a lancé sur un autre dossier.
 pub fn du_compte() -> Option<PathBuf> {
     if cfg!(windows) {
         return std::env::var_os("APPDATA").map(|d| PathBuf::from(d).join("Plisur"));
@@ -82,9 +82,34 @@ pub fn ecrire_prive(chemin: &Path, contenu: &[u8], nouveau: bool) -> Result<(), 
         options.mode(0o600);
     }
     let mut f = options.open(&temporaire).map_err(|e| erreur(&temporaire, &e))?;
-    f.write_all(contenu).and_then(|()| f.sync_all()).map_err(|e| erreur(&temporaire, &e))?;
+    let ecrit = f.write_all(contenu).and_then(|()| f.sync_all()).map_err(|e| erreur(&temporaire, &e));
     drop(f);
-    std::fs::rename(&temporaire, chemin).map_err(|e| erreur(chemin, &e))
+    let pose = ecrit.and_then(|()| std::fs::rename(&temporaire, chemin).map_err(|e| erreur(chemin, &e)));
+    if pose.is_err() {
+        // Disque plein, renommage refusé : ne rien laisser à moitié écrit, un secret encore moins.
+        let _ = std::fs::remove_file(&temporaire);
+    }
+    pose
+}
+
+/// Donne à `source` le nom `cible`, sans jamais remplacer un fichier, même créé à l'instant par un autre programme :
+/// `AlreadyExists` alors, et `source` reste. Les deux sont sur le même volume.
+pub fn placer(source: &Path, cible: &Path) -> std::io::Result<()> {
+    match std::fs::hard_link(source, cible) {
+        // Le fichier a ses deux noms ; il perd le premier. S'il ne peut pas (tenu ouvert), rien n'est fait.
+        Ok(()) => std::fs::remove_file(source).inspect_err(|_| {
+            let _ = std::fs::remove_file(cible);
+        }),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => Err(e),
+        // Volume sans liens (FAT, exFAT, certains partages) : le nom est réservé par un fichier vide, à nous seuls, que
+        // le renommage remplace.
+        Err(_) => {
+            drop(std::fs::OpenOptions::new().write(true).create_new(true).open(cible)?);
+            std::fs::rename(source, cible).inspect_err(|_| {
+                let _ = std::fs::remove_file(cible);
+            })
+        }
+    }
 }
 
 /// Première ligne d'un secret protégé par Windows (DPAPI) ; la seconde est le contenu protégé, en base64.
@@ -104,17 +129,27 @@ pub fn ecrire_secret(chemin: &Path, contenu: &[u8], nouveau: bool) -> Result<(),
 /// Lit un secret écrit par [`ecrire_secret`]. Sous Windows, un secret encore en clair (écrit avant DPAPI) est rendu,
 /// puis réécrit protégé.
 pub fn lire_secret(chemin: &Path) -> Result<Zeroizing<String>, Erreur> {
-    let texte = Zeroizing::new(lire(chemin)?);
-    let illisible = || Erreur::new(format!("{} : secret protégé illisible", chemin.display()));
-    if let Some(protege) = protege_dans(&texte).map_err(|()| illisible())? {
-        let clair = plisur_dpapi::ouvrir(&protege).map_err(|e| Erreur::new(format!("{} : {e}", chemin.display())))?;
-        let clair = std::str::from_utf8(&clair).map_err(|_| illisible())?;
-        return Ok(Zeroizing::new(clair.to_owned()));
-    }
-    if plisur_dpapi::DISPONIBLE {
+    let (texte, protege) = ouvrir_secret(chemin)?;
+    if plisur_dpapi::DISPONIBLE && !protege {
         ecrire_secret(chemin, texte.as_bytes(), false)?;
     }
     Ok(texte)
+}
+
+/// Lit un secret, protégé par Windows ou en clair, sans jamais le réécrire (une copie que l'utilisateur garde
+/// ailleurs).
+pub fn lire_secret_tel_quel(chemin: &Path) -> Result<Zeroizing<String>, Erreur> {
+    ouvrir_secret(chemin).map(|(texte, _)| texte)
+}
+
+/// Le contenu d'un fichier de secret, et s'il était protégé.
+fn ouvrir_secret(chemin: &Path) -> Result<(Zeroizing<String>, bool), Erreur> {
+    let texte = Zeroizing::new(lire(chemin)?);
+    let illisible = || Erreur::new(format!("{} : secret protégé illisible", chemin.display()));
+    let Some(protege) = protege_dans(&texte).map_err(|()| illisible())? else { return Ok((texte, false)) };
+    let clair = plisur_dpapi::ouvrir(&protege).map_err(|e| Erreur::new(format!("{} : {e}", chemin.display())))?;
+    let clair = std::str::from_utf8(&clair).map_err(|_| illisible())?;
+    Ok((Zeroizing::new(clair.to_owned()), true))
 }
 
 /// Vrai si le fichier de secret `chemin` est protégé par Windows (DPAPI) ; faux s'il est en clair, illisible ou absent.
@@ -172,6 +207,21 @@ mod tests {
             assert_eq!(std::fs::metadata(&racine).unwrap().permissions().mode() & 0o777, 0o700);
         }
         assert!(preparer(&f).is_err(), "un fichier n'est pas un dossier");
+    }
+
+    #[test]
+    fn placer_ne_remplace_jamais() {
+        let d = tempfile::tempdir().unwrap();
+        let (a, b) = (d.path().join("a"), d.path().join("b"));
+        std::fs::write(&a, "neuf").unwrap();
+        std::fs::write(&b, "ancien").unwrap();
+        assert_eq!(placer(&a, &b).unwrap_err().kind(), std::io::ErrorKind::AlreadyExists);
+        assert_eq!((std::fs::read(&a).unwrap(), std::fs::read(&b).unwrap()), (b"neuf".to_vec(), b"ancien".to_vec()));
+        std::fs::remove_file(&b).unwrap();
+        placer(&a, &b).unwrap();
+        assert!(!a.exists() && std::fs::read(&b).unwrap() == b"neuf");
+        // Rien à placer : rien ne reste sous le nom demandé.
+        assert!(placer(&a, &d.path().join("c")).is_err() && !d.path().join("c").exists());
     }
 
     #[test]

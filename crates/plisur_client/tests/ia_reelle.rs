@@ -1,4 +1,4 @@
-//! Essai du classement et du relevé de champs avec une **vraie** IA locale (doc 16 § 3, ticket #13). Ignoré par défaut :
+//! Essai du classement et du relevé de champs avec une **vraie** IA locale (doc 16 § 3). Ignoré par défaut :
 //! il demande Ollama sur la machine et un modèle déjà téléchargé. Rien ne sort de la machine.
 //!
 //! ```sh
