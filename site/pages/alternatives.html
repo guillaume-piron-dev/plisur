@@ -1,0 +1,54 @@
+<!--meta {"titre": "Alternatives à MOVEit et SFTPGo : que choisir ? | Plisur", "description": "MOVEit, SFTPGo, OpenSSH seul ou Plisur : qui peut lire vos fichiers sur le serveur, ce que chacun fait mieux, et quand ne pas choisir Plisur.", "menu": ""}-->
+<section class="hero large">
+<div>
+<p class="surtitre">Comparer</p>
+<h1>Alternatives à MOVEit et SFTPGo : que choisir&nbsp;?</h1>
+<p class="chapo">Une question sépare ces logiciels plus que toutes les autres : si le serveur est piraté, peut-il lire vos fichiers ? Pour le reste, chacun a son usage, et Plisur n'est pas toujours le bon choix.</p>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="tableau">
+<h2 id="tableau">Côte à côte</h2>
+<div class="defile">
+<table>
+<caption>Quatre façons de recevoir des fichiers par SFTP, décembre 2026</caption>
+<thead><tr><th scope="col"></th><th scope="col">MOVEit Transfer</th><th scope="col">SFTPGo</th><th scope="col">OpenSSH seul</th><th scope="col">Plisur</th></tr></thead>
+<tbody>
+<tr><th scope="row">Licence</th><td>Commerciale</td><td>AGPL-3.0 avec des conditions ajoutées ; une édition payante existe</td><td>Libre (BSD)</td><td>Libre (AGPL-3.0 ou plus récente)</td></tr>
+<tr><th scope="row">Entrées</th><td>SFTP, FTPS, HTTPS, interface web</td><td>SFTP, FTP/S, HTTP/S, WebDAV, interfaces web</td><td>SFTP</td><td>SFTP, par OpenSSH</td></tr>
+<tr><th scope="row">Sur le disque</th><td>Chiffré (AES 256 bits)</td><td>En clair, ou chiffré avec une phrase secrète connue du serveur</td><td>En clair</td><td>Chiffré pour le destinataire</td></tr>
+<tr><th scope="row">Le serveur peut-il relire un fichier déposé ?</th><td>Oui</td><td>Oui</td><td>Oui</td><td>Non : il n'a pas la clé</td></tr>
+<tr><th scope="row">Point fort</th><td>Outil complet, support d'un éditeur, présent dans de grandes organisations</td><td>Très complet, stockage S3, Azure et Google Cloud</td><td>Déjà installé presque partout, code très relu</td><td>Un serveur piraté ne livre aucun des fichiers déjà déposés</td></tr>
+<tr><th scope="row">À peser</th><td>Failles critiques en 2023 et en 2026 : à mettre à jour sans attendre</td><td>Plus d'entrées à surveiller ; plusieurs avis de sécurité en 2025 et 2026</td><td>Ni chiffrement par destinataire, ni accusé de réception : à construire soi-même</td><td>Jeune, aucun audit extérieur, aucune version publiée, un seul mainteneur</td></tr>
+</tbody>
+</table>
+</div>
+<p>« Chiffré sur le disque » protège d'un disque volé. Contre un serveur piraté, cela ne suffit pas : le logiciel détient la clé, et celui qui en prend le contrôle s'en sert.</p>
+</section>
+
+<section class="bloc bloc-retrait" aria-labelledby="choisir">
+<div class="large">
+<h2 id="choisir">Lequel pour vous</h2>
+<div class="cartes">
+<div class="carte"><h3>Un portail web, des partages par lien, un support sous contrat</h3><p>Prenez un outil complet comme MOVEit ou l'édition payante de SFTPGo. Plisur ne le fait pas, et ne le fera pas.</p></div>
+<div class="carte"><h3>Plusieurs protocoles, un stockage dans le nuage</h3><p>SFTPGo est fait pour cela. Fermez les entrées que vous n'utilisez pas et suivez ses avis de sécurité.</p></div>
+<div class="carte"><h3>Quelques comptes, un administrateur à l'aise avec Linux</h3><p>OpenSSH seul, bien enfermé, suffit souvent. Les fichiers restent lisibles sur le serveur : videz-le vite.</p></div>
+<div class="carte"><h3>Des partenaires déposent des documents sensibles</h3><p>C'est le cas pour lequel Plisur est conçu : chaque dépôt est chiffré à son arrivée, et le serveur ne peut pas le rouvrir. Attendez l'audit et la première version avant de lui confier de vrais documents ; d'ici là, essayez-le.</p></div>
+</div>
+<div class="boutons"><a class="btn btn-p" href="https://github.com/{depot}">Essayer et relire le code</a><a class="btn" href="/securite.html">Les grandes failles, une par une</a></div>
+</div>
+</section>
+
+<section class="bloc large" aria-labelledby="sources">
+<div class="large etroit">
+<h2 id="sources">Sources</h2>
+<p>Consultées le 24 décembre 2026. Une erreur, un changement ? <a href="https://github.com/{depot}/issues">Dites-le par un ticket</a> : nous corrigerons.</p>
+<ul>
+<li><a href="https://www.progress.com/moveit-transfer/documentation/standards-information/securitydata-protection">Documentation de MOVEit : protection des données</a> et <a href="https://www.progress.com/moveit-transfer/documentation/learn-about-moveit-transfer/protocols-and-standards">protocoles</a></li>
+<li><a href="https://github.com/drakkan/sftpgo">Dépôt de SFTPGo</a> et <a href="https://sftpgo.github.io/latest/kms">sa gestion des clés</a></li>
+<li><a href="https://www.tenable.com/plugins/nessus/331335">Failles de MOVEit Transfer corrigées en juillet 2026</a> (Tenable, gravité critique)</li>
+<li>Avis de sécurité cités dans <a href="https://github.com/{depot}/blob/main/docs/02_failles_des_logiciels_de_transfert.md">notre recensement des failles</a></li>
+</ul>
+<p>MOVEit est une marque de Progress Software. Plisur n'a aucun lien avec les projets et éditeurs cités.</p>
+</div>
+</section>

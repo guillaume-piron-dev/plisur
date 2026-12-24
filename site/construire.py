@@ -62,10 +62,9 @@ MENU = [
     ("aide", "/aide.html", "Aide"),
 ]
 IMAGES = [
-    "marque/svg/plisur_nom_clair.svg",
-    "marque/svg/plisur_nom_sombre.svg",
-    "marque/svg/plisur_favicon.svg",
-    "marque/png/plisur_icone_app_256.png",
+    "communication/gardien/plisur_gardien_nom_clair.png",
+    "communication/gardien/plisur_gardien_nom_sombre.png",
+    "communication/gardien/plisur_gardien_180.png",
     "communication/gardien/plisur_partage_1280x640.png",
 ]
 
@@ -184,7 +183,7 @@ def main():
     shutil.copy(ICI / "style.css", SORTIE / "style.css")
     for image in IMAGES:
         shutil.copy(RACINE / image, SORTIE / "images" / Path(image).name)
-    shutil.copy(RACINE / "marque/ico/favicon.ico", SORTIE / "favicon.ico")
+    shutil.copy(RACINE / "communication/gardien/favicon_site.ico", SORTIE / "favicon.ico")
     (SORTIE / ".nojekyll").write_text("", encoding="utf-8")
     (SORTIE / ".well-known").mkdir()
     (SORTIE / ".well-known" / "security.txt").write_text(security_txt(), encoding="utf-8")
