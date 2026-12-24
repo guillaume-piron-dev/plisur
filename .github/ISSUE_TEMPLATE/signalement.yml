@@ -13,7 +13,7 @@ body:
     id: version
     attributes:
       label: Version ou commit
-      placeholder: "ex. 1a0191e"
+      placeholder: "ex. d996518 (git rev-parse --short HEAD)"
     validations:
       required: true
   - type: textarea

@@ -315,7 +315,7 @@ pub fn verifier_accuse(texte: &str, cles: &Cles) -> Result<accuse::Verifie, Stri
 
 /// [`verifier_journal`] sur les vrais chemins, sous le verrou du journal. Sans lui, une tournée qui inscrit un maillon
 /// puis écrit son accusé pendant la lecture ferait croire à un accusé qui cite un maillon absent, et `verifier`
-/// fermerait le service à tort (relecture indépendante du 23/12, H2). Sans dossier du journal, rien à protéger.
+/// fermerait le service à tort (relecture par IA du 23/12, H2). Sans dossier du journal, rien à protéger.
 pub fn verifier_journal_sous_verrou(r: &Racines, delai: Duration) -> Result<BilanJournal, Erreur> {
     let chemin = Path::new(JOURNAL);
     let _verrou = match chemin.parent().filter(|d| d.is_dir()) {

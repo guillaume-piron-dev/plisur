@@ -1,8 +1,8 @@
 # Contrôles Rust (doc 06, EXG-16, EXG-20, EXG-21) par la commande des contributeurs, `cargo xtask verifier` : ce que
 # l'intégration continue passe est exactement ce qu'un contributeur lance chez lui (CONTRIBUTING.md). Aucune action
 # tierce : rustup, déjà présent sur les machines GitHub, et cargo. Actions épinglées par SHA complet.
-# Coût (22/12) : Linux à chaque modification ; Windows et macOS seulement à la demande (« Run workflow »), leurs
-# minutes coûtent 2 et 10 fois plus tant que le dépôt est privé. Le banc (Docker) a son propre workflow.
+# Linux à chaque modification ; Windows et macOS seulement à la demande (« Run workflow ») : ce sont les machines les
+# plus lentes à obtenir, et le poste les essaie déjà. Le banc (Docker) a son propre workflow.
 name: Rust
 on:
   push:
@@ -25,7 +25,7 @@ env:
 jobs:
   linux:
     name: Linux — formatage, clippy strict, tests, cargo-deny
-    # Seulement dans le dépôt public (gratuit) : ni le dépôt de travail privé, où chaque minute est payante, ni les copies.
+    # Seulement dans ce dépôt (gratuit pour un dépôt public), pas dans ses copies (forks).
     # Le nom du dépôt est toujours connu ; « repository.private » manque peut-être sur un déclenchement programmé.
     if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
     runs-on: ubuntu-latest

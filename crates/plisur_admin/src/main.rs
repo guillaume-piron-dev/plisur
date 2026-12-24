@@ -331,7 +331,7 @@ mod linux {
                 }
                 let mut fermeture = Vec::new();
                 // Une fermeture impossible n'arrête pas la commande avant le syslog et l'alerte : c'est l'alerte la
-                // plus urgente (relecture indépendante du 23/12, M1). L'erreur est rendue à la fin.
+                // plus urgente (relecture par IA du 23/12, M1). L'erreur est rendue à la fin.
                 let mut echec_fermeture = None;
                 let mut detail_echec = None;
                 // Tant que la configuration d'OpenSSH n'est pas celle de Plisur (`ssh installer` pas encore passé), la

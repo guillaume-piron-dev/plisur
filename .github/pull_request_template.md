@@ -12,4 +12,4 @@
 - [ ] banc de test rejoué si le serveur, `plisur-admin` ou la configuration d'OpenSSH change
 - [ ] revue de sécurité (skill `revue-securite`) : entrées, chemins, secrets, erreurs
 - [ ] `docs/decisions.md` et la documentation à jour
-- [ ] chaque commit signé et porteur d'un `Signed-off-by` (`git commit -S -s`, Developer Certificate of Origin)
+- [ ] chaque commit porteur d'un `Signed-off-by` (`git commit -s`, Developer Certificate of Origin ; `-S` en plus si vous avez une clé)

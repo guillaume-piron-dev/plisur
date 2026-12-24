@@ -1,4 +1,4 @@
-//! EXG-08 : `plisur-sftp` ne laisse ni vidage mémoire ni lecture de sa mémoire (relecture indépendante du 23/12, F6).
+//! EXG-08 : `plisur-sftp` ne laisse ni vidage mémoire ni lecture de sa mémoire (relecture par IA du 23/12, F6).
 //! Dans un programme d'essai à part : l'interdiction vaut pour tout le processus.
 #![cfg(target_os = "linux")]
 #![allow(clippy::unwrap_used, missing_docs)]

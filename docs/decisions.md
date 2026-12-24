@@ -2,6 +2,9 @@
 
 > Plisur s'appelait « Coffre » (nom de travail) jusqu'au 23/12/2026 : ce qui est écrit avant cette date garde l'ancien nom ([choix du nom](22_choix_du_nom.md)).
 
+> Les numéros de tickets (#N) et de commits cités avant le 24/12/2026 renvoient au dépôt de travail, qui reste privé ;
+> les tickets encore ouverts ont été repris ici le 24/12/2026, sous de nouveaux numéros.
+
 Une ligne par décision réversible prise sans demander (voir `CLAUDE.md`, « Mode de travail »). Les décisions de
 conception structurantes sont dans `04_architecture.md` (D1 à D7) et `09_questions_ouvertes.md`.
 
@@ -170,6 +173,10 @@ conception structurantes sont dans `04_architecture.md` (D1 à D7) et `09_questi
 | 24/12/2026 | **`plisur-sftp` ne crée aucun espace de noms** : seccomp refuse `clone` avec un drapeau `CLONE_NEW*` et répond `ENOSYS` à `clone3` (la glibc retombe sur `clone`, dont les drapeaux se lisent) | contre-relecture du 24/12 : un espace de noms utilisateur rendrait des capacités dans un monde à part, surface noyau inutile ici | filtre plus large (tout `clone` hors fils d'exécution) : plus fragile selon la glibc |
 | 24/12/2026 | **Une sauvegarde n'est annoncée qu'une fois relue** : dépôts en cours (`*.partiel`) et fichiers temporaires exclus, archive relue membre par membre avant le message de réussite ; les empreintes ne protègent que de l'abîme, donc `donnees.tar` se chiffre aussi (guide de l'administrateur, § 10) | contre-relecture du 24/12 : une archive inutilisable annoncée bonne est pire qu'une erreur | signer ou authentifier l'archive (HMAC) : amélioration notée dans la feuille de route |
 | 24/12/2026 | **Dans l'export public, les audits cargo-vet de Claude deviennent des exemptions** ; seuls les audits humains restent des audits | un audit signé par une IA ne vaut pas celui d'un relecteur ; le dépôt de travail les garde pour mémoire | les publier comme audits : trompeur |
-| 24/12/2026 | **Adresse du mainteneur dans les paquets : untelec.pro@gmail.com**, lue chaque jour en lecture seule par une tâche planifiée (« Plisur : courrier et dépôt public », 10 h 23), qui résume et ne répond jamais | Guillaume, 12 h 19 | une adresse dédiée plus tard |
+| 24/12/2026 | **Adresse du mainteneur dans les paquets : untelec.pro@gmail.com** ; les failles se signalent par le signalement privé de GitHub ([SECURITY.md](../SECURITY.md)) | Guillaume, 24/12 | une adresse dédiée plus tard |
 | 24/12/2026 | **ANSSI après la publication** : la lettre part avec le lien du dépôt public, relue par Guillaume avant envoi ; les décisions restent publiques | Guillaume, 12 h 19 : sans dépôt, l'ANSSI ne saurait pas de quoi il s'agit | écrire avant la publication |
 | 24/12/2026 | **Publication le 24/12, pas le 27/12**, Guillaume derrière son poste : il crée `guillaume-piron-dev/plisur` public et vide ; Claude y pousse l'export une seule fois avec son accord (un dépôt vide n'accepte pas de PR), puis tout passe par PR ; réglages du dépôt par `gh api` ; tickets ouverts repris sans ce qui est privé | Guillaume, 12 h 28 à 12 h 32 | attendre le 27/12 |
+| 24/12/2026 | **gitleaks 8.30.1 dans l'intégration continue**, la version du poste | la 8.24.3 que l'action prend d'elle-même n'applique pas les `[[allowlists]]` de `.gitleaks.toml` (deux identifiants CVE signalés comme clés ; essayé en local avec les deux versions) | des exceptions par empreinte (`.gitleaksignore`), à refaire à chaque commit |
+| 24/12/2026 | **Une PR de Dependabot qui fait redescendre une dépendance est fermée** (la première, windows-sys 0.101 pour `plisur_dpapi`, ramenait d'autres crates à windows-sys 0.52 et 0.48 dans `Cargo.lock`) ; une PR de Dependabot n'est fusionnée qu'à jour avec `main` et après les mêmes vérifications | pas de retour en arrière par une mise à jour automatique (Guillaume) | fusionner, puis corriger à la main |
+| 24/12/2026 | **Branche `macos`** pour les corrections propres à macOS, fusionnées sur `main` une fois essayées sur un Mac (ticket « macOS : essayer le client sur un vrai Mac ») | personne dans le projet n'a de Mac (Guillaume) | tout sur `main` sans essai |
+| 24/12/2026 | **La part de l'IA dite partout** : README, README.en.md, site ; les relectures du 23/12 sont celles d'agents d'IA séparés, pas une revue humaine indépendante | relecture du dépôt public (24/12) : « relecture indépendante » laissait croire à des humains | — |

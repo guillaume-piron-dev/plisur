@@ -240,7 +240,7 @@ fn kit_rouvre_sur_un_poste_neuf() {
 }
 
 /// Un identifiant d'envoi ou de dépôt choisi par un expéditeur ou un serveur malveillant ne devient jamais un chemin
-/// (relecture indépendante du 23/12, H1) : seuls 32 chiffres hexadécimaux minuscules passent.
+/// (relecture par IA du 23/12, H1) : seuls 32 chiffres hexadécimaux minuscules passent.
 #[test]
 fn identifiants_hostiles_refuses() {
     assert!(identifiant_valide("0123456789abcdef0123456789abcdef"));

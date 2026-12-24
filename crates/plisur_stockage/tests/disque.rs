@@ -186,7 +186,7 @@ fn depot_abandonne_ou_supprime_ne_laisse_rien() {
     assert!(banc.fichiers_sortie().is_empty());
 }
 
-/// Relecture indépendante du 23/12, H3 : tant qu'une session tient un dépôt, en cours ou complet en attente de sa
+/// Relecture par IA du 23/12, H3 : tant qu'une session tient un dépôt, en cours ou complet en attente de sa
 /// remise, son `.age.partiel` porte un verrou partagé ; le facteur ne balaie que sous verrou exclusif.
 #[cfg(unix)]
 #[test]

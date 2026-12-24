@@ -1,6 +1,5 @@
-# Image de terminal à partir de la vraie sortie du banc : poste de développement, 24/12/2026, commit 311d23b (chaîne 124,
-# 211 vérifications). La précédente venait de la CI GitHub du 23/12/2026 (commit 9758141, 176 vérifications) ; depuis,
-# le dépôt est privé et ses workflows ne tournent plus avant la publication.
+# Image de terminal à partir de lignes de la vraie sortie du banc (poste de développement, 24/12/2026, 211
+# vérifications), recopiées dans LIGNES et remises en page : un extrait, pas une capture.
 from PIL import Image, ImageDraw, ImageFont
 MONO = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf"
 MONO_B = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf"

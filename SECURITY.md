@@ -16,8 +16,7 @@ documents before the first audited release.*
 - Indiquer : version ou commit, description, étapes de reproduction, impact estimé.
   / Include: version or commit, description, reproduction steps, estimated impact.
 
-Délais visés une fois le projet publié, par un seul mainteneur, sans garantie / Target delays once the project is
-public, with a single maintainer and no guarantee:
+Délais visés, par un seul mainteneur, sans garantie / Target delays, with a single maintainer and no guarantee:
 
 | Étape / Step | Délai / Delay |
 |---|---|

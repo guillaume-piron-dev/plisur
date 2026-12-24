@@ -34,7 +34,7 @@ Please move to an up-to-date client (Plisur client, WinSCP 6.5 or later) as soon
 ";
 /// Chiffrements acceptés.
 /// AES-256-GCM seul : Terrapin (CVE-2023-48795) ne le touche pas, même face à un client sans échange « strict » ;
-/// ChaCha20-Poly1305 en est retiré (relecture indépendante du 23/12, F8).
+/// ChaCha20-Poly1305 en est retiré (relecture par IA du 23/12, F8).
 pub const CHIFFREMENTS: &str = "aes256-gcm@openssh.com";
 
 /// Réglages de la configuration générée.

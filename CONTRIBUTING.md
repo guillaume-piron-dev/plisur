@@ -4,8 +4,8 @@
 
 ## Français
 
-Plisur est un logiciel libre sous AGPL-3.0-or-later, sans version commerciale. Les contributions s'ouvriront à la
-publication du dépôt. Une faille de sécurité ne se signale jamais dans un ticket public : voir [SECURITY.md](SECURITY.md).
+Plisur est un logiciel libre sous AGPL-3.0-or-later, sans version commerciale. Les contributions sont
+ouvertes. Une faille de sécurité ne se signale jamais dans un ticket public : voir [SECURITY.md](SECURITY.md).
 
 ### En cinq minutes
 
@@ -17,7 +17,7 @@ publication du dépôt. Une faille de sécurité ne se signale jamais dans un ti
 3. Cloner, puis vérifier tout le dépôt d'une seule commande, la même sous Windows, Linux et macOS :
 
 ```sh
-git clone <adresse du dépôt> plisur
+git clone https://github.com/guillaume-piron-dev/plisur.git plisur
 cd plisur
 cargo xtask verifier
 ```
@@ -106,15 +106,15 @@ compiler.
   auditée (audits importés, ou les nôtres dans `supply-chain/audits.toml`) ni inscrite en exemption.
 - Rien de lourd sur l'intégration continue de GitHub : aucun fuzzing automatique (le workflow « Fuzzing » ne se lance
   qu'à la main) ; les longues séances tournent en local (`fuzz/fuzz_long.sh`).
-- Commits signés (`git commit -S`) et portant un `Signed-off-by` (`git commit -s`), qui certifie le
+- Chaque commit porte un `Signed-off-by` (`git commit -s`, obligatoire ; signé avec `-S` si vous avez une clé), qui certifie le
   [Developer Certificate of Origin](https://developercertificate.org/) : vous avez le droit de proposer ce code sous
   la licence du projet.
 - Noms de fichiers en `snake_case` ; code, messages et documentation en français.
 
 ## English
 
-Plisur is free software under AGPL-3.0-or-later, with no commercial edition. Contributions will open when the
-repository is published. Never report a security issue in a public ticket: see [SECURITY.md](SECURITY.md).
+Plisur is free software under AGPL-3.0-or-later, with no commercial edition. Contributions are
+welcome. Never report a security issue in a public ticket: see [SECURITY.md](SECURITY.md).
 
 ### Five minutes
 
@@ -126,7 +126,7 @@ repository is published. Never report a security issue in a public ticket: see [
 3. Clone, then check the whole repository with one command, the same on Windows, Linux and macOS:
 
 ```sh
-git clone <repository URL> plisur
+git clone https://github.com/guillaume-piron-dev/plisur.git plisur
 cd plisur
 cargo xtask verifier
 ```

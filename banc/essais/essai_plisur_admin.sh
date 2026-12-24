@@ -128,7 +128,7 @@ sleep 1
 # shellcheck disable=SC2086
 sftp -b "$T/lot2" $O dupont@127.0.0.1 > "$T/rouvert.out" 2>&1
 verif depot_apres_rouvrir $? "dépôt accepté de nouveau"
-# Révocation d'un compte (relecture indépendante du 23/12, F5) : refusé dès la connexion suivante, rien d'effacé ;
+# Révocation d'un compte (relecture par IA du 23/12, F5) : refusé dès la connexion suivante, rien d'effacé ;
 # rétabli ensuite.
 printf 'put %s /envoyer/cabinet/facture3.txt\nbye\n' "$T/facture.txt" > "$T/lot3"
 "$A" compte revoquer dupont > "$T/revoquer.out" 2>&1 && grep -qx dupont /etc/plisur/revoques.txt \

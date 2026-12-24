@@ -18,7 +18,8 @@ own code runs only after authentication, confined by Landlock and seccomp.
 - Works with ordinary SFTP clients that support post-quantum key exchange (measured: OpenSSH 10, WinSCP 6.7, lftp,
   rclone 1.76, Microsoft's Win32-OpenSSH 10.4).
 
-**Status**: work in progress, not yet published or independently audited. Do not use it to protect real documents before the first audited release.
+**Status**: pre-release, no published version, not audited. Plisur is led by a single person and written with an AI
+assistant (Claude, by Anthropic); no outside human has reviewed it yet. Do not use it to protect real documents before the first audited release.
 In plain deposit mode (A), an attacker already in control of the server during an upload can read that upload (threat
 model, doc 03 § 4).
 

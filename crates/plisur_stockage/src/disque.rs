@@ -170,7 +170,7 @@ pub struct DepotDisque {
     mode: char,
     transport: Transport,
     /// Verrou partagé (`flock`) sur le `.age.partiel`, tenu jusqu'à la remise ou l'abandon : le facteur ne balaie
-    /// jamais un dépôt qu'une session tient encore (relecture indépendante du 23/12, H3). Sous Linux seulement, où
+    /// jamais un dépôt qu'une session tient encore (relecture par IA du 23/12, H3). Sous Linux seulement, où
     /// tournent le serveur et le facteur : sous Windows, un verrou partagé (`LockFileEx`) interdirait aussi d'écrire.
     _garde: Option<File>,
 }
