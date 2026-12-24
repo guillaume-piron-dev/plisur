@@ -16,6 +16,23 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 const SUFFIXE_PARTIEL: &str = ".partiel";
 
+/// Ouvre en lecture sans suivre de lien (`O_NOFOLLOW`) et sans attendre sur une FIFO (`O_NONBLOCK`, sans effet sur un
+/// fichier ordinaire) : ce qui n'est pas un fichier ordinaire est ensuite refusé d'après le descripteur ouvert.
+#[cfg(unix)]
+fn ouvrir_sans_lien(chemin: &Path) -> std::io::Result<File> {
+    use std::os::unix::fs::OpenOptionsExt;
+    OpenOptions::new().read(true).custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK).open(chemin)
+}
+
+/// Hors Unix (essais seulement : le serveur ne tourne que sous Linux), un lien est refusé avant l'ouverture.
+#[cfg(not(unix))]
+fn ouvrir_sans_lien(chemin: &Path) -> std::io::Result<File> {
+    if std::fs::symlink_metadata(chemin)?.file_type().is_symlink() {
+        return Err(std::io::Error::other("lien refusé"));
+    }
+    File::open(chemin)
+}
+
 fn echec(message: &str) -> ErreurStockage {
     ErreurStockage::echec(message)
 }
@@ -296,13 +313,14 @@ impl Stockage for StockageDisque {
         }
         let chemin = dossier.join(nom);
         // Ni lien ni dossier. Personne d'autre que le facteur n'écrit dans ces dossiers, le compte n'a pas de shell, et
-        // l'enfermement de plisur-sftp interdit d'y créer un lien (Landlock, relecture du 23/12, M2) : pas de course
-        // possible entre ce contrôle et l'ouverture.
-        let meta = std::fs::symlink_metadata(&chemin).map_err(|_| introuvable())?;
+        // l'enfermement de plisur-sftp interdit d'y créer un lien (Landlock, relecture par IA du 23/12, M2). En plus,
+        // l'ouverture elle-même ne suit aucun lien, et la nature du fichier se lit sur le descripteur ouvert : rien ne
+        // peut changer entre le contrôle et la lecture (contre-relecture du 24/12, R1).
+        let fichier = ouvrir_sans_lien(&chemin).map_err(|_| introuvable())?;
+        let meta = fichier.metadata().map_err(|_| introuvable())?;
         if !meta.is_file() {
             return Err(introuvable());
         }
-        let fichier = File::open(&chemin).map_err(|_| introuvable())?;
         let date = meta
             .modified()
             .ok()
