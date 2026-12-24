@@ -47,6 +47,12 @@ Ce que la vue de Plisur a accepté sans réglage particulier :
 - l'horodatage demandé après l'envoi par WinSCP (`SETSTAT`), qui va dans le manifeste ;
 - la vérification de taille de rclone.
 
+Un point à connaître, documenté en tête de `crates/plisur_sftp/src/session.rs` : chaque ouverture de fichier remet
+d'abord les dépôts terminés de la session. Un client qui ouvre le fichier suivant avant d'avoir renommé le fichier
+temporaire du précédent (`.filepart` chez WinSCP) le fait donc remettre sous ce nom temporaire. Si un partenaire voit
+arriver des noms en `.filepart`, lui faire déposer un fichier à la fois, ou désactiver chez lui le transfert par nom
+temporaire (WinSCP : Préférences, Transfert, Endurance).
+
 ## Ce qu'on conseille aux clients
 
 - **Windows, à la souris** : WinSCP 6.5 ou plus récent, sans aucun réglage.
