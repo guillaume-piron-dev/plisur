@@ -2,7 +2,7 @@
 //! il demande Ollama sur la machine et un modèle déjà téléchargé. Rien ne sort de la machine.
 //!
 //! ```sh
-//! PLISUR_ESSAI_MODELE=mistral:latest cargo test -p plisur_client --test ia_reelle -- --ignored --nocapture
+//! PLISUR_ESSAI_MODELE=llama3.3:70b cargo test -p plisur_client --test ia_reelle -- --ignored --nocapture
 //! ```
 #![allow(clippy::unwrap_used, clippy::panic, clippy::print_stdout)]
 
