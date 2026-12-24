@@ -1191,6 +1191,7 @@ fn kit_copie_verifie_puis_efface_de_l_ecran() {
     let f = fenetre(&plisur_interface::vue(&alice).unwrap());
     plisur_interface::brancher(&f, &alice);
     f.set_onglet(5);
+    agrandir(&f);
     f.set_kit_vers(cle.display().to_string().into());
     f.invoke_enregistrer_kit();
     let copie = cle.join(plisur_client::kit::FICHIER);
