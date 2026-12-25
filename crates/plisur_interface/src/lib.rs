@@ -1286,6 +1286,25 @@ fn depart(dossier: &Path) -> Option<PathBuf> {
     dossier_recus(dossier).parent().filter(|d| d.is_dir()).map(Path::to_path_buf)
 }
 
+/// Sous Linux, la fenêtre de choix vient du bureau (portail XDG, sinon `zenity`) ; sans eux, elle ne s'ouvre pas et rien
+/// ne le dit : la réponse, vide, revient aussitôt. Personne n'annule si vite.
+fn aucune_fenetre(duree: std::time::Duration) -> bool {
+    cfg!(all(unix, not(target_os = "macos"))) && duree < std::time::Duration::from_millis(700)
+}
+
+/// Dit qu'aucune fenêtre de choix ne s'est ouverte, et comment faire sans elle.
+fn dire_sans_fenetre(f: &FenetrePlisur, debut: std::time::Instant) {
+    if aucune_fenetre(debut.elapsed()) {
+        dire(
+            f,
+            Err(Erreur::new(
+                "Ce bureau n'a pas de fenêtre pour choisir un fichier : glissez-le sur la fenêtre de Plisur, ou installez \
+                 « xdg-desktop-portal » (avec celui de votre bureau) ou « zenity »",
+            )),
+        );
+    }
+}
+
 /// Ouvre la fenêtre de choix du système pour `usage`, puis remplit le champ ou fait l'action. Annulé : rien ne change.
 async fn choisir(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, usage: String) {
     use slint::winit_030::WinitWindowAccessor as _;
@@ -1299,7 +1318,10 @@ async fn choisir(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, usage: St
         dialogue = dialogue.set_parent(w.as_ref());
     }
     if usage == "coffre" {
-        let Some(choix) = dialogue.set_title("Ranger au coffre").pick_files().await else { return };
+        let debut = std::time::Instant::now();
+        let Some(choix) = dialogue.set_title("Ranger au coffre").pick_files().await else {
+            return dire_sans_fenetre(&f, debut);
+        };
         return ranger(&f, &dossier, choix.iter().map(|c| c.path().to_path_buf()).collect());
     }
     let (titre, un_dossier) = match usage.as_str() {
@@ -1314,8 +1336,9 @@ async fn choisir(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, usage: St
         _ => ("Fichier à envoyer", false),
     };
     let dialogue = dialogue.set_title(titre);
+    let debut = std::time::Instant::now();
     let choix = if un_dossier { dialogue.pick_folder().await } else { dialogue.pick_file().await };
-    let Some(choix) = choix.map(|c| c.path().to_path_buf()) else { return };
+    let Some(choix) = choix.map(|c| c.path().to_path_buf()) else { return dire_sans_fenetre(&f, debut) };
     let texte: slint::SharedString = choix.display().to_string().into();
     match usage.as_str() {
         "coffre-copie" => {

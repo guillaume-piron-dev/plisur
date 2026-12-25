@@ -14,7 +14,8 @@ demandait un serveur, et rien à l'écran ne disait où aller sans lui. Cette ve
   « Enregistrer une copie dans… », « Retirer du coffre… ». Aucun format nouveau : un coffre est fait d'envois signés que
   l'on s'adresse, et son kit de récupération le reprend sur un autre poste.
 - Un **accueil** à deux cartes : Mon coffre, ou Échanger (les onglets d'avant).
-- « Choisir… » ouvre la fenêtre de choix du système partout où il fallait taper un chemin.
+- « Choisir… » ouvre la fenêtre de choix du système partout où il fallait taper un chemin (sous Linux, celle du bureau :
+  `xdg-desktop-portal` ou `zenity`).
 - Installeur Windows : une icône sur le bureau, et Plisur s'ouvre à la fin de l'installation (pas lors d'un déploiement
   silencieux).
 - `plisur --version` ; nom, version et éditeur dans les propriétés des quatre programmes Windows.
