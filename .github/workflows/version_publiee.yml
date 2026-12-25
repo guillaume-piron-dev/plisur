@@ -1,0 +1,55 @@
+# Ce que les gens ont installé, pas le code de main : chaque jour, la dernière version publiée est confrontée aux failles
+# connues. Échec du workflow (et courriel de GitHub au mainteneur) : une dépendance de cette version, ou un paquet Debian
+# de son image de serveur (OpenSSH compris), a une faille corrigée ailleurs ; il faut refaire les installeurs et publier.
+name: Version publiée
+on:
+  schedule:
+    - cron: "47 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  failles:
+    name: Failles connues de la dernière version publiée
+    if: ${{ github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - id: v
+        name: La dernière version publiée, candidates comprises, brouillons exclus
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          etiquette=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -z "$etiquette" ]; then echo "aucune version publiée : rien à vérifier"; exit 0; fi
+          [[ "$etiquette" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc[0-9]+)?$ ]] || { echo "::error::étiquette inattendue"; exit 1; }
+          mkdir -p /tmp/version
+          gh release download "$etiquette" -R "$GITHUB_REPOSITORY" -p 'plisur-serveur-*-image.tar' -O /tmp/version/image.tar
+          echo "etiquette=$etiquette" >> "$GITHUB_OUTPUT"
+          echo "Version vérifiée : $etiquette" >> "$GITHUB_STEP_SUMMARY"
+      - if: steps.v.outputs.etiquette != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ steps.v.outputs.etiquette }}
+          persist-credentials: false
+      - name: Dépendances Rust de cette version (Cargo.lock)
+        if: steps.v.outputs.etiquette != ''
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scanners: vuln
+          severity: CRITICAL,HIGH,MEDIUM
+          exit-code: "1"
+      - name: Paquets Debian de l'image du serveur, OpenSSH compris
+        # Même si l'étape d'avant a échoué : les deux listes sont utiles ensemble.
+        if: ${{ !cancelled() && steps.v.outputs.etiquette != '' }}
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          input: /tmp/version/image.tar
+          scanners: vuln
+          severity: CRITICAL,HIGH,MEDIUM
+          # Seulement ce que Debian a déjà corrigé : refaire l'image y remédie. Le reste n'attend rien de nous.
+          ignore-unfixed: true
+          exit-code: "1"

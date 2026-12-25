@@ -4202,7 +4202,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "plisur_admin"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "age",
  "base64",
@@ -4218,7 +4218,7 @@ dependencies = [
 
 [[package]]
 name = "plisur_client"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "age",
  "base64",
@@ -4236,7 +4236,7 @@ dependencies = [
 
 [[package]]
 name = "plisur_dpapi"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "windows-sys 0.101.0",
  "zeroize",
@@ -4244,7 +4244,7 @@ dependencies = [
 
 [[package]]
 name = "plisur_facteur"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "age",
  "base64",
@@ -4260,7 +4260,7 @@ dependencies = [
 
 [[package]]
 name = "plisur_interface"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "chrono",
  "i-slint-backend-testing",
@@ -4278,14 +4278,14 @@ dependencies = [
 
 [[package]]
 name = "plisur_protocole"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "proptest",
 ]
 
 [[package]]
 name = "plisur_serveur"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "age",
  "getrandom",
@@ -4301,7 +4301,7 @@ dependencies = [
 
 [[package]]
 name = "plisur_sftp"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "plisur_protocole",
  "proptest",
@@ -4309,7 +4309,7 @@ dependencies = [
 
 [[package]]
 name = "plisur_signature"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "aws-lc-rs",
  "ed25519-dalek",
@@ -4319,7 +4319,7 @@ dependencies = [
 
 [[package]]
 name = "plisur_stockage"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 dependencies = [
  "age",
  "getrandom",

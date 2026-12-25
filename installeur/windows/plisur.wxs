@@ -21,8 +21,8 @@
     <MediaTemplate EmbedCab="yes" />
     <Property Id="ARPURLINFOABOUT" Value="https://github.com/guillaume-piron-dev/plisur" />
     <Property Id="ARPNOMODIFY" Value="1" />
-    <!-- L'icône de Plisur dans « Applications installées » et sur le raccourci (marque/ico/plisur.ico). -->
-    <Icon Id="plisur.ico" SourceFile="$(var.Racine)\marque\ico\plisur.ico" />
+    <!-- L'icône de Plisur dans « Applications installées » et sur le raccourci (communication/gardien/plisur_gardien.ico). -->
+    <Icon Id="plisur.ico" SourceFile="$(var.Racine)\communication\gardien\plisur_gardien.ico" />
     <Property Id="ARPPRODUCTICON" Value="plisur.ico" />
 
     <StandardDirectory Id="LocalAppDataFolder">

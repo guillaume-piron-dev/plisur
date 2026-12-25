@@ -32,7 +32,7 @@
 <div class="etroit">
 <h2 id="verify">Verify before installing</h2>
 <ol class="etapes">
-<li><p><strong>The signing key.</strong> Import <code>cle_publique_versions.asc</code> and compare its fingerprint with the one on the <a href="/telecharger.html" hreflang="fr">French download page</a>.</p></li>
+<li><p><strong>The signing key.</strong> Import <code>cle_publique_versions.asc</code> and compare its fingerprint with this one: <code>{empreinte}</code>.</p></li>
 <li><p><strong>The signature of the checksums.</strong> <code>gpg --verify SHA256SUMS.asc SHA256SUMS</code> must say “Good signature”.</p></li>
 <li><p><strong>Your files.</strong> <code>sha256sum --check --ignore-missing SHA256SUMS</code> must answer “OK” for each one. On Windows: <code>Get-FileHash .\Plisur-…-x64.msi -Algorithm SHA256</code>, to compare with its line in <code>SHA256SUMS</code>.</p></li>
 <li><p><strong>Their provenance</strong> (optional): <code>gh attestation verify &lt;file&gt; -R {depot}</code>.</p></li>
