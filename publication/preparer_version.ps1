@@ -39,8 +39,14 @@ $outils = "apt-get -qq update > /dev/null && DEBIAN_FRONTEND=noninteractive apt-
 docker run --rm -v "${racine}:/src:ro" -v "${cible}:/l:ro" debian:13 sh -c "$outils && sh /src/publication/verifier_livrables.sh /src /l"
 if ($LASTEXITCODE -ne 0) { throw "un fichier de la version contient une clé, un nom d'essai ou un chemin de construction : rien n'est signé" }
 Write-Output "3. Signature sous WSL (GnuPG demande la phrase de passe)"
-$wslCible = (wsl wslpath -a "$cible").Trim()
-$wslIci = (wsl wslpath -a "$ici").Trim()
+# wsl.exe efface les barres obliques inverses : « C:\Users\x » arriverait « C:Usersx » à wslpath.
+function ConvertTo-CheminWsl([string]$chemin) {
+    $converti = wsl wslpath -a ($chemin -replace '\\', '/')
+    if ($LASTEXITCODE -ne 0 -or -not $converti) { throw "chemin illisible depuis WSL, rien n'est signé : $chemin" }
+    return "$converti".Trim()
+}
+$wslCible = ConvertTo-CheminWsl $cible
+$wslIci = ConvertTo-CheminWsl $ici
 wsl sh "$wslIci/signer_version.sh" "$wslCible"
 if ($LASTEXITCODE -ne 0) { throw "signature impossible" }
 wsl tar -czf "$wslCible/depot_apt.tar.gz" -C "$wslCible" depot_apt
