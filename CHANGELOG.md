@@ -3,6 +3,14 @@
 Ce qui change pour qui installe ou utilise Plisur. Le détail de chaque choix est dans
 [`docs/decisions.md`](docs/decisions.md). Les versions suivront [SemVer](https://semver.org/lang/fr/).
 
+## Depuis la 0.9.0-rc2
+
+### Corrigé
+- Client : sur un petit écran (1280 × 720 points, par exemple), la fenêtre s'ouvrait en partie derrière la barre des
+  tâches, avec les messages d'état écrits en bas. Elle se place et se réduit pour tenir à l'écran.
+- Client : dans les quatre listes, un lecteur d'écran dit maintenant la position (« 2 sur 5 ») et n'annonce plus
+  « liste » deux fois. Vérifié avec NVDA 2026.3.1 sur la liste des contacts, et par un test pour les quatre.
+
 ## 0.9.0-rc2, candidate
 
 Première version à essayer, avant tout audit extérieur : ne lui confiez pas de vrais documents. Elle sert à trouver ce
@@ -21,7 +29,7 @@ qui manque avant la 1.0 ; dites-le dans un ticket, une faille en
 - Le client macOS se construit et passe ses tests, mais personne ne l'a essayé sur un vrai Mac : il n'est pas livré.
 - L'installeur Windows n'a pas de signature Authenticode : Windows affichera un avertissement. Vérifiez `SHA256SUMS`
   ([guide de l'administrateur, § 2](docs/guides/guide_administrateur.md)).
-- Le dépôt apt arrivera avec la première version qui n'est pas une candidate.
+- Le dépôt apt sert la candidate depuis le 25/12/2026.
 
 La 0.9.0-rc1 (25/12/2026) n'a pas été publiée : même contenu, avec une ancienne icône. Son étiquette reste comme trace.
 

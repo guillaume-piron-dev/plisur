@@ -1084,6 +1084,39 @@ pub fn fichier_depose(f: &FenetrePlisur, chemin: &Path) {
     }
 }
 
+/// Un rectangle à l'écran, en pixels physiques.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Cadre {
+    /// Bord gauche.
+    pub x: i32,
+    /// Bord du haut.
+    pub y: i32,
+    /// Largeur.
+    pub largeur: i32,
+    /// Hauteur.
+    pub hauteur: i32,
+}
+
+/// La place de la fenêtre pour qu'elle tienne à l'écran, au-dessus d'une barre des tâches haute de `barre` ; `None` si
+/// elle tient déjà. Sur un petit écran (1280 × 720 points, un portable courant), la fenêtre par défaut passerait
+/// derrière la barre des tâches, avec les messages d'état écrits tout en bas. On la remonte d'abord, on la réduit ensuite.
+#[must_use]
+pub fn tenir_a_l_ecran(ecran: Cadre, fenetre: Cadre, barre: i32) -> Option<Cadre> {
+    let hauteur_libre = ecran.hauteur.saturating_sub(barre);
+    if ecran.largeur <= 0 || hauteur_libre <= 0 {
+        return None; // écran inconnu : on ne touche à rien
+    }
+    let largeur = fenetre.largeur.min(ecran.largeur);
+    let hauteur = fenetre.hauteur.min(hauteur_libre);
+    let voulu = Cadre {
+        x: fenetre.x.min(ecran.x.saturating_add(ecran.largeur.saturating_sub(largeur))).max(ecran.x),
+        y: fenetre.y.min(ecran.y.saturating_add(hauteur_libre.saturating_sub(hauteur))).max(ecran.y),
+        largeur,
+        hauteur,
+    };
+    (voulu != fenetre).then_some(voulu)
+}
+
 /// Nombre d'onglets de la fenêtre (`ui/plisur.slint`).
 const ONGLETS: usize = 7;
 

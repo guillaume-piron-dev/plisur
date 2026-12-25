@@ -675,11 +675,13 @@ export component FenetrePlisur inherits Window {
                             }
                             liste-recus := Rectangle {
                                 vertical-stretch: 1;
-                                accessible-role: list;
+                            lv-recus := ListView {
+                                // Nom et nombre de lignes sur la liste elle-même : le lecteur d'écran cherche « 2 sur 5 » dans la liste la plus
+                                // proche de la ligne, et ListView en est déjà une.
                                 accessible-label: "Fichiers reçus : flèches haut et bas pour choisir, Début et Fin, Page précédente et suivante ; le détail s'affiche à côté";
                                 accessible-action-increment => { root.recu-suivant(); }
                                 accessible-action-decrement => { root.recu-precedent(); }
-                            lv-recus := ListView {
+                                accessible-item-count: root.recus.length;
                                 // Le focus suit la ligne choisie, comme dans une liste de Windows : le lecteur d'écran lit la ligne
                                 // à chaque flèche. Seule la ligne choisie (la première s'il n'y en a pas) entre dans l'ordre de Tab.
                                 // La liste ne crée que les lignes visibles : chaque touche la fait défiler jusqu'à la ligne choisie
@@ -872,11 +874,13 @@ export component FenetrePlisur inherits Window {
                     }
                     liste-envois := Rectangle {
                         vertical-stretch: 1;
-                        accessible-role: list;
+                    lv-envois := ListView {
+                        // Nom et nombre de lignes sur la liste elle-même : le lecteur d'écran cherche « 2 sur 5 » dans la liste la plus
+                        // proche de la ligne, et ListView en est déjà une.
                         accessible-label: "Fichiers envoyés : flèches haut et bas pour parcourir, Début et Fin, Page précédente et suivante";
                         accessible-action-increment => { root.envoi-suivant(); }
                         accessible-action-decrement => { root.envoi-precedent(); }
-                    lv-envois := ListView {
+                        accessible-item-count: root.envois.length;
                         // Le focus suit la ligne choisie, comme dans une liste de Windows : le lecteur d'écran lit la ligne
                         // à chaque flèche. Seule la ligne choisie (la première s'il n'y en a pas) entre dans l'ordre de Tab.
                         for e[i] in root.envois: ligne-d-envoi := FocusScope {
@@ -1081,11 +1085,13 @@ export component FenetrePlisur inherits Window {
                     }
                     liste-accuses := Rectangle {
                         vertical-stretch: 1;
-                        accessible-role: list;
+                    lv-accuses := ListView {
+                        // Nom et nombre de lignes sur la liste elle-même : le lecteur d'écran cherche « 2 sur 5 » dans la liste la plus
+                        // proche de la ligne, et ListView en est déjà une.
                         accessible-label: "Accusés : flèches haut et bas pour parcourir, Début et Fin, Page précédente et suivante";
                         accessible-action-increment => { root.accuse-suivant(); }
                         accessible-action-decrement => { root.accuse-precedent(); }
-                    lv-accuses := ListView {
+                        accessible-item-count: root.accuses.length;
                         // Comme les autres listes : le focus suit la ligne choisie, le lecteur d'écran lit chaque accusé.
                         for a[i] in root.accuses: ligne-d-accuse := FocusScope {
                             property <bool> choisie: i == root.accuse-choisi;
@@ -1173,11 +1179,13 @@ export component FenetrePlisur inherits Window {
                         liste-contacts := Rectangle {
                             horizontal-stretch: 1;
                             min-width: 360px;
-                            accessible-role: list;
+                        lv-contacts := ListView {
+                            // Nom et nombre de lignes sur la liste elle-même : le lecteur d'écran cherche « 2 sur 5 » dans la liste la plus
+                            // proche de la ligne, et ListView en est déjà une.
                             accessible-label: "Contacts : flèches haut et bas pour choisir, Début et Fin, Page précédente et suivante ; le numéro de sécurité s'affiche à côté";
                             accessible-action-increment => { root.contact-suivant(); }
                             accessible-action-decrement => { root.contact-precedent(); }
-                        lv-contacts := ListView {
+                            accessible-item-count: root.contacts.length;
                             // Le focus suit la ligne choisie, comme dans une liste de Windows : le lecteur d'écran lit la ligne
                             // à chaque flèche. Seule la ligne choisie (la première s'il n'y en a pas) entre dans l'ordre de Tab.
                             for c[i] in root.contacts: ligne-de-contact := FocusScope {

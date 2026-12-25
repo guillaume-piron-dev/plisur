@@ -1403,3 +1403,43 @@ fn le_focus_fait_defiler_jusqu_au_champ_ou_au_bouton() {
         assert!(jusqu_a(haut, Key::Backtab), "onglet {onglet} : « {haut} » aussi, en remontant");
     }
 }
+
+/// Le nombre de lignes est porté par la liste la plus proche des lignes : c'est là que le lecteur d'écran le cherche
+/// pour dire « 2 sur 3 » (NVDA sans cela ne donnait aucune position). Une seule liste par onglet, donc une seule annonce.
+#[test]
+fn chaque_liste_dit_combien_de_lignes_elle_a() {
+    let f = fenetre(&pleine());
+    for (onglet, nom) in [(1, "Fichiers reçus"), (2, "Fichiers envoyés"), (3, "Accusés"), (4, "Contacts")] {
+        f.set_onglet(onglet);
+        let listes: Vec<_> = ElementQuery::from_root(&f)
+            .match_predicate(|e| e.accessible_role() == Some(AccessibleRole::List))
+            .find_all();
+        assert_eq!(listes.len(), 1, "{nom} : une seule liste, pas une liste dans une liste");
+        let liste = &listes[0];
+        assert!(liste.accessible_label().is_some_and(|l| l.starts_with(nom)), "{nom} : liste sans son nom");
+        let lignes = liste
+            .query_descendants()
+            .match_predicate(|e| e.accessible_role() == Some(AccessibleRole::ListItem))
+            .find_all()
+            .len();
+        assert!(lignes > 0, "{nom} : aucune ligne");
+        assert_eq!(liste.accessible_item_count(), Some(lignes), "{nom} : nombre de lignes");
+    }
+}
+
+#[test]
+fn la_fenetre_tient_au_dessus_de_la_barre_des_taches() {
+    use plisur_interface::{Cadre, tenir_a_l_ecran};
+    let c = |x, y, largeur, hauteur| Cadre { x, y, largeur, hauteur };
+    // Un portable à 1280 × 720 points : 732 de haut n'y tiennent pas, la fenêtre se réduit et remonte.
+    assert_eq!(tenir_a_l_ecran(c(0, 0, 1280, 720), c(52, 52, 1114, 739), 48), Some(c(52, 0, 1114, 672)));
+    // 1366 × 768 : trop bas de quelques points, elle remonte et se réduit à peine.
+    assert_eq!(tenir_a_l_ecran(c(0, 0, 1366, 768), c(26, 26, 1114, 739), 48), Some(c(26, 0, 1114, 720)));
+    // Grand écran : posée trop bas, elle remonte sans changer de taille ; bien placée, on n'y touche pas.
+    assert_eq!(tenir_a_l_ecran(c(0, 0, 1920, 1080), c(300, 400, 1114, 739), 48), Some(c(300, 293, 1114, 739)));
+    assert_eq!(tenir_a_l_ecran(c(0, 0, 1920, 1080), c(300, 100, 1114, 739), 48), None);
+    // Deuxième écran, à gauche du premier : elle reste sur le sien.
+    assert_eq!(tenir_a_l_ecran(c(-1280, 0, 1280, 720), c(-100, 10, 900, 600), 48), Some(c(-900, 10, 900, 600)));
+    // Écran inconnu : on ne touche à rien.
+    assert_eq!(tenir_a_l_ecran(c(0, 0, 0, 0), c(0, 0, 900, 600), 48), None);
+}
