@@ -34,7 +34,39 @@ impl Platform for Plateforme {
     }
 }
 
-const ONGLETS: [&str; 7] = ["envoyer", "recus", "envoyes", "accuses", "contacts", "cle", "serveur"];
+/// Les écrans : nom, page, onglet, coffre rempli.
+const ECRANS: [(&str, i32, i32, bool); 11] = [
+    ("accueil", 0, 0, true),
+    ("coffre_vide", 1, 0, false),
+    ("coffre", 1, 0, true),
+    ("envoyer", 2, 0, true),
+    ("recus", 2, 1, true),
+    ("envoyes", 2, 2, true),
+    ("accuses", 2, 3, true),
+    ("contacts", 2, 4, true),
+    ("serveur", 2, 5, true),
+    ("cle", 3, 0, true),
+    ("premier_lancement", 0, 0, false),
+];
+
+fn contenu() -> plisur_client::coffre::Contenu {
+    let element = |i: u64, nom: &str, taille: u64| plisur_client::coffre::Element {
+        id: format!("{i:032x}"),
+        nom: nom.into(),
+        taille,
+        range_le: 1_798_000_000 + i * 7_300,
+        sha256: String::new(),
+    };
+    plisur_client::coffre::Contenu {
+        elements: vec![
+            element(4, "Contrat de location signé.pdf", 482_113),
+            element(3, "Photos de famille 2026.zip", 734_003_200),
+            element(2, "Relevé bancaire novembre.pdf", 96_400),
+            element(1, "Passeport.jpg", 2_310_144),
+        ],
+        illisibles: 0,
+    }
+}
 
 /// Un poste de démonstration : des reçus nouveaux et ouverts, un reçu sans protection post-quantique, un programme
 /// reçu, des envois dans chaque état, des accusés, des contacts, le kit encore sur le poste.
@@ -152,7 +184,7 @@ fn main() -> Result<(), String> {
     let fenetre = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(Plateforme { fenetre: fenetre.clone() })).map_err(|e| e.to_string())?;
     let f = FenetrePlisur::new().map_err(|e| e.to_string())?;
-    let v = demonstration();
+    let pleine = demonstration();
     for theme in ["clair", "sombre"] {
         f.invoke_imposer_theme(theme.into());
         for &(l, h, echelle) in &formats {
@@ -161,9 +193,20 @@ fn main() -> Result<(), String> {
             fenetre.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: echelle });
             fenetre.set_size(slint::PhysicalSize::new(lp, hp));
             f.show().map_err(|e| e.to_string())?;
-            montrer(&f, &v);
-            for (n, onglet) in ONGLETS.iter().enumerate() {
-                f.set_onglet(i32::try_from(n).unwrap_or(0));
+            for (ecran, page, onglet, rempli) in ECRANS {
+                let mut v = pleine.clone();
+                v.dossier_coffre = PathBuf::from("C:\\Users\\cabinet\\Documents\\Plisur - coffre");
+                if rempli {
+                    v.coffre = contenu();
+                    v.copies_en_clair = 1;
+                }
+                if ecran == "premier_lancement" {
+                    v = Vue::default();
+                }
+                montrer(&f, &v);
+                f.set_page(page);
+                f.set_onglet(onglet);
+                f.set_coffre_choisi(if rempli { 1 } else { -1 });
                 // Une ligne choisie : le détail s'affiche (Reçus : le fichier marqué ; Contacts : celui à vérifier).
                 f.set_recu_choisi(2);
                 f.set_contact_detail(2);
@@ -174,7 +217,7 @@ fn main() -> Result<(), String> {
                 fenetre.draw_if_needed(|r| {
                     r.render(&mut pixels, lp as usize);
                 });
-                let nom = format!("{onglet}_{l}x{h}_{}_{theme}.png", (echelle * 100.0).round() as u32);
+                let nom = format!("{ecran}_{l}x{h}_{}_{theme}.png", (echelle * 100.0).round() as u32);
                 ecrire_png(&Path::new(sortie).join(&nom), lp, hp, &pixels)?;
                 println!("{nom}");
             }

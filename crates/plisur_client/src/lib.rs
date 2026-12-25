@@ -34,6 +34,7 @@ pub mod carnet;
 pub mod carte;
 pub mod classement;
 pub mod cles_publiques;
+pub mod coffre;
 pub mod date;
 pub mod debit;
 mod deja_ouverts;

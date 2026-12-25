@@ -93,8 +93,9 @@ const AIDE: &str = "usage :
   plisur [--dossier <d>] kit verifier <fichier>       vérifie qu'un kit de récupération est bien le vôtre
   plisur [--dossier <d>] kit enregistrer <dossier>    en écrit une copie lisible, à imprimer ou à ranger à part
   plisur [--dossier <d>] kit effacer                  retire le kit de ce poste, une fois une copie vérifiée
-  plisur [--dossier <d>] ouvrir --depuis <d> --vers <d>
-                                                      vérifie et ouvre ce que vous avez reçu
+  plisur [--dossier <d>] ouvrir --depuis <d> --vers <d> [--kit <fichier>]
+                                                      vérifie et ouvre ce que vous avez reçu (--kit : ce qui l'a été
+                                                      sur un poste perdu)
   plisur [--dossier <d>] diagnostic [--reseau]        l'état du client sur ce poste, sans rien de secret, à lire
                                                       ou à donner au support (--reseau : essaie le serveur)
 

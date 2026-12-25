@@ -57,6 +57,12 @@ fn lancer(dossier: &std::path::Path) -> Result<(), String> {
             }
             EventResult::PreventDefault
         }
+        winit::event::WindowEvent::HoveredFile(_) | winit::event::WindowEvent::HoveredFileCancelled => {
+            if let Some(f) = faible.upgrade() {
+                f.set_survol(matches!(e, winit::event::WindowEvent::HoveredFile(_)));
+            }
+            EventResult::PreventDefault
+        }
         _ => EventResult::Propagate,
     });
     let faible = fenetre.as_weak();

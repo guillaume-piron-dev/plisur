@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Installeur Windows de Plisur (WiX 5, licence MS-RL) : par utilisateur, sans droits d'administrateur.
-  - Programmes dans %LOCALAPPDATA%\Programs\Plisur ; raccourci dans le menu Démarrer ; `plisur` ajouté au PATH de
+  - Programmes dans %LOCALAPPDATA%\Programs\Plisur ; raccourcis dans le menu Démarrer et sur le bureau ; `plisur` ajouté au PATH de
     l'utilisateur.
   - L'identité, les contacts et les reçus vivent ailleurs (%APPDATA%\Plisur) : aucun composant de l'installeur ne les
     touche, ni à la mise à jour ni à la désinstallation.
@@ -31,6 +31,7 @@
       </Directory>
     </StandardDirectory>
     <StandardDirectory Id="ProgramMenuFolder" />
+    <StandardDirectory Id="DesktopFolder" />
 
     <ComponentGroup Id="Programmes" Directory="INSTALLFOLDER">
       <Component Id="Interface" Guid="90104D51-C83D-4ADB-9DD4-6006D5D358BE">
@@ -57,11 +58,23 @@
         <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="licence" Type="integer" Value="1" KeyPath="yes" />
       </Component>
       <Component Id="Raccourci" Guid="A4950D92-E7AB-4AC3-873D-4DD8C4D9A05F">
-        <Shortcut Id="RaccourciMenu" Directory="ProgramMenuFolder" Name="Plisur" Description="Envoyer et recevoir des fichiers chiffrés"
+        <Shortcut Id="RaccourciMenu" Directory="ProgramMenuFolder" Name="Plisur" Description="Coffre chiffré, envoi et réception de fichiers"
                   Target="[INSTALLFOLDER]plisur-interface.exe" WorkingDirectory="INSTALLFOLDER" Icon="plisur.ico" />
         <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="raccourci" Type="integer" Value="1" KeyPath="yes" />
       </Component>
+      <Component Id="RaccourciBureau" Guid="0C6B0C4E-2B1D-4E0B-9D53-6E1A5B7F3A21">
+        <Shortcut Id="IconeBureau" Directory="DesktopFolder" Name="Plisur" Description="Coffre chiffré, envoi et réception de fichiers"
+                  Target="[INSTALLFOLDER]plisur-interface.exe" WorkingDirectory="INSTALLFOLDER" Icon="plisur.ico" />
+        <RegistryValue Root="HKCU" Key="Software\Untelec\Plisur" Name="raccourci_bureau" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
     </ComponentGroup>
+
+    <!-- À la fin d'une installation faite à l'écran, Plisur s'ouvre : on n'a pas à le chercher. Jamais lors d'un
+         déploiement silencieux (/qn, UILevel 2) ni à la désinstallation. -->
+    <CustomAction Id="OuvrirPlisur" FileRef="PlisurInterface" ExeCommand="" Return="asyncNoWait" />
+    <InstallExecuteSequence>
+      <Custom Action="OuvrirPlisur" After="InstallFinalize" Condition="NOT Installed AND NOT REMOVE AND UILevel &gt; 2" />
+    </InstallExecuteSequence>
 
     <Feature Id="Plisur" Title="Plisur" Level="1">
       <ComponentGroupRef Id="Programmes" />

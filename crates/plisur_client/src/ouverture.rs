@@ -185,7 +185,7 @@ impl Refus {
 }
 
 /// Les identités qui peuvent déchiffrer : celle du poste, et celle d'un kit de récupération s'il est donné.
-type Cles<'a> = [&'a dyn age::Identity];
+pub(crate) type Cles<'a> = [&'a dyn age::Identity];
 
 /// Taille la plus grande admise pour l'en-tête age d'un fichier reçu. age 0.13 lit l'en-tête sans limite et
 /// reprend son analyse depuis le début à chaque ligne (str4d/rage#572) : un expéditeur, ou un serveur compromis,
@@ -951,7 +951,7 @@ fn suite_du_texte(r: &mut dyn std::io::Read, entete: &str, max: u64) -> Result<S
 }
 
 /// Le texte d'un manifeste d'envoi reçu, déchiffré.
-fn lire_manifeste_recu(identite: &Cles<'_>, chemin: &Path) -> Result<String, Erreur> {
+pub(crate) fn lire_manifeste_recu(identite: &Cles<'_>, chemin: &Path) -> Result<String, Erreur> {
     let mut r = dechiffreur(identite, chemin)?;
     match lire_entete(&mut r)? {
         Lu::Manifeste => suite_du_texte(&mut r, ENTETE_MANIFESTE, TAILLE_MAX_MANIFESTE),
@@ -1074,7 +1074,7 @@ fn deja_pose(client: &Path, vers: &Path, id: &str, attendu: (u64, &str)) -> Resu
 }
 
 /// Vrai si `chemin` est un fichier ordinaire de cette taille et de ce SHA-256 (hexadécimal).
-fn est_le_fichier(chemin: &Path, (taille, sha256): (u64, &str)) -> bool {
+pub(crate) fn est_le_fichier(chemin: &Path, (taille, sha256): (u64, &str)) -> bool {
     if !std::fs::symlink_metadata(chemin).is_ok_and(|m| m.is_file() && m.len() == taille) {
         return false;
     }
@@ -1295,6 +1295,19 @@ fn assembler(
         options.mode(0o600);
     }
     let mut f = options.open(sortie).map_err(|e| Erreur::new(format!("{} : {e}", sortie.display())))?;
+    assembler_vers(identite, m, morceaux, &mut f, &sortie.display())?;
+    f.sync_all().map_err(|e| Erreur::new(format!("{} : {e}", sortie.display())))
+}
+
+/// Déchiffre les morceaux dans l'ordre et vérifie tout ce que dit le manifeste, en écrivant le clair dans `f` ; `nom`
+/// le désigne dans les messages d'erreur.
+pub(crate) fn assembler_vers(
+    identite: &Cles<'_>,
+    m: &Manifeste,
+    morceaux: &BTreeMap<u64, PathBuf>,
+    f: &mut dyn std::io::Write,
+    nom: &dyn std::fmt::Display,
+) -> Result<(), Erreur> {
     let mut total = Sha256::new();
     let mut taille = 0u64;
     let n = u64::try_from(m.morceaux.len()).unwrap_or(u64::MAX);
@@ -1318,10 +1331,10 @@ fn assembler(
         }
         total.update(&donnees);
         taille = taille.saturating_add(e.taille);
-        f.write_all(&donnees).map_err(|e| Erreur::new(format!("{} : {e}", sortie.display())))?;
+        f.write_all(&donnees).map_err(|e| Erreur::new(format!("{nom} : {e}")))?;
     }
     if taille != m.taille || hex(&total.finalize()) != m.sha256 {
         return Err(Erreur::new("fichier assemblé différent de celui annoncé : refusé"));
     }
-    f.sync_all().map_err(|e| Erreur::new(format!("{} : {e}", sortie.display())))
+    Ok(())
 }

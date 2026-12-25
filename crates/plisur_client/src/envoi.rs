@@ -119,7 +119,7 @@ pub fn hex(octets: &[u8]) -> String {
     octets.iter().map(|o| format!("{o:02x}")).collect()
 }
 
-fn nombre_de_morceaux(taille: u64, taille_morceau: u64) -> Result<u64, Erreur> {
+pub(crate) fn nombre_de_morceaux(taille: u64, taille_morceau: u64) -> Result<u64, Erreur> {
     let n = taille.div_ceil(taille_morceau.max(1)).max(1);
     if n > MORCEAUX_MAX {
         return Err(Erreur::new("fichier trop gros pour un seul envoi"));
@@ -345,7 +345,7 @@ fn dossier_envois(dossier_client: &Path) -> PathBuf {
 }
 
 /// Un identifiant d'envoi aléatoire (128 bits).
-fn identifiant() -> Result<String, Erreur> {
+pub(crate) fn identifiant() -> Result<String, Erreur> {
     let g = plisur_signature::graine()?;
     Ok(hex(g.get(..16).unwrap_or_default()))
 }

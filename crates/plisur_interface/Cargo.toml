@@ -37,6 +37,8 @@ slint = { version = "1.19.1", default-features = false, features = ["std", "comp
 # Heure de ce poste (fuseau et heure d'été du système) pour les dates de l'écran ; déjà dans l'arbre par Slint, avec
 # la même fonction `clock` : aucun crate de plus.
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
+# La fenêtre « Choisir… » du système (Windows, macOS, portail XDG sous Linux), pour ne jamais avoir à taper un chemin.
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 
 [build-dependencies]
 slint-build = "1.19.1"
