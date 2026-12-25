@@ -4,7 +4,8 @@ contrastes des couleurs de `style.css`, en clair et en sombre.
 Ce qui est vérifié ici, page par page : langue (8.3), titre présent et unique (8.5, 8.6), identifiants uniques (8.2),
 un seul titre de niveau 1 et aucun niveau sauté (9.1), alternative de chaque image (1.1), nom de chaque lien (6.2) et
 liens au texte vague (6.1), étiquette de chaque champ (11.1), lien d'évitement vers le contenu (12.7), régions
-`header`, `nav`, `main`, `footer` (12.6), en-têtes des tableaux (5.6, 5.7), zoom non bloqué (10.4). Et pour chaque
+`header`, `nav`, `main`, `footer` (12.6), en-têtes des tableaux, aucun vide (5.6, 5.7), noms cités par
+aria-labelledby (7.1), tableaux défilants atteints au clavier (12.8), zoom non bloqué (10.4). Et pour chaque
 couple texte et fond utilisé par la feuille de style : contraste d'au moins 4,5:1 (3:1 pour un grand texte) (3.2).
 
 Ce qui ne l'est pas, et reste à regarder à la main : sens des alternatives, ordre de lecture, focus visible et
@@ -41,11 +42,21 @@ class Page(HTMLParser):
         self.tableaux = 0
         self.th = 0
         self.zoom_bloque = False
+        self.references = []  # identifiants cités par aria-labelledby
+        self.defiles_muets = 0
+        self.dans_th = False
+        self.th_texte = ""
+        self.th_vides = 0
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
         if a.get("id"):
             self.ids.append(a["id"])
+        self.references += (a.get("aria-labelledby") or "").split()
+        # Un tableau qui défile doit pouvoir défiler au clavier : atteint par Tab, et nommé.
+        if "defile" in (a.get("class") or "").split():
+            if a.get("tabindex") != "0" or not (a.get("aria-label") or a.get("aria-labelledby")):
+                self.defiles_muets += 1
         if tag == "html":
             self.lang = a.get("lang")
         elif tag == "title":
@@ -73,6 +84,7 @@ class Page(HTMLParser):
             self.tableaux += 1
         elif tag == "th":
             self.th += 1
+            self.dans_th, self.th_texte = True, ""
         elif tag == "meta" and a.get("name") == "viewport":
             v = a.get("content", "").replace(" ", "").lower()
             self.zoom_bloque = "user-scalable=no" in v or "maximum-scale=1" in v
@@ -80,6 +92,9 @@ class Page(HTMLParser):
     def handle_endtag(self, tag):
         if tag == "title":
             self.dans_titre = False
+        elif tag == "th" and self.dans_th:
+            self.dans_th = False
+            self.th_vides += not self.th_texte.strip()
         elif tag == "a" and self.lien is not None:
             self.liens.append(tuple(self.lien))
             self.lien = None
@@ -89,6 +104,8 @@ class Page(HTMLParser):
     def handle_data(self, data):
         if self.dans_titre:
             self.titre += data
+        if self.dans_th:
+            self.th_texte += data
         if self.lien is not None:
             self.lien[0] += data
 
@@ -128,6 +145,13 @@ def ecarts_page(chemin, html):
         e.append(f"12.6 : régions absentes : {', '.join(sorted(manque))}")
     if p.tableaux and not p.th:
         e.append("5.6 : tableau sans en-tête")
+    if p.th_vides:
+        e.append(f"5.6 : {p.th_vides} en-tête(s) de tableau vide(s)")
+    if p.defiles_muets:
+        e.append(f"12.8 : {p.defiles_muets} tableau(x) qui défile(nt) sans être atteint(s) au clavier ni nommé(s)")
+    perdues = sorted({r for r in p.references if r not in p.ids})
+    if perdues:
+        e.append(f"7.1 : aria-labelledby vers un identifiant absent : {', '.join(perdues)}")
     if p.zoom_bloque:
         e.append("10.4 : zoom bloqué par la balise viewport")
     return p.titre.strip(), e

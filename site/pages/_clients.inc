@@ -1,4 +1,4 @@
-<div class="defile">
+<div class="defile" role="group" tabindex="0" aria-label="Logiciels SFTP essayés">
 <table>
 <caption>Clients SFTP essayés sur un vrai serveur Plisur, réglages par défaut (décembre 2026)</caption>
 <thead><tr><th scope="col">Client</th><th scope="col">Résultat</th><th scope="col">Ce qu'il faut savoir</th></tr></thead>

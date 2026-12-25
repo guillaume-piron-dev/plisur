@@ -46,6 +46,13 @@ couples × 2 thèmes, **0 écart** ; le contraste le plus faible est 5,01:1 (sur
 Essayé aussi sur une page faite de fautes : chacune trouvée. Restent à voir à la main : sens des alternatives, ordre
 de lecture, focus visible au clavier, agrandissement à 200 %.
 
+Le 25/12, 13 pages passées en plus par axe-core 4 dans Chromium (WCAG 2.2 AA et bonnes pratiques), en clair et en sombre, à
+1 280 et 320 pixels de large (320 équivaut à un agrandissement de 400 %), avec le texte espacé du critère 10.12, puis au
+clavier : chaque arrêt de Tab visible et marqué, le lien d'évitement en premier. Trouvé et corrigé : tableaux défilants
+qu'on ne pouvait pas faire défiler au clavier, en-têtes de colonne vides, une section au nom absent, un débordement avec le
+texte espacé. **0 écart** ensuite ; le script vérifie désormais les trois premiers. Reste à faire par une personne : le
+sens des alternatives et l'ordre de lecture avec un lecteur d'écran.
+
 ## Mettre en ligne sur GitHub Pages
 
 Une fois le dépôt public (le workflow est sauté avant) :
