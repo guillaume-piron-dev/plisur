@@ -119,7 +119,7 @@ Hors périmètre : OpenSSH lui-même, le noyau, le client graphique (évaluable 
 | Gestion des failles | oui : délais, signalement privé | `SECURITY.md`, doc 20 |
 | Liste des composants (SBOM) | oui, SPDX | intégration continue |
 | Plan d'assurance sécurité (PAS) | **non** | à écrire si un organisme le demande |
-| Accessibilité du client (RGAA) | **non mesurée** | libellés accessibles testés, audit RGAA à faire |
+| Accessibilité (RGAA) | **contrôlée par nous, sans audit extérieur** : site sans écart relevé ; client utilisable au clavier et avec NVDA, un écart connu | `site/lisez_moi.md` ; doc 18 § 4, point 5 ; aucune déclaration de conformité faite |
 | Continuité | **non** : un seul auteur | voir § 5 |
 
 ## 4. Cryptographie, pour la déclaration
