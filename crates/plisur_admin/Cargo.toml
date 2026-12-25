@@ -1,6 +1,6 @@
 [package]
 name = "plisur_admin"
-version = "0.9.0-rc1"
+version = "0.9.0-rc2"
 description = "Programme plisur-admin : comptes, relations et configuration d'OpenSSH d'un serveur Plisur, en local"
 edition.workspace = true
 rust-version.workspace = true

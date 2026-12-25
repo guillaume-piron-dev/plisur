@@ -3,7 +3,7 @@
 Ce qui change pour qui installe ou utilise Plisur. Le détail de chaque choix est dans
 [`docs/decisions.md`](docs/decisions.md). Les versions suivront [SemVer](https://semver.org/lang/fr/).
 
-## 0.9.0-rc1, candidate
+## 0.9.0-rc2, candidate
 
 Première version à essayer, avant tout audit extérieur : ne lui confiez pas de vrais documents. Elle sert à trouver ce
 qui manque avant la 1.0 ; dites-le dans un ticket, une faille en
@@ -22,6 +22,8 @@ qui manque avant la 1.0 ; dites-le dans un ticket, une faille en
 - L'installeur Windows n'a pas de signature Authenticode : Windows affichera un avertissement. Vérifiez `SHA256SUMS`
   ([guide de l'administrateur, § 2](docs/guides/guide_administrateur.md)).
 - Le dépôt apt arrivera avec la première version qui n'est pas une candidate.
+
+La 0.9.0-rc1 (25/12/2026) n'a pas été publiée : même contenu, avec une ancienne icône. Son étiquette reste comme trace.
 
 ## Avant la candidate
 

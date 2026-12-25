@@ -61,6 +61,7 @@ Un logiciel de sécurité publié crée une attente : quelqu'un le croira entret
 | Quoi | Comment | Déjà en place |
 |---|---|---|
 | Failles des dépendances | `cargo-deny` (avis RustSec) à chaque modification ; trivy sur `Cargo.lock` chaque lundi (workflow « Sécurité ») ; Dependabot chaque semaine ; `cargo vet` : une nouvelle version d'une crate auditée par nous se relit avant d'entrer (pour `ml-kem` et `module-lattice`, relancer aussi `revues/outils/emulation_ml_kem_*.py` contre son code) | oui (`.github/dependabot.yml`, `rust.yml`, `securite.yml`) |
+| Failles de la version publiée | `version_publiee.yml`, chaque jour : dépendances de son étiquette et paquets Debian de son image (OpenSSH compris) ; un échec envoie un courriel et veut dire : corriger, refaire les installeurs, publier | oui |
 | Failles d'OpenSSH, d'`age`, de `russh`, des logiciels de transfert | skill `veille-failles-transfert` à chaque annonce ; `plisur-admin verifier` contrôle la version minimale d'OpenSSH | oui |
 | Signalements de vulnérabilité | `SECURITY.md` ; Guillaume reçoit la notification, une session de Claude prépare l'analyse et le correctif, Guillaume publie | délais visés, sans garantie (3 et 10 jours ouvrés) |
 | Lecteurs d'entrées | `fuzz/fuzz_long.sh` relancé après chaque changement d'un lecteur | oui |
