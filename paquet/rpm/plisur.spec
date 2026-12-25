@@ -151,6 +151,9 @@ fi
 %license /usr/share/licenses/plisur/LICENSE
 
 %changelog
+* Fri Dec 25 2026 Guillaume Piron (Untelec) <untelec.pro@gmail.com> - 0.9.0-1
+- Première version à essayer, avant tout audit : voir CHANGELOG.md.
+
 * Thu Dec 24 2026 Guillaume Piron (Untelec) <untelec.pro@gmail.com> - 0.9.0~rc1-1
 - Version candidate, à essayer : voir CHANGELOG.md.
 
