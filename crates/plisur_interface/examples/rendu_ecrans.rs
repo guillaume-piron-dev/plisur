@@ -35,7 +35,7 @@ impl Platform for Plateforme {
 }
 
 /// Les écrans : nom, page, onglet, coffre rempli.
-const ECRANS: [(&str, i32, i32, bool); 11] = [
+const ECRANS: [(&str, i32, i32, bool); 13] = [
     ("accueil", 0, 0, true),
     ("coffre_vide", 1, 0, false),
     ("coffre", 1, 0, true),
@@ -47,6 +47,8 @@ const ECRANS: [(&str, i32, i32, bool); 11] = [
     ("serveur", 2, 5, true),
     ("cle", 3, 0, true),
     ("premier_lancement", 0, 0, false),
+    ("echanger_sans_serveur", 2, 0, false),
+    ("envoyer_sans_serveur", 2, 0, false),
 ];
 
 fn contenu() -> plisur_client::coffre::Contenu {
@@ -54,6 +56,7 @@ fn contenu() -> plisur_client::coffre::Contenu {
         id: format!("{i:032x}"),
         nom: nom.into(),
         taille,
+        dossier: String::new(),
         range_le: 1_798_000_000 + i * 7_300,
         sha256: String::new(),
     };
@@ -64,6 +67,7 @@ fn contenu() -> plisur_client::coffre::Contenu {
             element(2, "Relevé bancaire novembre.pdf", 96_400),
             element(1, "Passeport.jpg", 2_310_144),
         ],
+        dossiers: vec!["Factures".into(), "Factures/2026".into(), "Voyages".into()],
         illisibles: 0,
     }
 }
@@ -208,10 +212,15 @@ fn main() -> Result<(), String> {
                 if ecran == "premier_lancement" {
                     v = Vue::default();
                 }
+                if ecran.ends_with("_sans_serveur") {
+                    (v.serveur, v.serveur_choisi, v.verifies) = (String::new(), None, Vec::new());
+                }
                 montrer(&f, &v);
                 f.set_page(page);
+                f.set_echange_explique(ecran == "echanger_sans_serveur");
                 f.set_onglet(onglet);
-                f.set_coffre_choisi(if rempli { 1 } else { -1 });
+                plisur_interface::coffre_ecran::viser(&f, 2, if rempli { 0 } else { 4 });
+                plisur_interface::coffre_ecran::viser(&f, 3, if rempli { 2 } else { 4 });
                 // Une ligne choisie : le détail s'affiche (Reçus : le fichier marqué ; Contacts : celui à vérifier).
                 f.set_recu_choisi(2);
                 f.set_contact_detail(2);

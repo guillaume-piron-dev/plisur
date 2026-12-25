@@ -85,8 +85,8 @@ Le destinataire sans compte (un cabinet, par exemple) passe par les étapes 1, 2
 
 Chaque niveau attrape ce que le précédent ne voit pas.
 
-1. **Tests unitaires et d'intégration** : 424 aujourd'hui (25/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
-2. **Banc** : vrais OpenSSH, vrais clients SFTP, vrais paquets (`cargo xtask banc` : 216 vérifications ;
+1. **Tests unitaires et d'intégration** : 435 aujourd'hui (25/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
+2. **Banc** : vrais OpenSSH, vrais clients SFTP, vrais paquets (`cargo xtask banc` : 217 vérifications ;
    `cargo xtask conteneur` : 22, dont les clients OpenSSH de Debian 12 et d'Ubuntu 24.04 ; `cargo xtask paquets` : 51,
    `.deb` et `.rpm` sur Debian 13, Ubuntu 26.04 et Fedora 43).
 3. **Tests d'écran automatiques** : le backend de test de Slint fait tourner l'interface sans affichage (aucun pixel
@@ -149,6 +149,9 @@ Chaque niveau attrape ce que le précédent ne voit pas.
    -Parcours`, dans un Windows neuf sans réseau, du double-clic sur le MSI au premier fichier rangé dans Mon coffre, ouvert,
    puis retrouvé après un nouveau lancement. **Obligatoire avant chaque version.** Règle : si l'on doit réfléchir pour
    suivre, c'est l'écran qui a tort.
+   **Mon coffre à la vraie souris (25/12)** : `essayer.ps1 -Coffre <dossier des programmes>`, avec le vrai Explorateur et
+   son presse-papiers : coller, sélection, clic droit, glisser dans un dossier, couper, copier vers l'Explorateur, glisser
+   depuis lui, second lancement, effacer un lot ; 17 vérifications sur 17.
 6. **Machines propres** : machines virtuelles Hyper-V neuves (`banc/machine.ps1`). Une Debian 13 (constat C9 : identifiants systemd et réseau privé du facteur ;
    **faite le 22/12**, `banc/machine.ps1`, 11 sur 11 ; **refaite le soir sur une machine neuve, 13 sur 13, puis 14 sur 14 avec la reconnexion de l'administrateur (constat C14)**, dont la
    conservation par son service durci sous un vrai systemd). **Passage à la version suivante** (22/12 au soir,

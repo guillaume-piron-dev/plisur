@@ -180,7 +180,15 @@ mkdir -p "$T/cle_usb" && cp -p "$C/cabinet/entree/"* "$T/cle_usb/" && chmod -R a
 
 # 8. cabinet reçoit, vérifie et ouvre : les trois envois signés et le dépôt mode A à l'identique, puis tout est effacé
 #    sur le serveur.
-plisur --dossier "$K" serveur choisir 127.0.0.1 22 cabinet "$EMPREINTE" > /dev/null
+"$A" compte connexion cabinet --adresse 127.0.0.1 > "$T/connexion_cabinet.txt" 2> "$T/connexion.err"
+plisur --dossier "$K" serveur importer "$T/connexion_cabinet.txt" 'SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU' > "$T/importer_faux.out" 2>&1
+r1=$?
+[ ! -e "$K/serveur.txt" ]
+r2=$?
+plisur --dossier "$K" serveur importer "$T/connexion_cabinet.txt" "$EMPREINTE" > "$T/importer.out" 2>&1
+r3=$?
+[ "$r1" != 0 ] && [ "$r2" = 0 ] && [ "$r3" = 0 ] && grep -q "Clé des accusés ajoutée" "$T/importer.out" && grep -qF "$EMPREINTE" "$T/connexion.err"
+verif fichier_de_connexion $? "fausse empreinte : code $r1, rien d'enregistré ; bonne : $(head -c 60 "$T/importer.out")…"
 plisur --dossier "$K" recevoir --vers "$T/arrivee" > "$T/recevoir1.out" 2>&1
 r=$?
 entree=$(ls -A "$C/cabinet/entree" | wc -l)

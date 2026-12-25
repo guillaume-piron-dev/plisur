@@ -38,6 +38,8 @@ slint = { version = "1.19.1", default-features = false, features = ["std", "comp
 # la même fonction `clock` : aucun crate de plus.
 chrono = { version = "0.4.46", default-features = false, features = ["clock"] }
 # La fenêtre « Choisir… » du système (Windows, macOS, portail XDG sous Linux), pour ne jamais avoir à taper un chemin.
+# Copier-coller de fichiers avec l'Explorateur, le Finder ou le bureau Linux ; déjà dans l'arbre par Slint.
+arboard = { version = "3.7.0", default-features = false }
 rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 
 [build-dependencies]

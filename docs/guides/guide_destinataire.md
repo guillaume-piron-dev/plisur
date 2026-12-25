@@ -6,8 +6,8 @@ ailleurs, que vos fichiers redeviennent lisibles.
 
 Le parcours Windows de ce guide (§ 1 à 5) a été suivi sur un Windows 11 neuf le 23/12, avec un vrai serveur en conteneur.
 Le reste (envoyer, export des accusés, ouvrir sans Plisur) ne l'a pas encore été d'un bout à l'autre. Ses commandes sont essayées par le banc du
-client (`banc/essais/essai_client_plisur.sh`, 16 vérifications) et, sous Windows, par le parcours des guides dans
-Windows Sandbox (identité, carte, clé SSH, kit, réception d'un fichier déposé avec WinSCP). [banc : client, 16 vérifications sur 16 ;
+client (`banc/essais/essai_client_plisur.sh`, 17 vérifications) et, sous Windows, par le parcours des guides dans
+Windows Sandbox (identité, carte, clé SSH, kit, réception d'un fichier déposé avec WinSCP). [banc : client, 17 vérifications sur 17 ;
 essai : Windows 11 neuf, parcours des guides]
 
 > **Statut** : avant tout audit. Rien n'est encore prêt pour protéger de vrais documents : il manque l'audit externe et un
@@ -82,13 +82,32 @@ votre organisation.
 
 ## 2 bis. Garder des fichiers pour vous : Mon coffre
 
-Aucun serveur, aucun réseau. Glissez un fichier sur la fenêtre, ou « Choisir des fichiers… » : une copie chiffrée entre au
-coffre. Elle est relue depuis le disque et comparée à l'original avant d'être annoncée ; l'original n'est jamais touché, et
+Aucun serveur, aucun réseau. Glissez des fichiers ou des dossiers sur la fenêtre, collez-les (Ctrl+V), ou « Choisir des
+fichiers… » : une copie chiffrée entre au coffre. Elle est relue depuis le disque et comparée à l'original avant d'être annoncée ; l'original n'est jamais touché, et
 reste en clair là où il est : à vous de décider s'il y reste. [tests : `ranger_lister_ouvrir_retirer`,
 `de_l_installation_au_premier_fichier_sans_terminal`]
 
 <img src="images/coffre.png" width="720" alt="Mon coffre : le cadre où glisser un fichier, la liste des fichiers rangés avec leur date et leur taille, et les boutons « Ouvrir », « Enregistrer une copie dans… » et « Retirer du coffre… ».">
 
+Il se tient comme l'explorateur de fichiers de votre ordinateur :
+
+| Pour | À la souris | Au clavier |
+|---|---|---|
+| choisir plusieurs fichiers | Ctrl+clic, Maj+clic | Maj+flèches, Ctrl+A |
+| voir toutes les actions | clic droit | touche Menu, ou Maj+F10 |
+| ouvrir un fichier, entrer dans un dossier | double-clic | Entrée |
+| remonter d'un dossier | « ↑ », ou son nom en haut | Retour arrière |
+| copier, couper, coller | clic droit | Ctrl+C, Ctrl+X, Ctrl+V |
+| ranger dans un dossier | glisser dessus | Ctrl+X, puis Ctrl+V dans le dossier |
+| renommer, retirer | clic droit | F2, Suppr |
+
+- **Les dossiers** se créent (« Nouveau dossier ») ou s'importent entiers, avec leurs sous-dossiers. Leurs noms, et ceux que
+  vous donnez aux fichiers, sont chiffrés eux aussi. Le même fichier n'entre pas deux fois au même endroit ; un autre du même
+  nom entre sous « nom (2) ». [tests : `dossiers_importer_deplacer_renommer_sortir`, `mon_coffre_comme_un_explorateur`]
+- **Copier vers votre ordinateur** : Copier, puis Coller dans l'Explorateur. Plisur prépare pour cela des copies **en clair** ;
+  une fois collées, « Effacer ces copies ». Glisser du coffre vers l'Explorateur n'est pas possible.
+- **Aperçu du texte** (clic droit) montre un fichier texte, à sélectionner et à copier, sans rien écrire en clair sur le
+  disque. [test : `apercu_du_texte_sans_rien_ecrire`]
 - **Ouvrir** écrit une copie **en clair** sur ce poste et l'ouvre. Modifiée, elle ne remplace pas celle du coffre :
   rangez-la de nouveau. « Effacer ces copies » retire celles qui n'ont pas changé, jamais une copie modifiée. Un fichier
   qui peut lancer un programme est seulement montré dans son dossier. [test : `une_copie_modifiee_n_est_jamais_effacee`]
@@ -100,7 +119,9 @@ reste en clair là où il est : à vous de décider s'il y reste. [tests : `rang
   coffre… » : la sauvegarde du dossier et l'ancien kit. [test : `poste_perdu_le_kit_reprend_le_coffre_ailleurs`]
 
 Ce que le coffre ne fait pas : il ne protège pas d'un logiciel malveillant dans votre session ouverte, qui peut lire ce que
-vous ouvrez ; et sans votre identité ni une copie du kit, personne ne peut le rouvrir.
+vous ouvrez ; et sans votre identité ni une copie du kit, personne ne peut le rouvrir. Si le fichier où il garde ses dossiers
+est abîmé, aucun de vos fichiers n'est perdu : ils se montrent tous ensemble, sous leur nom d'origine.
+[test : `rangement_abime_rien_n_est_perdu`]
 
 ## 3. Ce que vous remettez à l'administrateur
 
@@ -127,7 +148,12 @@ créé avec `--plisur`.
 L'administrateur vous donne l'adresse, le port, votre nom de compte et l'**empreinte** de la clé du serveur
 (`SHA256:…`), par un autre chemin que le courriel qui annonce le serveur (de vive voix, au téléphone, sur papier).
 
-Dans la fenêtre, onglet **Serveur** : remplissez les quatre champs, puis « Essayer la connexion » (rien n'est enregistré)
+**Il vous a remis un fichier de connexion ?** Dans Échanger, « J'ai un fichier de connexion… », ou glissez-le sur la fenêtre :
+tout se remplit. Comparez l'empreinte affichée avec celle qu'il vous dit de vive voix, puis « Enregistrer ce serveur ». Au
+terminal : `plisur serveur importer <fichier> <empreinte SHA256:…>`, qui refuse si elles diffèrent.
+[test : `fichier_de_connexion_glisse_sur_la_fenetre` ; banc : client, `fichier_de_connexion`]
+
+Sinon, dans la fenêtre, onglet **Serveur** : remplissez les quatre champs, puis « Essayer la connexion » (rien n'est enregistré)
 et « Enregistrer ce serveur ». L'essai dit si l'empreinte est la bonne et si votre compte accepte votre clé ; tant que
 l'administrateur n'a pas enregistré vos clés (§ 3), il le dit aussi. Au terminal :
 

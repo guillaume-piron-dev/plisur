@@ -13,6 +13,14 @@ demandait un serveur, et rien à l'écran ne disait où aller sans lui. Cette ve
   fichier (ou « Choisir des fichiers… »), il est chiffré, relu et comparé à l'original ; la liste, « Ouvrir »,
   « Enregistrer une copie dans… », « Retirer du coffre… ». Aucun format nouveau : un coffre est fait d'envois signés que
   l'on s'adresse, et son kit de récupération le reprend sur un autre poste.
+- Mon coffre se tient **comme un explorateur de fichiers** : plusieurs fichiers à la fois (Ctrl, Maj, Ctrl+A), menu au clic
+  droit, copier, couper et coller, avec l'Explorateur de Windows dans les deux sens ; **dossiers** à créer, importer
+  entiers, renommer et déplacer, à la souris aussi ; tri par nom, date ou taille ; aperçu d'un texte, à sélectionner et à
+  copier, sans rien écrire en clair. Les dossiers et les noms donnés sont chiffrés et signés comme le reste ; le kit les
+  reprend avec les fichiers.
+- Un **fichier de connexion** : `plisur-admin compte connexion <nom> --adresse <hôte>` écrit tout ce que le client demande
+  (adresse, port, compte, empreinte, clé des accusés). Le client le lit (bouton, glisser, `plisur serveur importer`) et
+  n'enregistre rien avant que l'empreinte, dite de vive voix, ait été comparée.
 - Un **accueil** à deux cartes : Mon coffre, ou Échanger (les onglets d'avant).
 - « Choisir… » ouvre la fenêtre de choix du système partout où il fallait taper un chemin (sous Linux, celle du bureau :
   `xdg-desktop-portal` ou `zenity`).
@@ -24,6 +32,9 @@ demandait un serveur, et rien à l'écran ne disait où aller sans lui. Cette ve
 - La mise en route tient en deux étapes : votre nom, puis la copie du kit. Choisir sa clé USB suffit : la copie y est
   écrite, relue et vérifiée. Le serveur ne se demande plus que dans Échanger, avec un bouton « Je n'ai pas de serveur ».
 - « Clé et récupération » n'est plus un onglet : c'est une page, depuis l'accueil.
+- Échanger, sans serveur, explique ce qu'il faut et qui le donne, au lieu de montrer des champs que rien ne peut remplir ;
+  « Envoyer » dit ce qui manque tant qu'il est gris.
+- Une seule fenêtre par dossier du client : un second lancement ramène celle qui est ouverte.
 
 ### Corrigé
 - Un message d'erreur restait affiché sur tous les onglets : il reste là où il a été dit.

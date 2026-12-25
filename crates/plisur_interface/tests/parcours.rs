@@ -165,7 +165,7 @@ fn de_l_installation_au_premier_fichier_sans_terminal() {
 
     // 2. Les deux fichiers pour l'administrateur.
     presser(&f, "Échanger. Envoyer des fichiers");
-    presser(&f, "Aller à cette étape");
+    presser(&f, "J'ai ces renseignements");
     assert_eq!(f.get_onglet(), 5, "l'étape du serveur s'ouvre");
     ecrire(&f, "Dossier où écrire vos deux fichiers", &usb.display().to_string());
     reussi(&f, "Enregistrer mes clés publiques");
@@ -219,6 +219,7 @@ fn de_l_installation_au_premier_fichier_sans_terminal() {
     assert!(m.starts_with("2 fichier(s) repris"), "{m}");
     element(&f, "contrat.txt, rangé le ");
     f.invoke_aller(2);
+    presser(&f, "J'ai ces renseignements");
     f.set_onglet(5);
     ecrire(&f, "Dossier où écrire vos deux fichiers", &usb2.display().to_string());
     reussi(&f, "Enregistrer mes clés publiques");

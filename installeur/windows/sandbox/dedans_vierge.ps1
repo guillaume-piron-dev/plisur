@@ -28,7 +28,7 @@ New-Item -ItemType Directory C:\cle_usb | Out-Null
 Ecrit 'Dossier où enregistrer' 'C:\cle_usb'; Presse 'Enregistrer une copie lisible'; Vu 'Copie du kit'; Image 'kit_enregistre'
 Presse 'Vérifier que ce kit'; Vu 'Kit valide'; Presse 'Effacer le kit'; Vu 'Kit effacé'; Image 'kit_range'
 Presse 'Mise en route terminée'; Vu 'Que voulez-vous faire'; Image 'accueil'
-Presse 'Mon coffre. Garder'; Vu 'Glissez un fichier ici'; Image 'coffre_vide'
+Presse 'Mon coffre. Garder'; Vu 'Glissez des fichiers ou des dossiers ici'; Image 'coffre_vide'
 $docs=[Environment]::GetFolderPath('MyDocuments')
 Set-Content "$docs\contrat été.txt" 'le contrat' -Encoding utf8; [IO.File]::WriteAllBytes("$docs\photos.zip",(New-Object byte[] 30000000))
 # La vraie fenêtre de choix de Windows, au clavier.

@@ -22,6 +22,7 @@ pub mod alerte;
 pub mod annuaire;
 pub mod autorite;
 pub mod compte;
+pub mod connexion;
 pub mod copie_journal;
 pub mod derogation;
 pub mod diagnostic;
