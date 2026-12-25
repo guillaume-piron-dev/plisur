@@ -24,6 +24,8 @@ essai : Windows 11 neuf, parcours des guides]
   avec `plisur-agent` et `plisur-mcp` pour qui automatise. Tout ce qui va jusqu'à votre premier fichier (§ 2 à 5) se
   fait dans la fenêtre ; ce guide donne ensuite la même chose au terminal.
 - **Linux** : les programmes `plisur` et `plisur-interface` des versions publiées (compilés pour glibc 2.28 et plus).
+  Les boutons « Choisir… » ouvrent la fenêtre du bureau (`xdg-desktop-portal`, présent avec GNOME et KDE, sinon `zenity`) ;
+  sans elle, Plisur le dit, et les fichiers se glissent sur la fenêtre.
 - **macOS** : le client se compile et passe ses tests sur un vrai Mac (celui de l'intégration continue), mais personne
   dans le projet ne l'a encore essayé à la main ([#18](../../../../issues/18)). Aucun paquet : `cargo build --release -p
   plisur_client -p plisur_interface` depuis le code.
