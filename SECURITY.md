@@ -2,11 +2,11 @@
 
 ## Statut
 
-Projet **avant tout audit externe** : le serveur, le client et les paquets fonctionnent et sont essayés, mais aucune
-version n'est publiée ni prise en charge. N'utilisez pas ce code pour
-protéger de vrais documents avant la première version publiée et auditée.
+Projet **avant tout audit externe** : le serveur, le client et les paquets fonctionnent et sont essayés, mais aucun
+prestataire extérieur ne les a relus. La version candidate 0.9.0-rc2 est publiée pour être essayée, sans prise en charge
+garantie. N'utilisez pas ce code pour protéger de vrais documents avant la première version auditée.
 
-*Not externally audited: server, client and packages work and are tested, but no release is published or supported yet. Do not use this code to protect real
+*Not externally audited: server, client and packages work and are tested, and release candidate 0.9.0-rc2 is published for testing only, without guaranteed support. Do not use this code to protect real
 documents before the first audited release.*
 
 ## Signaler une vulnérabilité / Reporting a vulnerability
