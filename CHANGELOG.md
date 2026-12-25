@@ -3,6 +3,33 @@
 Ce qui change pour qui installe ou utilise Plisur. Le détail de chaque choix est dans
 [`docs/decisions.md`](docs/decisions.md). Les versions suivront [SemVer](https://semver.org/lang/fr/).
 
+## 0.9.1, en préparation
+
+Un premier utilisateur, sur un poste sans outils de développement, n'a pas pu finir la mise en route de la 0.9.0 : elle
+demandait un serveur, et rien à l'écran ne disait où aller sans lui. Cette version refait ce parcours.
+
+### Ajouté
+- **Mon coffre** : garder des fichiers chiffrés sur son poste, sans serveur, sans contact et sans terminal. On glisse un
+  fichier (ou « Choisir des fichiers… »), il est chiffré, relu et comparé à l'original ; la liste, « Ouvrir »,
+  « Enregistrer une copie dans… », « Retirer du coffre… ». Aucun format nouveau : un coffre est fait d'envois signés que
+  l'on s'adresse, et son kit de récupération le reprend sur un autre poste.
+- Un **accueil** à deux cartes : Mon coffre, ou Échanger (les onglets d'avant).
+- « Choisir… » ouvre la fenêtre de choix du système partout où il fallait taper un chemin.
+- Installeur Windows : une icône sur le bureau, et Plisur s'ouvre à la fin de l'installation (pas lors d'un déploiement
+  silencieux).
+- `plisur --version` ; nom, version et éditeur dans les propriétés des quatre programmes Windows.
+
+### Changé
+- La mise en route tient en deux étapes : votre nom, puis la copie du kit. Choisir sa clé USB suffit : la copie y est
+  écrite, relue et vérifiée. Le serveur ne se demande plus que dans Échanger, avec un bouton « Je n'ai pas de serveur ».
+- « Clé et récupération » n'est plus un onglet : c'est une page, depuis l'accueil.
+
+### Corrigé
+- Un message d'erreur restait affiché sur tous les onglets : il reste là où il a été dit.
+- Un envoi fait dans un dossier était dit « déposé sur le serveur ».
+- Un fichier reçu puis déplacé ou effacé restait « Nouveau » : il est dit « Absent ».
+- L'aide de `plisur ouvrir` ne disait pas l'option `--kit`.
+
 ## 0.9.0, première version à essayer
 
 La même chose que la candidate rc2 ci-dessous, avec trois défauts du client corrigés. Elle reste **à essayer** : aucun

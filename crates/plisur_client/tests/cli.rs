@@ -25,6 +25,13 @@ fn numero(sortie: &str) -> String {
 }
 
 #[test]
+fn la_version_se_demande() {
+    let d = tempfile::tempdir().unwrap();
+    let (ok, sortie, _) = plisur(d.path(), &["--version"]);
+    assert!(ok && sortie == format!("plisur {}\n", env!("CARGO_PKG_VERSION")), "{sortie}");
+}
+
+#[test]
 fn deux_personnes_se_verifient_puis_une_cle_change() {
     let d = tempfile::tempdir().unwrap();
     let (alice, bob) = (d.path().join("alice"), d.path().join("bob"));

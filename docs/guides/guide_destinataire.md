@@ -19,8 +19,9 @@ essai : Windows 11 neuf, parcours des guides]
   d'administrateur. Il n'a pas encore de signature reconnue par Windows : le navigateur peut le retenir et
   demander s'il faut le conserver, et SmartScreen avertir à l'ouverture ([doc 18](../18_parcours_de_bout_en_bout.md) § 5).
   Conservez-le, puis comparez son empreinte à celle de `SHA256SUMS` **avant** de l'ouvrir ; si elle diffère, supprimez-le.
-  Deux programmes sont installés : `plisur-interface` (la fenêtre : Envoyer, Reçus, Envoyés, Accusés, Contacts, Clé
-  et récupération, Serveur) et `plisur` (la ligne de commande). Tout ce qui va jusqu'à votre premier fichier (§ 2 à 5) se
+  Une fois l'installation finie, Plisur s'ouvre ; ensuite, son icône est sur le bureau et dans le menu Démarrer.
+  Sont installés `plisur-interface` (la fenêtre) et `plisur` (la ligne de commande, ajoutée au `PATH` de votre compte),
+  avec `plisur-agent` et `plisur-mcp` pour qui automatise. Tout ce qui va jusqu'à votre premier fichier (§ 2 à 5) se
   fait dans la fenêtre ; ce guide donne ensuite la même chose au terminal.
 - **Linux** : les programmes `plisur` et `plisur-interface` des versions publiées (compilés pour glibc 2.28 et plus).
 - **macOS** : le client se compile et passe ses tests sur un vrai Mac (celui de l'intégration continue), mais personne
@@ -29,29 +30,29 @@ essai : Windows 11 neuf, parcours des guides]
 - **Où** : la page « Télécharger » du site, ou les [versions du dépôt](../../../../releases). Le client se construit aussi
   depuis le code, avec les prérequis de [CONTRIBUTING](../../CONTRIBUTING.md).
 
-Les images de ce guide viennent de la 0.9.0-rc1 construite par GitHub, sur un Windows 11 neuf ; les noms sont des exemples.
+Ce guide décrit la 0.9.1. Ses images sont dessinées par Plisur lui-même (`rendu_ecrans`), sur des données d'exemple.
 
 Le client range ses données dans le dossier de données de votre compte ; `--dossier <d>` ou la variable
 `PLISUR_DOSSIER` en choisit un autre.
 
 ## 2. Créer votre identité et garder votre kit
 
-Au premier lancement, la fenêtre vous guide : un bandeau « Mise en route » dit l'étape (votre identité, la copie de
-votre kit, votre serveur), et « Y aller » mène au bon champ. « Plus tard » le cache jusqu'au prochain lancement.
-[test d'écran : `mise_en_route_guidee_au_clavier`]
+Au premier lancement, la fenêtre vous guide en deux étapes : votre nom, puis la copie de votre kit. Aucun serveur n'est
+demandé. « Plus tard » remet la seconde au prochain lancement. [test d'écran : `mise_en_route_guidee_au_clavier` ; essai :
+Windows neuf, `installeur/windows/sandbox/essayer.ps1 -Parcours`]
 
-<img src="images/mise_en_route.png" width="720" alt="La fenêtre au premier lancement : « Mise en route, étape 1 sur 3 : créer votre identité », un champ pour votre nom et le bouton « Créer mon identité ».">
+<img src="images/mise_en_route.png" width="720" alt="La fenêtre au premier lancement : « Bienvenue. Quel est votre nom ? », un champ et le bouton « Créer mon identité ».">
 
 1. **Votre identité** : tapez votre nom, puis « Créer mon identité ». Elle naît sur ce poste : une clé de réception `age`
    post-quantique et une clé de signature (Ed25519 et ML-DSA-65). Sous Windows, ces clés sont protégées par DPAPI. Rien
    n'est créé sur le serveur. Un **kit de récupération** naît avec elle.
-2. **La copie du kit** : indiquez un dossier hors de ce poste (une clé USB ; le dossier se glisse aussi sur la fenêtre),
-   puis « Enregistrer une copie ». Imprimez-la ou recopiez-la si vous préférez le papier.
-3. **Vérifiez-la** : « Vérifier ce kit » ; le chemin de la copie est déjà rempli.
-4. Rangez-la loin de ce poste : elle est en clair, qui la lit peut ouvrir vos fichiers. Puis « Effacer le kit d'ici »,
+2. **La copie du kit** : branchez une clé USB, « Choisir ma clé USB… » : Plisur y écrit la copie, la relit et la vérifie.
+   Dans un dossier de ce même poste, elle n'est pas une sauvegarde : Plisur le dit, et attend que vous la mettiez
+   ailleurs (ou l'imprimiez) puis « Vérifier ce kit ».
+3. Rangez-la loin de ce poste : elle est en clair, qui la lit peut ouvrir vos fichiers. Puis « Effacer le kit d'ici »,
    possible une fois une copie vérifiée.
 
-<img src="images/cle_et_recuperation.png" width="720" alt="L'onglet « Clé et récupération » : le nom et l'empreinte de l'identité, l'avis « Le kit est encore sur ce poste », les boutons « Enregistrer une copie », « Effacer le kit d'ici » et « Vérifier ce kit ».">
+<img src="images/cle_et_recuperation.png" width="720" alt="La page « Clé et récupération » : l'avis « Le kit est encore sur ce poste », le bouton « Choisir ma clé USB », puis le nom, l'empreinte et la protection de la clé.">
 
 Au terminal :
 
@@ -67,17 +68,44 @@ qu'une version d'avant avait laissé en clair est protégé à la première ouve
 `copie_lisible_ailleurs_puis_original_efface`, `kit_copie_verifie_puis_efface_de_l_ecran`]
 
 Vérifiez bien la copie, pas le fichier d'origine : le client note la date de la dernière copie vérifiée, et
-`plisur diagnostic` comme l'onglet **Clé et récupération** avertissent tant qu'il n'y en a aucune. Après une mise à jour,
+`plisur diagnostic` comme l'accueil avertissent tant qu'il n'y en a aucune. Après une mise à jour,
 cet avis paraît une fois pour les identités plus anciennes : vérifiez votre copie, il disparaît.
 
 C'est le seul moyen de rouvrir vos fichiers si ce poste est perdu. [banc : client, `kit_de_recuperation`]
+
+L'accueil propose ensuite deux usages : **Mon coffre** (§ 2 bis), sans serveur, et **Échanger** (§ 3 à 7), avec celui de
+votre organisation.
+
+<img src="images/accueil.png" width="720" alt="L'accueil de Plisur : deux grandes cartes, « Mon coffre » et « Échanger », et l'état du kit de récupération.">
+
+## 2 bis. Garder des fichiers pour vous : Mon coffre
+
+Aucun serveur, aucun réseau. Glissez un fichier sur la fenêtre, ou « Choisir des fichiers… » : une copie chiffrée entre au
+coffre. Elle est relue depuis le disque et comparée à l'original avant d'être annoncée ; l'original n'est jamais touché, et
+reste en clair là où il est : à vous de décider s'il y reste. [tests : `ranger_lister_ouvrir_retirer`,
+`de_l_installation_au_premier_fichier_sans_terminal`]
+
+<img src="images/coffre.png" width="720" alt="Mon coffre : le cadre où glisser un fichier, la liste des fichiers rangés avec leur date et leur taille, et les boutons « Ouvrir », « Enregistrer une copie dans… » et « Retirer du coffre… ».">
+
+- **Ouvrir** écrit une copie **en clair** sur ce poste et l'ouvre. Modifiée, elle ne remplace pas celle du coffre :
+  rangez-la de nouveau. « Effacer ces copies » retire celles qui n'ont pas changé, jamais une copie modifiée. Un fichier
+  qui peut lancer un programme est seulement montré dans son dossier. [test : `une_copie_modifiee_n_est_jamais_effacee`]
+- **Retirer du coffre…** efface pour de bon, après confirmation.
+- **Où il est** : `Documents/Plisur - coffre`. « Changer… » en choisit un autre, ou ouvre un coffre qui existe déjà.
+- **Le sauvegarder** : copiez ce dossier ailleurs. Il ne montre que le nombre de fichiers, leur taille et leurs dates, ni
+  les noms ni le contenu. Ne rangez pas la copie du kit au même endroit.
+- **Ordinateur perdu** : installez Plisur sur un autre, créez une identité, puis Mon coffre, « Reprendre un ancien
+  coffre… » : la sauvegarde du dossier et l'ancien kit. [test : `poste_perdu_le_kit_reprend_le_coffre_ailleurs`]
+
+Ce que le coffre ne fait pas : il ne protège pas d'un logiciel malveillant dans votre session ouverte, qui peut lire ce que
+vous ouvrez ; et sans votre identité ni une copie du kit, personne ne peut le rouvrir.
 
 ## 3. Ce que vous remettez à l'administrateur
 
 Deux fichiers, qui ne contiennent que des clés publiques : vos deux clés de réception (celle de votre identité et
 celle de votre kit) et votre clé SSH, créée sur le poste à ce moment-là.
 
-Dans la fenêtre, onglet **Serveur** : choisissez un dossier, puis « Enregistrer mes clés ». Vous y trouvez
+Dans la fenêtre, **Échanger**, onglet **Serveur** : choisissez un dossier, puis « Enregistrer mes clés ». Vous y trouvez
 `<votre nom>_age.pub` et `<votre nom>_ssh.pub` ; un fichier du même nom n'est jamais remplacé. Au terminal :
 
 ```sh
@@ -136,7 +164,7 @@ l'onglet compte les nouveaux (après la mise à jour qui apporte cet état, les 
 qu'il vous l'a bien envoyé. [tests d'écran : `recus_en_tableau_nouveau_ou_ouvert_et_compte_des_nouveaux`,
 `recu_choisi_s_ouvre_s_affiche_ou_s_enregistre_ailleurs`, `copie_ouverture_et_kit_sur_le_poste`]
 
-L'onglet **Clé et récupération** dit comment vos clés sont protégées sur ce poste, vous avertit tant que le fichier du
+La page **Clé et récupération** (depuis l'accueil) dit comment vos clés sont protégées sur ce poste, vous avertit tant que le fichier du
 kit y est encore, et vérifie votre copie du kit (le même contrôle que `plisur kit verifier`).
 
 Le compte rendu et le détail d'un reçu disent **quand le fichier a été envoyé**, d'après l'expéditeur qui l'a signé, et

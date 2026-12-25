@@ -189,7 +189,7 @@ client Plisur disent pourquoi, `sftp` d'OpenSSH affiche seulement « Failure ».
 (10 Gio par défaut).
 
 **Les clés d'un destinataire.** Le fichier `--destinataires` contient ses **deux** clés de réception, une par ligne :
-celle de son identité et celle de son kit de récupération. Le plus simple : dans sa fenêtre Plisur, onglet **Serveur**,
+celle de son identité et celle de son kit de récupération. Le plus simple : dans sa fenêtre Plisur, Échanger, onglet **Serveur**,
 « Enregistrer mes clés » (ou `plisur identite exporter <dossier>`) écrit les deux fichiers à vous remettre. Assurez-vous
 qu'ils viennent bien de lui : qui les remplacerait recevrait ses fichiers. À la main, il trouve ses clés de réception sur
 sa carte de contact (`plisur identite carte`, lignes `age:` et `recuperation:`) :

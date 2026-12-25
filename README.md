@@ -95,7 +95,7 @@ flowchart TD
 | [`plisur_facteur`](crates/plisur_facteur) | programme `plisur-facteur` (son propre UID, sans réseau) : remise vers le destinataire, accusé signé, journal chaîné | 43 vérifications avec de vrais UID, dont le cloisonnement par le noyau |
 | [`paquet/`](paquet/lisez_moi.md) | paquets `.deb` (Debian, Ubuntu) et `.rpm` (Fedora) : programmes, minuteries systemd durcies (facteur chaque minute, autocontrôle chaque heure), installation sans toucher OpenSSH, retrait sans perte | 51 vérifications sur Debian 13, Ubuntu 26.04 et Fedora 43 propres (`cargo xtask paquets`), 9 sous systemd, 14 sur une vraie machine Debian 13 (`banc/machine.ps1`) |
 
-**En chiffres :** 413 tests automatisés, rejoués à chaque modification · 216 vérifications de bout en bout dans un
+**En chiffres :** 424 tests automatisés, rejoués à chaque modification · 216 vérifications de bout en bout dans un
 conteneur Debian 13 avec OpenSSH 10.0p2, en local et dans l'intégration continue de ce dépôt ([workflow Banc](../../actions/workflows/banc.yml)) · des
 milliards d'entrées aléatoires envoyées aux lecteurs (fuzzing, en local : [`fuzz/resultats.md`](fuzz/resultats.md)), aucun plantage · les programmes
 du serveur construits par GitHub sont, octet pour octet, ceux reconstruits sur le poste ([`verifier_reproductible.sh`](publication/verifier_reproductible.sh)) · `clippy` en mode strict, `cargo-deny`, gitleaks,
@@ -127,6 +127,9 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 
 <p align="center"><img src="docs/medias/site_accueil.png" alt="Page d'accueil du site de Plisur"></p>
 <p align="center"><sub>Le site : page d'accueil (<a href="site/lisez_moi.md"><code>site/</code></a>, responsive, sans vente), <a href="https://guillaume-piron-dev.github.io/plisur/">en ligne</a> depuis le 24/12/2026.</sub></p>
+
+À partir de la 0.9.1 (en préparation), le client sert aussi **sans serveur** : « Mon coffre » garde des fichiers chiffrés sur
+son propre poste ([guide § 2 bis](docs/guides/guide_destinataire.md#2-bis-garder-des-fichiers-pour-vous--mon-coffre)).
 
 Le parcours de bout en bout (site, téléchargement, installation, premier échange, accusés) est décrit dans
 [`docs/18`](docs/18_parcours_de_bout_en_bout.md) ; il n'y a pas d'espace client à pirater : rien n'est vendu, les

@@ -28,6 +28,7 @@
 //! plisur [--dossier <d>] kit enregistrer <dossier ou fichier neuf>
 //! plisur [--dossier <d>] kit effacer
 //! plisur [--dossier <d>] diagnostic [--reseau]
+//! plisur --version
 //! ```
 //!
 //! `--vers-serveur` dépose par SFTP sur le serveur Plisur choisi, pour le compte du destinataire ; `--vers-dossier`
@@ -98,6 +99,7 @@ const AIDE: &str = "usage :
                                                       sur un poste perdu)
   plisur [--dossier <d>] diagnostic [--reseau]        l'état du client sur ce poste, sans rien de secret, à lire
                                                       ou à donner au support (--reseau : essaie le serveur)
+  plisur --version                                    la version de Plisur
 
 Dossier : --dossier, sinon PLISUR_DOSSIER, sinon le dossier de données de votre compte.";
 
@@ -119,6 +121,7 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
     let mut sortie = std::io::stdout().lock();
     let mut ecrire = |texte: &str| sortie.write_all(texte.as_bytes()).map_err(|e| Erreur::new(e.to_string()));
     match args.as_slice() {
+        ["--version"] => ecrire(&format!("plisur {}\n", env!("CARGO_PKG_VERSION"))),
         ["identite", "creer", "--nom", nom] => {
             let i = Identite::creer(&dossier, nom)?;
             let carte = i.carte()?;

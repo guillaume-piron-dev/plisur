@@ -1,5 +1,5 @@
-﻿# Images des écrans de Plisur à 100, 150 et 200 %, en clair et en sombre, onglet par onglet (choisis par UI Automation,
-# comme un lecteur d'écran) : 7 onglets × 3 échelles × 2 thèmes = 42 images.
+﻿# Images des écrans de Plisur à 100, 150 et 200 %, en clair et en sombre, écran par écran (choisis par UI Automation,
+# comme un lecteur d'écran) : 9 écrans × 3 échelles × 2 thèmes = 54 images.
 # Usage : captures_ecrans.ps1 -Exe <plisur-interface.exe> -Dossier <dossier de démonstration> -Sortie <dossier>
 #         [-ParCapture 60] [-Limite 1200]
 # Chaque capture a au plus -ParCapture secondes, l'ensemble -Limite secondes : une capture bloquée est arrêtée, notée
@@ -8,10 +8,12 @@ param([string]$Exe, [string]$Dossier, [string]$Sortie, [int]$ParCapture = 60, [i
 $ErrorActionPreference = "Stop"
 New-Item -ItemType Directory -Force $Sortie | Out-Null
 $script = Join-Path $PSScriptRoot "capture_onglet.ps1"
-# Les onglets dans l'ordre de l'écran ; la ligne choisie : Carole (à vérifier) dans Contacts, pour montrer la saisie du
+# L'accueil, Mon coffre et la clé, puis les onglets d'Échanger ; la ligne choisie : Carole (à vérifier) dans Contacts, pour montrer la saisie du
 # numéro. Les autres listes de la démonstration sont vides (aucun serveur dans la Sandbox).
-$noms = @("envoyer", "recus", "envoyes", "accuses", "contacts", "cle", "serveur")
-$lignes = @(-1, -1, -1, -1, 1, -1, -1)
+$noms = @("accueil", "coffre", "cle", "envoyer", "recus", "envoyes", "accuses", "contacts", "serveur")
+$pages = @(0, 1, 3, 2, 2, 2, 2, 2, 2)
+$onglets = @(-1, -1, -1, 0, 1, 2, 3, 4, 5)
+$lignes = @(-1, -1, -1, -1, -1, -1, -1, 1, -1)
 $debut = Get-Date
 $faites = 0; $bloquees = 0; $sautees = 0
 foreach ($theme in @("clair", "sombre")) {
@@ -22,7 +24,7 @@ foreach ($theme in @("clair", "sombre")) {
       $png = Join-Path $Sortie ("{0}_{1}_{2}.png" -f $noms[$o], ([int]([double]$echelle * 100)), $theme)
       if (((Get-Date) - $debut).TotalSeconds -gt $Limite) { $sautees++; continue }
       $avant = @(Get-Process plisur-interface -ErrorAction SilentlyContinue | ForEach-Object { $_.Id })
-      $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Exe "{1}" -Dossier "{2}" -Onglet {3} -Ligne {4} -Png "{5}"' -f $script, $Exe, $Dossier, $o, $lignes[$o], $png
+      $arguments = '-NoProfile -ExecutionPolicy Bypass -File "{0}" -Exe "{1}" -Dossier "{2}" -Onglet {3} -Ligne {4} -Png "{5}" -Page {6}' -f $script, $Exe, $Dossier, $onglets[$o], $lignes[$o], $png, $pages[$o]
       $c = Start-Process powershell -ArgumentList $arguments -PassThru -NoNewWindow -RedirectStandardOutput "$png.capture.txt" -RedirectStandardError "$png.capture.err.txt"
       $null = $c.Handle
       if ($c.WaitForExit($ParCapture * 1000)) {

@@ -200,6 +200,11 @@ fn main() -> Result<(), String> {
                     v.coffre = contenu();
                     v.copies_en_clair = 1;
                 }
+                // La mise en route n'est en cours que sur la page du kit.
+                if page != 3 {
+                    v.kit_verifie_le = Some(1_798_000_000);
+                    v.kit_sur_le_poste = None;
+                }
                 if ecran == "premier_lancement" {
                     v = Vue::default();
                 }
