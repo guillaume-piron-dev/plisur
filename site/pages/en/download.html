@@ -21,7 +21,7 @@
 <h2 id="files">What each version contains</h2>
 <div class="cartes">
 <div class="carte"><h3>Server</h3><p>A <code>.deb</code> for Debian 13 and Ubuntu 26.04, a <code>.rpm</code> for Fedora 43, and a container image for any other Linux with Docker or Podman. OpenSSH 10 and a kernel with Landlock are required.</p></div>
-<div class="carte"><h3>Recipient, Windows</h3><p>The installer <code>Plisur-…-x64.msi</code>, per user, without administrator rights. It is not signed with Authenticode yet: Windows may warn before opening it.</p></div>
+<div class="carte"><h3>Recipient, Windows</h3><p>The installer <code>Plisur-…-x64.msi</code>, per user, without administrator rights. It is not signed with Authenticode yet: your browser may hold it back and ask whether to keep it, and Windows may warn before opening it. Keep it, then compare its fingerprint as described below <strong>before</strong> opening it; if it differs, delete it.</p></div>
 <div class="carte"><h3>Recipient, Linux</h3><p>The archive <code>plisur-clients-…-linux-x86_64.tar.gz</code> (glibc 2.28 or later), or the static command line <code>plisur-…-linux-x86_64-statique</code>.</p></div>
 </div>
 <p>macOS: the client builds and passes its tests on a GitHub Mac, but nobody has tried it on a real one yet, so it is not shipped.</p>

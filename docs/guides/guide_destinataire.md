@@ -16,8 +16,9 @@ essai : Windows 11 neuf, parcours des guides]
 ## 1. Installer
 
 - **Windows 11** : l'installeur `Plisur-<version>-x64.msi` s'installe pour votre seul compte, sans droits
-  d'administrateur. Tant que les versions ne sont pas signées, Windows SmartScreen affiche un avertissement
-  ([doc 18](../18_parcours_de_bout_en_bout.md) § 5) : vérifiez d'abord la somme de contrôle publiée avec la version.
+  d'administrateur. Il n'a pas encore de signature reconnue par Windows : le navigateur peut le retenir et
+  demander s'il faut le conserver, et SmartScreen avertir à l'ouverture ([doc 18](../18_parcours_de_bout_en_bout.md) § 5).
+  Conservez-le, puis comparez son empreinte à celle de `SHA256SUMS` **avant** de l'ouvrir ; si elle diffère, supprimez-le.
   Deux programmes sont installés : `plisur-interface` (la fenêtre : Envoyer, Reçus, Envoyés, Accusés, Contacts, Clé
   et récupération, Serveur) et `plisur` (la ligne de commande). Tout ce qui va jusqu'à votre premier fichier (§ 2 à 5) se
   fait dans la fenêtre ; ce guide donne ensuite la même chose au terminal.
