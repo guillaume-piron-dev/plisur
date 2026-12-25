@@ -185,7 +185,7 @@ fn chaque_element_actionnable_a_un_libelle_accessible() {
             sans_libelle(&f, &format!("vue {n}, onglet {onglet}"));
             // Avec une ligne choisie : le détail apparaît, et ses commandes doivent être nommées aussi, champ de copie
             // ouvert compris.
-            f.set_coffre_choisi(0);
+            f.invoke_coffre_viser(0, 3);
             f.set_reprise_ouverte(true);
             f.set_recu_choisi(0);
             f.set_envoi_choisi(0);
@@ -506,7 +506,7 @@ fn envoyer_seulement_quand_tout_est_choisi() {
 #[test]
 fn sans_serveur_ni_contact_verifie_l_ecran_dit_quoi_faire() {
     let f = fenetre(&Vue { serveur: String::new(), verifies: Vec::new(), a_verifier: 2, ..prete() });
-    par_libelle(&f, "Aucun serveur choisi");
+    par_libelle(&f, "Pour envoyer, il manque : un serveur enregistré");
     par_libelle(&f, "Aucun contact vérifié");
     assert_eq!(par_libelle(&f, "Envoyer :").accessible_enabled(), Some(false));
     f.set_onglet(1);
@@ -650,13 +650,18 @@ fn mise_en_route_guidee_au_clavier() {
     assert_eq!(f.get_page(), 0);
     // Le serveur ne se demande que dans Échanger, et « Je n'ai pas de serveur » mène au coffre.
     f.invoke_aller(2);
-    par_libelle(&f, "Pour échanger, il faut le serveur");
-    par_libelle(&f, "Aller à cette étape").invoke_accessible_default_action();
+    par_libelle(&f, "Pour échanger, il faut un serveur");
+    par_libelle(&f, "Son empreinte (SHA256:…) : la carte d'identité du serveur");
+    assert!(libelles(&f, "Envoyer : chiffrer").is_empty(), "pas d'onglet que rien ne peut remplir");
+    par_libelle(&f, "J'ai ces renseignements").invoke_accessible_default_action();
     respirer();
     assert_eq!(f.get_onglet(), 5);
     f.set_cles_vers("".into());
     taper(&f, "y");
     assert_eq!(f.get_cles_vers().as_str(), "y");
+    f.set_onglet(0);
+    par_libelle(&f, "Pour envoyer, il manque : un serveur enregistré ; un contact vérifié ;");
+    par_libelle(&f, "Aller à l'onglet Serveur").invoke_accessible_default_action();
     par_libelle(&f, "Je n'ai pas de serveur").invoke_accessible_default_action();
     assert_eq!(f.get_page(), 1);
     let s = plisur_client::ssh::Serveur::nouveau("sftp.exemple.fr", 22, "alice", &format!("SHA256:{}", "A".repeat(43)));
@@ -706,10 +711,12 @@ fn mon_coffre_liste_et_confirmation() {
         })
         .collect();
     use plisur_interface::coffre_ecran as c;
-    assert!(c::ranger_au_coffre(&poste, &fichiers, &mut |_, _| {}).unwrap().starts_with("2 fichiers sont au coffre"));
-    let e = c::ranger_au_coffre(&poste, &[t.path().to_path_buf(), fichiers[0].clone()], &mut |_, _| {}).unwrap_err();
-    let e = e.to_string();
-    assert!(e.contains("compressez-le") && e.contains("« a.txt » est au coffre"), "{e}");
+    let (dit, lignes) = c::ranger_au_coffre(&poste, &fichiers, "", &mut |_, _| {}).unwrap();
+    assert!(dit.starts_with("2 fichiers sont au coffre") && lignes.len() == 2, "{dit}");
+    std::fs::write(&fichiers[0], "autre contenu").unwrap();
+    let e = c::ranger_au_coffre(&poste, &[t.path().to_path_buf(), fichiers[0].clone()], "", &mut |_, _| {});
+    let e = e.unwrap_err().to_string();
+    assert!(e.contains("contient le coffre lui-même") && e.contains("« a (2).txt » est au coffre"), "{e}");
     let v = plisur_interface::vue(&poste).unwrap();
     assert_eq!((v.coffre.elements.len(), v.dossier_coffre.clone()), (3, poste.join("coffre")));
     let f = fenetre(&v);
@@ -720,7 +727,7 @@ fn mon_coffre_liste_et_confirmation() {
     ligne.invoke_accessible_default_action();
     par_libelle(&f, "Ouvrir une copie en clair de b.txt");
     par_libelle(&f, "Retirer b.txt du coffre").invoke_accessible_default_action();
-    par_libelle(&f, "Garder ce fichier").invoke_accessible_default_action();
+    par_libelle(&f, "Garder au coffre").invoke_accessible_default_action();
     assert_eq!(plisur_interface::vue(&poste).unwrap().coffre.elements.len(), 3, "« Garder » ne retire rien");
     // Le bouton pressé a disparu : le focus revient à la ligne (NVDA, 25/12 : il tombait sur la fenêtre).
     let respirer = || {
@@ -730,11 +737,100 @@ fn mon_coffre_liste_et_confirmation() {
     respirer();
     assert_eq!(f.get_coffre_focus(), f.get_coffre_choisi());
     par_libelle(&f, "Retirer b.txt du coffre").invoke_accessible_default_action();
-    par_libelle(&f, "Effacer ce fichier du coffre pour de bon").invoke_accessible_default_action();
+    par_libelle(&f, "Effacer du coffre pour de bon").invoke_accessible_default_action();
     assert!(libelles(&f, "b.txt, rangé le").is_empty() && fichiers[1].exists(), "l'original reste");
     respirer();
     assert!(f.get_coffre_focus() >= 0, "le focus reste dans la liste");
     assert!(!f.get_message_erreur(), "{}", f.get_message());
+}
+
+/// Le coffre se tient comme un explorateur : plusieurs fichiers d'un coup, dossiers, clavier, tri, aperçu.
+#[test]
+fn mon_coffre_comme_un_explorateur() {
+    use slint::Model as _;
+    use slint::platform::Key;
+    let t = tempfile::tempdir().unwrap();
+    let poste = t.path().join("poste");
+    plisur_client::identite::Identite::creer(&poste, "Zoé").unwrap();
+    let source = t.path().join("Factures");
+    std::fs::create_dir(&source).unwrap();
+    std::fs::write(source.join("edf.txt"), "edf").unwrap();
+    let mut sources = vec![source];
+    for n in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(t.path().join(n), n.repeat(n.len())).unwrap();
+        sources.push(t.path().join(n));
+    }
+    plisur_interface::coffre_ecran::ranger_au_coffre(&poste, &sources, "", &mut |_, _| {}).unwrap();
+    let f = fenetre(&plisur_interface::vue(&poste).unwrap());
+    plisur_interface::brancher(&f, &poste);
+    f.invoke_aller(1);
+    f.invoke_coffre_trier(0);
+    let noms = || f.get_coffre().iter().map(|l| l.nom.to_string()).collect::<Vec<_>>();
+    let choisis = || f.get_coffre().iter().filter(|l| l.choisi).map(|l| l.nom.to_string()).collect::<Vec<_>>();
+    let respirer = || {
+        let _ = par_libelle(&f, "Mon coffre");
+        slint::platform::update_timers_and_animations();
+    };
+    assert_eq!(noms(), ["Factures", "a.txt", "b.txt", "c.txt"], "les dossiers d'abord");
+    par_libelle(&f, "Dossier Factures, 1 fichier");
+    // Clic, Maj+clic, Ctrl+clic, tout, rien.
+    f.invoke_coffre_viser(1, 0);
+    f.invoke_coffre_viser(3, 2);
+    assert_eq!(choisis(), ["a.txt", "b.txt", "c.txt"]);
+    f.invoke_coffre_viser(2, 1);
+    assert_eq!(choisis(), ["a.txt", "c.txt"]);
+    f.invoke_coffre_viser(3, 5);
+    assert_eq!(choisis(), ["a.txt", "c.txt"], "un clic droit dans le lot le garde");
+    f.invoke_coffre_viser(2, 5);
+    assert_eq!(choisis(), ["b.txt"], "ailleurs, il le remplace");
+    // Au clavier.
+    f.set_focus_coffre_voulu(true);
+    respirer();
+    f.window().dispatch_event(slint::platform::WindowEvent::KeyPressed { text: Key::Control.into() });
+    taper(&f, "a");
+    f.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: Key::Control.into() });
+    assert_eq!(f.get_coffre_nb_choisis(), 4, "Ctrl+A");
+    touche(&f, Key::Escape);
+    assert_eq!(f.get_coffre_nb_choisis(), 0);
+    // Un dossier neuf ; un nom refusé reste à l'écran.
+    par_libelle(&f, "Créer un dossier ici").invoke_accessible_default_action();
+    f.set_coffre_nom_saisi("factures".into());
+    par_libelle(&f, "Créer le dossier").invoke_accessible_default_action();
+    assert!(f.get_message_erreur() && f.get_coffre_saisie() == 1, "{}", f.get_message());
+    f.set_coffre_nom_saisi("Privé".into());
+    par_libelle(&f, "Créer le dossier").invoke_accessible_default_action();
+    assert_eq!((choisis(), f.get_coffre_saisie()), (vec!["Privé".to_owned()], 0));
+    // Deux fichiers lâchés sur lui, puis on y entre et on en remonte.
+    f.invoke_coffre_viser(2, 0);
+    f.invoke_coffre_viser(3, 2);
+    f.invoke_coffre_deplacer("Privé".into());
+    assert_eq!(noms(), ["Factures", "Privé", "c.txt"], "{}", f.get_message());
+    f.invoke_coffre_viser(1, 0);
+    respirer();
+    touche(&f, Key::Return);
+    assert_eq!((f.get_coffre_ou().as_str(), noms()), ("Privé", vec!["a.txt".to_owned(), "b.txt".to_owned()]));
+    par_libelle(&f, "Dossier ouvert : Privé");
+    // L'aperçu : du texte à sélectionner, rien en clair sur le disque.
+    f.invoke_coffre_viser(0, 0);
+    f.invoke_coffre_apercu();
+    par_libelle(&f, "Texte de a.txt, à sélectionner");
+    assert!(f.get_apercu_texte().starts_with("a.txta.txt") && f.get_copies_en_clair() == 0);
+    par_libelle(&f, "Fermer l'aperçu").invoke_accessible_default_action();
+    f.invoke_coffre_renommer();
+    assert_eq!(f.get_coffre_nom_saisi().as_str(), "a.txt");
+    f.set_coffre_nom_saisi("z.txt".into());
+    par_libelle(&f, "Donner ce nom").invoke_accessible_default_action();
+    assert_eq!((noms(), choisis()), (vec!["b.txt".to_owned(), "z.txt".to_owned()], vec!["z.txt".to_owned()]));
+    par_libelle(&f, "Remonter au dossier parent").invoke_accessible_default_action();
+    assert_eq!(choisis(), ["Privé"], "le dossier d'où l'on vient reste choisi");
+    // Retirer tout d'un coup, dossiers compris, après une seule question qui le dit.
+    f.invoke_coffre_viser(0, 3);
+    par_libelle(&f, "Retirer 3 éléments du coffre").invoke_accessible_default_action();
+    par_libelle(&f, "Effacer pour de bon 3 éléments, contenu des dossiers compris,");
+    par_libelle(&f, "Effacer du coffre pour de bon").invoke_accessible_default_action();
+    let c = plisur_interface::vue(&poste).unwrap().coffre;
+    assert!(c.elements.is_empty() && c.dossiers.is_empty() && noms().is_empty());
+    par_libelle(&f, "Glissez des fichiers ou des dossiers ici");
 }
 
 /// Choisir le serveur de la fenêtre : quatre champs, une faute dite en clair, rien d'enregistré tant qu'elle y est.

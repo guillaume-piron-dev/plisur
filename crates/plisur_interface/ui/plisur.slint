@@ -3,7 +3,7 @@
 // élément sur lequel on agit a un libellé accessible (lu par les lecteurs d'écran) : un test d'écran échoue sinon. Couleurs du texte : contraste d'au
 // moins 4,5:1 sur le fond clair (WCAG 2.2 AA).
 
-import { Button, ComboBox, LineEdit, ProgressIndicator, VerticalBox, HorizontalBox, GroupBox, TabWidget, ListView, Palette, ScrollView } from "std-widgets.slint";
+import { Button, ComboBox, LineEdit, ProgressIndicator, VerticalBox, HorizontalBox, GroupBox, TabWidget, ListView, Palette, ScrollView, TextEdit } from "std-widgets.slint";
 
 // Couleurs du texte et des repères, en thème clair et en thème sombre (celui de Windows, macOS ou du bureau Linux) :
 // contraste d'au moins 4,5:1 sur le fond de chaque thème (WCAG 2.2 AA).
@@ -86,10 +86,26 @@ export struct LigneContact {
 
 // Un fichier du coffre.
 export struct LigneCoffre {
+    // Celui du fichier, ou le chemin du dossier (« Factures/2026 »).
     id: string,
     nom: string,
     quand: string,
     taille: string,
+    dossier: bool,
+    // Dans quel dossier du coffre (vide : la racine).
+    parent: string,
+    choisi: bool,
+    // Coupé, en attente d'être collé ailleurs.
+    coupe: bool,
+    // Pour trier : la date et la taille en chiffres, complétées à gauche.
+    cle-quand: string,
+    cle-taille: string,
+}
+
+// Un pas du chemin où l'on est dans le coffre.
+export struct PasDuCoffre {
+    nom: string,
+    chemin: string,
 }
 
 // Un refus de la dernière relève, encore dans la boîte.
@@ -242,6 +258,37 @@ component BandeauClassique inherits Rectangle {
     }
 }
 
+// La tête d'une colonne : un clic trie, un second clic inverse. `sens` : 1 croissant, -1 décroissant, 0 pas trié par elle.
+component TeteDeColonne inherits Rectangle {
+    in property <string> titre;
+    in property <int> sens;
+    callback choisie();
+    height: 30px;
+    min-width: 0px;
+    background: souris.has-hover ? Couleurs.neutre-fond : transparent;
+    border-radius: 4px;
+    border-width: touche.has-focus ? 2px : 0px;
+    border-color: Couleurs.focus;
+    accessible-role: button;
+    accessible-label: "Trier par " + root.titre + (root.sens == 0 ? "" : root.sens > 0 ? ", trié en ordre croissant" : ", trié en ordre décroissant");
+    accessible-action-default => { root.choisie(); }
+    touche := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == Key.Space) { root.choisie(); return accept; }
+            reject
+        }
+    }
+    souris := TouchArea { clicked => { root.choisie(); } }
+    HorizontalLayout {
+        Text {
+            text: root.titre + (root.sens == 0 ? "" : root.sens > 0 ? "  ▲" : "  ▼");
+            font-weight: 600;
+            color: Couleurs.secondaire;
+            vertical-alignment: center;
+        }
+    }
+}
+
 // Une zone qui défile et suit le focus : ce que le clavier atteint sous le bord se montre (WCAG 2.2, 2.4.7), ce que la
 // ScrollView de Slint ne fait pas d'elle-même. Chaque champ ou bouton dedans appelle `suivre` quand il prend le focus.
 component Defilant inherits ScrollView {
@@ -347,7 +394,29 @@ export component FenetrePlisur inherits Window {
     // Un fichier est tenu au-dessus de la fenêtre.
     in-out property <bool> survol: false;
     // Mon coffre.
+    // Tout ce qu'il contient, et ce qu'en montre le dossier ouvert.
+    in property <[LigneCoffre]> coffre-tout: [];
     in property <[LigneCoffre]> coffre: [];
+    in property <int> coffre-fichiers: 0;
+    in-out property <string> coffre-ou: "";
+    in property <[PasDuCoffre]> coffre-fil: [];
+    // Tri : 0 nom, 1 date, 2 taille.
+    in-out property <int> coffre-tri: 1;
+    in-out property <bool> coffre-tri-inverse: true;
+    // Ce qui est choisi : combien, en clair, et si c'est un seul dossier.
+    in property <int> coffre-nb-choisis: 0;
+    in property <string> coffre-choix: "";
+    in property <string> coffre-choix-detail: "";
+    in property <bool> coffre-choix-dossier: false;
+    // D'où part une sélection à la touche Maj.
+    in-out property <int> coffre-ancre: -1;
+    // 1 : nommer un dossier neuf ; 2 : renommer ; 3 : choisir où déplacer.
+    in-out property <int> coffre-saisie: 0;
+    in-out property <string> coffre-nom-saisi: "";
+    in property <[string]> coffre-destinations: [];
+    in-out property <int> coffre-destination: 0;
+    in-out property <string> apercu-titre: "";
+    in-out property <string> apercu-texte: "";
     in property <string> coffre-dossier: "";
     in property <int> coffre-illisibles: 0;
     in property <int> copies-en-clair: 0;
@@ -361,6 +430,8 @@ export component FenetrePlisur inherits Window {
     in-out property <string> reprise-dossier: "";
     in-out property <string> reprise-kit: "";
     in-out property <bool> mise-en-route-cachee: false;
+    // Échanger, sans serveur : ce qu'il faut et qui le donne, à la place d'onglets que rien ne peut remplir.
+    in-out property <bool> echange-explique: false;
     // Le champ qui doit prendre le focus (« kit », « serveur »), après « Y aller ».
     in-out property <string> focus-voulu: "";
     // Saisie de l'onglet Serveur.
@@ -457,8 +528,25 @@ export component FenetrePlisur inherits Window {
     // Ouvre la fenêtre de choix du système pour ce champ (« fichier », « kit-vers », « coffre »…).
     callback choisir(string);
     callback deposer-au-coffre(string);
-    callback ouvrir-du-coffre(string);
-    callback retirer-du-coffre(string);
+    // Choisir la ligne : 0 elle seule, 1 l'ajouter ou l'ôter, 2 jusqu'à elle, 3 tout, 4 rien, 5 elle seule sauf si elle
+    // est déjà du lot.
+    callback coffre-viser(int, int);
+    callback coffre-aller(string);
+    callback coffre-remonter();
+    callback coffre-trier(int);
+    callback coffre-ouvrir();
+    callback coffre-apercu();
+    callback coffre-copier();
+    callback coffre-couper();
+    callback coffre-coller();
+    callback coffre-deplacer(string);
+    callback coffre-vers-ou();
+    callback coffre-renommer();
+    callback coffre-nouveau-dossier();
+    callback coffre-valider();
+    callback coffre-retirer();
+    // Ce que porte un glissement dans la fenêtre : la sélection, que l'on connaît déjà.
+    pure callback coffre-paquet(string) -> data-transfer;
     callback effacer-copies();
     callback reprendre-coffre();
     callback envoyer();
@@ -493,16 +581,20 @@ export component FenetrePlisur inherits Window {
         if (root.etape == 2) { root.focus-voulu = "kit"; root.aller(3); }
     }
 
+    // Le nom d'une action et sa touche, dans un menu. Sous Windows, une tabulation aligne les touches à droite.
+    pure function avec-touche(nom: string, touche: string) -> string {
+        return nom + (Platform.os == OperatingSystemType.windows ? "\u{9}" : "   ") + touche;
+    }
+
     // Change de page. Une question restée ouverte (retirer un fichier) ne survit pas au voyage.
     public function aller(page: int) {
         root.retrait-demande = false;
         root.reprise-ouverte = false;
         root.focus-accueil = page == 0;
+        root.echange-explique = page == 2 && root.serveur == "";
         root.page = page;
     }
 
-    function coffre-suivant() { if (root.coffre.length > 0) { root.coffre-choisi = Math.min(root.coffre-choisi + 1, root.coffre.length - 1); } }
-    function coffre-precedent() { if (root.coffre.length > 0) { root.coffre-choisi = Math.max(root.coffre-choisi - 1, 0); } }
 
     function recu-suivant() { if (root.recus.length > 0) { root.recu-choisi = Math.min(root.recu-choisi + 1, root.recus.length - 1); } }
     function recu-precedent() { if (root.recus.length > 0) { root.recu-choisi = Math.max(root.recu-choisi - 1, 0); } }
@@ -527,6 +619,12 @@ export component FenetrePlisur inherits Window {
         && root.serveur-empreinte != "" && !root.en-cours;
     out property <bool> envoi-possible: root.identite-presente && root.serveur != "" && root.contact-choisi >= 0
         && root.compte-destinataire != "" && root.fichier != "" && !root.en-cours;
+
+    // Ce qui empêche encore d'envoyer, dans l'ordre où le faire ; vide si rien ne manque.
+    out property <string> envoi-manque: (root.serveur == "" ? "un serveur enregistré ; " : "")
+        + (root.contacts-verifies.length == 0 ? "un contact vérifié ; " : root.contact-choisi < 0 ? "le contact à qui envoyer ; " : "")
+        + (root.compte-destinataire == "" ? "le compte du destinataire sur le serveur ; " : "")
+        + (root.fichier == "" ? "le fichier à envoyer ; " : "");
 
     VerticalBox {
         HorizontalBox {
@@ -621,12 +719,69 @@ export component FenetrePlisur inherits Window {
             aller => { root.etape-suivante(); }
             plus-tard => { root.mise-en-route-cachee = true; }
         }
-        if root.etape == 0 && root.page == 2 && root.serveur == "" && !root.mise-en-route-cachee: MiseEnRoute {
-            etape: "Pour échanger, il faut le serveur de votre organisation : votre administrateur vous donne son adresse, votre compte et son empreinte. Pas de serveur ? « Mon coffre », à l'accueil, s'en passe.";
-            ici: root.onglet == 5;
-            occupe: root.en-cours;
-            aller => { root.focus-voulu = "serveur"; root.onglet = 5; }
-            plus-tard => { root.mise-en-route-cachee = true; }
+        if root.identite-presente && root.page == 2 && root.echange-explique: defil-explique := Defilant {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding: 8px;
+                spacing: 14px;
+                alignment: start;
+                Text {
+                    text: "Pour échanger, il faut un serveur";
+                    font-size: 24px;
+                    font-weight: 700;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                }
+                Text {
+                    text: "C'est un ordinateur toujours allumé où Plisur est installé : vos fichiers y passent, chiffrés, d'une personne à l'autre. Celui de votre organisation, d'un partenaire, ou le vôtre. Il n'y a rien à acheter.";
+                    wrap: word-wrap;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                }
+                Rectangle {
+                    background: Couleurs.carte;
+                    border-color: Couleurs.carte-bord;
+                    border-width: 1px;
+                    border-radius: 10px;
+                    VerticalLayout {
+                        padding: 16px;
+                        spacing: 10px;
+                        Text { text: "La personne qui l'a installé vous donne :"; font-weight: 700; accessible-role: text; accessible-label: self.text; }
+                        for x in [
+                            { quoi: "Son adresse et votre compte", detail: "par exemple « sftp.exemple.fr » et « cabinet »." },
+                            { quoi: "Son empreinte (SHA256:…)", detail: "la carte d'identité du serveur : une ligne qu'il affiche, et qui prouve que c'est bien lui. Demandez-la de vive voix." },
+                            { quoi: "Le fichier cle_accuses.pub", detail: "créé par le serveur, il vérifie les reçus de vos envois. Il peut venir plus tard." },
+                        ]: HorizontalLayout {
+                            spacing: 12px;
+                            Text { text: x.quoi; width: 230px; font-weight: 600; wrap: word-wrap; color: Couleurs.accent; }
+                            Text { text: x.detail; horizontal-stretch: 1; min-width: 0px; preferred-width: 0px; wrap: word-wrap; accessible-role: text; accessible-label: x.quoi + " : " + x.detail; }
+                        }
+                        Text {
+                            text: "C'est vous qui l'installez ? Le guide de l'administrateur dit comment obtenir ces trois choses.";
+                            wrap: word-wrap;
+                            color: Couleurs.secondaire;
+                            accessible-role: text;
+                            accessible-label: self.text;
+                        }
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 8px;
+                    alignment: start;
+                    Button {
+                        init => { self.focus(); }
+                        text: "Je n'ai pas de serveur : mon coffre";
+                        accessible-label: "Je n'ai pas de serveur : aller à mon coffre";
+                        primary: true;
+                        clicked => { root.aller(1); }
+                    }
+                    Button {
+                        text: "J'ai ces renseignements";
+                        accessible-label: "J'ai ces renseignements : les saisir";
+                        clicked => { root.echange-explique = false; root.focus-voulu = "serveur"; root.onglet = 5; }
+                    }
+                }
+            }
         }
 
         // ----- Accueil : deux usages, deux grandes cartes. Le coffre d'abord : il ne demande rien à personne.
@@ -648,7 +803,7 @@ export component FenetrePlisur inherits Window {
                     icone: @image-url("icone_coffre.png");
                     titre: "Mon coffre";
                     detail: "Garder des fichiers chiffrés sur cet ordinateur. Sans serveur, sans réseau, tout de suite.";
-                    etat: root.coffre.length == 0 ? "Vide pour l'instant" : root.coffre.length + (root.coffre.length == 1 ? " fichier rangé" : " fichiers rangés");
+                    etat: root.coffre-fichiers == 0 ? "Vide pour l'instant" : root.coffre-fichiers + (root.coffre-fichiers == 1 ? " fichier rangé" : " fichiers rangés");
                     action: "Ouvrir mon coffre";
                     focus-voulu: root.focus-accueil;
                     focus-pris => { root.focus-accueil = false; }
@@ -715,172 +870,379 @@ export component FenetrePlisur inherits Window {
             }
         }
 
-        // ----- Mon coffre : ranger, voir, ouvrir. Tout reste sur cet ordinateur.
-        if root.identite-presente && root.page == 1: VerticalLayout {
+        // ----- Mon coffre : un explorateur de fichiers. Tout reste sur cet ordinateur.
+        if root.identite-presente && root.page == 1 && root.apercu-titre != "": VerticalLayout {
             vertical-stretch: 1;
             padding: 8px;
-            spacing: 12px;
-            Rectangle {
-                vertical-stretch: root.coffre.length == 0 ? 1 : 0;
-                min-height: 116px;
-                background: root.survol ? Couleurs.accent-fond : Couleurs.carte;
-                border-color: root.survol ? Couleurs.accent : Couleurs.carte-bord;
-                border-width: root.survol ? 3px : 2px;
-                border-radius: 12px;
-                HorizontalLayout {
-                    padding: 18px;
-                    spacing: 18px;
-                    alignment: center;
-                    VerticalLayout {
-                        alignment: center;
-                        Image {
-                            source: @image-url("icone_deposer.png");
-                            width: root.coffre.length == 0 ? 64px : 44px;
-                            height: self.width;
-                            colorize: Couleurs.accent;
-                        }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        spacing: 4px;
-                        Text {
-                            text: root.survol ? "Lâchez pour ranger au coffre" : "Glissez un fichier ici pour le ranger";
-                            font-size: 20px;
-                            font-weight: 700;
-                            accessible-role: text;
-                            accessible-label: self.text;
-                        }
-                        Text {
-                            text: "Une copie chiffrée entre au coffre. Votre fichier d'origine ne bouge pas.";
-                            color: Couleurs.secondaire;
-                            wrap: word-wrap;
-                        }
-                    }
-                    VerticalLayout {
-                        alignment: center;
+            spacing: 10px;
+            HorizontalLayout {
+                spacing: 8px;
+                Text {
+                    text: "Aperçu : " + root.apercu-titre;
+                    font-size: 18px;
+                    font-weight: 700;
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    overflow: elide;
+                    vertical-alignment: center;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                }
+                Button {
+                    init => { self.focus(); }
+                    text: "Fermer l'aperçu";
+                    accessible-label: "Fermer l'aperçu et revenir au coffre";
+                    clicked => { root.apercu-titre = ""; root.apercu-texte = ""; root.focus-coffre-voulu = true; }
+                }
+            }
+            TextEdit {
+                vertical-stretch: 1;
+                read-only: true;
+                wrap: word-wrap;
+                text: root.apercu-texte;
+                accessible-label: "Texte de " + root.apercu-titre + ", à sélectionner et à copier";
+            }
+            Text {
+                text: "Sélectionnez à la souris, ou Ctrl+A puis Ctrl+C. Cet aperçu n'écrit rien en clair sur le disque.";
+                wrap: word-wrap;
+                color: Couleurs.secondaire;
+            }
+        }
+        if root.identite-presente && root.page == 1 && root.apercu-titre == "": VerticalLayout {
+            vertical-stretch: 1;
+            padding: 8px;
+            spacing: 10px;
+            // Où l'on est, et ce qu'on peut ajouter.
+            HorizontalLayout {
+                spacing: 6px;
+                Button {
+                    text: "↑";
+                    accessible-label: "Remonter au dossier parent";
+                    enabled: root.coffre-ou != "" && !root.en-cours;
+                    clicked => { root.coffre-remonter(); }
+                }
+                for m[i] in root.coffre-fil: HorizontalLayout {
+                    spacing: 6px;
+                    if i > 0: Text { text: "›"; vertical-alignment: center; color: Couleurs.secondaire; }
+                    // Lâcher ici : déplacer la sélection dans ce dossier.
+                    DropArea {
+                        can-drop(e) => { return m.chemin != root.coffre-ou && !root.en-cours ? DragAction.move : DragAction.none; }
+                        dropped(e) => { root.coffre-deplacer(m.chemin); return DragAction.move; }
                         Button {
-                            property <bool> voulu: root.focus-coffre-voulu && root.coffre.length == 0;
-                            init => { self.focus(); }
-                            changed voulu => { if (self.voulu) { root.focus-coffre-voulu = false; self.focus(); } }
-                            text: "Choisir des fichiers…";
-                            accessible-label: "Choisir des fichiers à ranger au coffre";
-                            primary: true;
-                            enabled: !root.en-cours;
-                            clicked => { root.choisir("coffre"); }
+                            text: m.nom;
+                            accessible-label: i == root.coffre-fil.length - 1 ? "Dossier ouvert : " + m.nom : "Aller au dossier " + m.nom;
+                            primary: parent.has-drag;
+                            clicked => { root.coffre-aller(m.chemin); }
                         }
                     }
                 }
+                Rectangle { horizontal-stretch: 1; }
+                Button {
+                    text: "Nouveau dossier";
+                    accessible-label: "Créer un dossier ici";
+                    enabled: !root.en-cours;
+                    clicked => { root.coffre-nouveau-dossier(); }
+                }
+                Button {
+                    text: "Importer un dossier…";
+                    accessible-label: "Importer un dossier avec tout ce qu'il contient";
+                    enabled: !root.en-cours;
+                    clicked => { root.choisir("coffre-dossiers"); }
+                }
+                Button {
+                    property <bool> voulu: root.focus-coffre-voulu && root.coffre.length == 0;
+                    init => { if (root.coffre.length == 0) { self.focus(); } }
+                    changed voulu => { if (self.voulu) { root.focus-coffre-voulu = false; self.focus(); } }
+                    text: "Choisir des fichiers…";
+                    accessible-label: "Choisir des fichiers à ranger au coffre";
+                    primary: true;
+                    enabled: !root.en-cours;
+                    clicked => { root.choisir("coffre"); }
+                }
             }
-
-            if root.coffre.length > 0: HorizontalLayout {
-                spacing: 8px;
-                Text { text: "Fichier"; horizontal-stretch: 4; min-width: 0px; preferred-width: 0px; font-weight: 600; color: Couleurs.secondaire; }
-                Text { text: "Rangé le"; width: 180px; font-weight: 600; color: Couleurs.secondaire; }
-                Text { text: "Taille"; width: 110px; font-weight: 600; color: Couleurs.secondaire; }
-            }
-            if root.coffre.length > 0: Rectangle {
-                vertical-stretch: 1;
-                min-height: 100px;
-                lv-coffre := ListView {
-                    accessible-label: "Fichiers du coffre : flèches haut et bas pour choisir, Entrée pour ouvrir";
-                    accessible-action-increment => { root.coffre-suivant(); }
-                    accessible-action-decrement => { root.coffre-precedent(); }
-                    accessible-item-count: root.coffre.length;
-                    for c[i] in root.coffre: ligne-du-coffre := FocusScope {
-                        property <bool> choisie: i == root.coffre-choisi;
-                        height: ligne-coffre.preferred-height;
-                        focus-on-tab-navigation: i == Math.max(root.coffre-choisi, 0);
-                        accessible-role: list-item;
-                        accessible-label: c.nom + ", rangé le " + c.quand + ", " + c.taille;
-                        accessible-item-selected: self.choisie;
-                        accessible-item-index: i;
-                        accessible-item-count: root.coffre.length;
-                        accessible-action-default => { root.coffre-choisi = i; }
-                        focus-gained(raison) => {
-                            root.coffre-focus = i;
-                            if (root.coffre-choisi < 0) { root.coffre-choisi = i; }
-                        }
-                        focus-lost(raison) => { if (root.coffre-focus == i) { root.coffre-focus = -1; } }
-                        changed choisie => { if (self.choisie && root.coffre-focus >= 0) { self.focus(); } }
-                        property <bool> voulu: root.focus-coffre-voulu && i == Math.max(root.coffre-choisi, 0);
-                        init => { if (self.voulu || (self.choisie && root.coffre-focus >= 0)) { root.focus-coffre-voulu = false; self.focus(); } }
-                        changed voulu => { if (self.voulu) { root.focus-coffre-voulu = false; self.focus(); } }
+            // Un nom à donner (dossier neuf, renommer), ou un dossier où déplacer.
+            if root.coffre-saisie != 0: Rectangle {
+                background: Couleurs.carte;
+                border-color: Couleurs.carte-bord;
+                border-width: 1px;
+                border-radius: 8px;
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 8px;
+                    Text {
+                        text: root.coffre-saisie == 1 ? "Nom du nouveau dossier" : root.coffre-saisie == 2 ? "Nouveau nom" : "Déplacer dans";
+                        vertical-alignment: center;
+                    }
+                    if root.coffre-saisie != 3: LineEdit {
+                        init => { self.focus(); self.select-all(); }
+                        horizontal-stretch: 1;
+                        accessible-label: root.coffre-saisie == 1 ? "Nom du nouveau dossier" : "Nouveau nom";
+                        text <=> root.coffre-nom-saisi;
+                        accepted => { root.coffre-valider(); }
                         key-pressed(e) => {
-                            if (e.text == Key.DownArrow) { root.coffre-suivant(); lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant); return accept; }
-                            if (e.text == Key.UpArrow) { root.coffre-precedent(); lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant); return accept; }
-                            if (e.text == Key.Home) { root.coffre-choisi = 0; lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant); return accept; }
-                            if (e.text == Key.End) { root.coffre-choisi = root.coffre.length - 1; lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant); return accept; }
-                            if (e.text == Key.PageDown) {
-                                root.coffre-choisi = Math.min(root.coffre.length - 1, i + Math.max(1, Math.floor(lv-coffre.visible-height / Math.max(self.height, 1px))));
-                                lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant);
-                                return accept;
-                            }
-                            if (e.text == Key.PageUp) {
-                                root.coffre-choisi = Math.max(0, i - Math.max(1, Math.floor(lv-coffre.visible-height / Math.max(self.height, 1px))));
-                                lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant);
-                                return accept;
-                            }
-                            if (e.text == Key.Return && !root.en-cours) { root.coffre-choisi = i; root.ouvrir-du-coffre(c.id); return accept; }
+                            if (e.text == Key.Escape) { root.coffre-saisie = 0; root.focus-coffre-voulu = true; return accept; }
                             reject
                         }
-                        Rectangle {
-                            background: ligne-du-coffre.choisie ? Couleurs.selection : transparent;
-                            border-width: ligne-du-coffre.has-focus ? 2px : 0px;
-                            border-color: Couleurs.focus;
-                            border-radius: 6px;
+                    }
+                    if root.coffre-saisie == 3: ComboBox {
+                        init => { self.focus(); }
+                        horizontal-stretch: 1;
+                        accessible-label: "Dossier où déplacer la sélection";
+                        model: root.coffre-destinations;
+                        current-index <=> root.coffre-destination;
+                    }
+                    Button {
+                        text: root.coffre-saisie == 1 ? "Créer" : root.coffre-saisie == 2 ? "Renommer" : "Déplacer";
+                        accessible-label: root.coffre-saisie == 1 ? "Créer le dossier" : root.coffre-saisie == 2 ? "Donner ce nom" : "Déplacer dans ce dossier";
+                        primary: true;
+                        enabled: !root.en-cours && (root.coffre-saisie == 3 || root.coffre-nom-saisi != "");
+                        clicked => { root.coffre-valider(); }
+                    }
+                    Button {
+                        text: "Annuler";
+                        accessible-label: "Annuler, sans rien changer";
+                        clicked => { root.coffre-saisie = 0; root.focus-coffre-voulu = true; }
+                    }
+                }
+            }
+
+            // La liste. Le menu s'ouvre au clic droit, à la touche Menu ou à Maj+F10 ; « enabled: false » parce que la
+            // zone de Slint prendrait le clic droit avant que la ligne visée soit choisie.
+            menu := ContextMenuArea {
+                vertical-stretch: 1;
+                min-height: 140px;
+                enabled: false;
+                Menu {
+                    if root.coffre-nb-choisis == 1: MenuItem { title: "Ouvrir"; enabled: !root.en-cours; activated => { root.coffre-ouvrir(); } }
+                    if root.coffre-nb-choisis == 1 && !root.coffre-choix-dossier: MenuItem { title: "Aperçu du texte"; enabled: !root.en-cours; activated => { root.coffre-apercu(); } }
+                    MenuSeparator { }
+                    if root.coffre-nb-choisis > 0: MenuItem { title: root.avec-touche("Couper", "Ctrl+X"); enabled: !root.en-cours; activated => { root.coffre-couper(); } }
+                    if root.coffre-nb-choisis > 0: MenuItem { title: root.avec-touche("Copier", "Ctrl+C"); enabled: !root.en-cours; activated => { root.coffre-copier(); } }
+                    MenuItem { title: root.avec-touche("Coller", "Ctrl+V"); enabled: !root.en-cours; activated => { root.coffre-coller(); } }
+                    MenuSeparator { }
+                    if root.coffre-nb-choisis > 0: MenuItem { title: "Enregistrer une copie dans…"; enabled: !root.en-cours; activated => { root.choisir("coffre-copie"); } }
+                    if root.coffre-nb-choisis > 0: MenuItem { title: "Déplacer dans…"; enabled: !root.en-cours; activated => { root.coffre-vers-ou(); } }
+                    if root.coffre-nb-choisis == 1: MenuItem { title: root.avec-touche("Renommer", "F2"); enabled: !root.en-cours; activated => { root.coffre-renommer(); } }
+                    if root.coffre-nb-choisis > 0: MenuItem { title: root.avec-touche("Retirer du coffre…", "Suppr"); enabled: !root.en-cours; activated => { root.retrait-demande = true; } }
+                    MenuSeparator { }
+                    MenuItem { title: "Nouveau dossier"; enabled: !root.en-cours; activated => { root.coffre-nouveau-dossier(); } }
+                    MenuItem { title: "Importer un dossier…"; enabled: !root.en-cours; activated => { root.choisir("coffre-dossiers"); } }
+                    MenuItem { title: root.avec-touche("Tout sélectionner", "Ctrl+A"); enabled: root.coffre.length > 0; activated => { root.coffre-viser(0, 3); } }
+                }
+                // Les raccourcis de l'explorateur, d'où que vienne la touche dans la liste.
+                clavier := FocusScope {
+                    focus-on-tab-navigation: false;
+                    key-pressed(e) => {
+                        if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                            menu.show({ x: 60px, y: 60px });
+                            return accept;
                         }
-                        TouchArea {
-                            clicked => { root.coffre-choisi = i; ligne-du-coffre.focus(); }
-                            double-clicked => { if (!root.en-cours) { root.coffre-choisi = i; root.ouvrir-du-coffre(c.id); } }
-                        }
-                        ligne-coffre := HorizontalLayout {
-                            padding: 9px;
-                            spacing: 8px;
-                            HorizontalLayout {
-                                horizontal-stretch: 4;
-                                min-width: 0px;
-                                preferred-width: 0px;
-                                spacing: 10px;
-                                VerticalLayout {
-                                    alignment: center;
-                                    Image { source: @image-url("icone_fichier.png"); width: 22px; height: 22px; colorize: Couleurs.accent; }
+                        if (e.text == Key.Escape) { root.coffre-viser(0, 4); return accept; }
+                        if (e.modifiers.control && (e.text == "a" || e.text == "A")) { root.coffre-viser(0, 3); return accept; }
+                        if (root.en-cours) { return reject; }
+                        if (e.modifiers.control && (e.text == "c" || e.text == "C")) { root.coffre-copier(); return accept; }
+                        if (e.modifiers.control && (e.text == "x" || e.text == "X")) { root.coffre-couper(); return accept; }
+                        if (e.modifiers.control && (e.text == "v" || e.text == "V")) { root.coffre-coller(); return accept; }
+                        if (e.text == Key.Backspace) { root.coffre-remonter(); return accept; }
+                        if (e.text == Key.Delete && root.coffre-nb-choisis > 0) { root.retrait-demande = true; return accept; }
+                        if (e.text == Key.F2 && root.coffre-nb-choisis == 1) { root.coffre-renommer(); return accept; }
+                        reject
+                    }
+                    cadre := Rectangle {
+                        background: root.survol ? Couleurs.accent-fond : Couleurs.carte;
+                        border-color: root.survol ? Couleurs.accent : clavier.has-focus ? Couleurs.focus : Couleurs.carte-bord;
+                        border-width: root.survol ? 3px : clavier.has-focus ? 2px : 1px;
+                        border-radius: 10px;
+                        // Le vide sous les fichiers : un clic ne garde rien de choisi, un clic droit ouvre le menu du dossier.
+                        fond := TouchArea {
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.down) {
+                                    root.coffre-viser(0, 4);
+                                    clavier.focus();
                                 }
-                                Text { text: c.nom; horizontal-stretch: 1; min-width: 0px; font-weight: 600; wrap: word-wrap; vertical-alignment: center; }
+                                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) {
+                                    menu.show({ x: self.mouse-x, y: self.mouse-y });
+                                }
                             }
-                            Text { text: c.quand; width: 180px; vertical-alignment: center; }
-                            Text { text: c.taille; width: 102px; vertical-alignment: center; }
+                        }
+                        if root.coffre.length == 0: VerticalLayout {
+                            alignment: center;
+                            spacing: 6px;
+                            padding: 16px;
+                            HorizontalLayout {
+                                alignment: center;
+                                Image { source: @image-url("icone_deposer.png"); width: 56px; height: 56px; colorize: Couleurs.accent; }
+                            }
+                            Text {
+                                text: root.survol ? "Lâchez pour ranger ici" : root.coffre-ou == "" ? "Glissez des fichiers ou des dossiers ici" : "Ce dossier est vide. Glissez-y des fichiers ou des dossiers";
+                                font-size: 20px;
+                                font-weight: 700;
+                                wrap: word-wrap;
+                                horizontal-alignment: center;
+                                accessible-role: text;
+                                accessible-label: self.text;
+                            }
+                            Text {
+                                text: "Ou copiez-les dans l'Explorateur, puis Ctrl+V ici. Une copie chiffrée entre au coffre ; vos originaux ne bougent pas.";
+                                wrap: word-wrap;
+                                horizontal-alignment: center;
+                                color: Couleurs.secondaire;
+                            }
+                        }
+                        if root.coffre.length > 0: VerticalLayout {
+                            padding: 4px;
+                            HorizontalLayout {
+                                padding-left: 8px;
+                                spacing: 8px;
+                                TeteDeColonne { titre: "Nom"; sens: root.coffre-tri == 0 ? (root.coffre-tri-inverse ? -1 : 1) : 0; horizontal-stretch: 1; choisie => { root.coffre-trier(0); } }
+                                TeteDeColonne { titre: "Rangé le"; sens: root.coffre-tri == 1 ? (root.coffre-tri-inverse ? -1 : 1) : 0; width: 180px; choisie => { root.coffre-trier(1); } }
+                                TeteDeColonne { titre: "Taille"; sens: root.coffre-tri == 2 ? (root.coffre-tri-inverse ? -1 : 1) : 0; width: 130px; choisie => { root.coffre-trier(2); } }
+                            }
+                            lv-coffre := ListView {
+                                vertical-stretch: 1;
+                                accessible-label: "Contenu du dossier : flèches pour choisir, Maj+flèches pour en choisir plusieurs, Entrée pour ouvrir, touche Menu pour les actions";
+                                accessible-action-increment => { root.coffre-viser(root.coffre-choisi + 1, 0); }
+                                accessible-action-decrement => { root.coffre-viser(root.coffre-choisi - 1, 0); }
+                                accessible-item-count: root.coffre.length;
+                                for c[i] in root.coffre: ligne-du-coffre := FocusScope {
+                                    property <bool> visee: i == root.coffre-choisi;
+                                    height: 40px;
+                                    focus-on-tab-navigation: i == Math.max(root.coffre-choisi, 0);
+                                    accessible-role: list-item;
+                                    accessible-label: c.dossier ? "Dossier " + c.nom + ", " + c.taille : c.nom + ", rangé le " + c.quand + ", " + c.taille;
+                                    accessible-item-selected: c.choisi;
+                                    accessible-item-index: i;
+                                    accessible-item-count: root.coffre.length;
+                                    accessible-action-default => { root.coffre-viser(i, 0); }
+                                    function aller(vers: int, etendre: bool) {
+                                        root.coffre-viser(Math.max(0, Math.min(root.coffre.length - 1, vers)), etendre ? 2 : 0);
+                                        lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant);
+                                    }
+                                    focus-gained(raison) => {
+                                        root.coffre-focus = i;
+                                        if (root.coffre-choisi < 0) { root.coffre-viser(i, 0); }
+                                    }
+                                    focus-lost(raison) => { if (root.coffre-focus == i) { root.coffre-focus = -1; } }
+                                    changed visee => { if (self.visee && root.coffre-focus >= 0) { self.focus(); } }
+                                    property <bool> voulu: root.focus-coffre-voulu && i == Math.max(root.coffre-choisi, 0);
+                                    init => { if (self.voulu || (self.visee && root.coffre-focus >= 0)) { root.focus-coffre-voulu = false; self.focus(); } }
+                                    changed voulu => { if (self.voulu) { root.focus-coffre-voulu = false; self.focus(); } }
+                                    key-pressed(e) => {
+                                        if (e.text == Key.DownArrow) { self.aller(i + 1, e.modifiers.shift); return accept; }
+                                        if (e.text == Key.UpArrow) { self.aller(i - 1, e.modifiers.shift); return accept; }
+                                        if (e.text == Key.Home) { self.aller(0, e.modifiers.shift); return accept; }
+                                        if (e.text == Key.End) { self.aller(root.coffre.length - 1, e.modifiers.shift); return accept; }
+                                        if (e.text == Key.PageDown) { self.aller(i + Math.max(1, Math.floor(lv-coffre.visible-height / 40px)), e.modifiers.shift); return accept; }
+                                        if (e.text == Key.PageUp) { self.aller(i - Math.max(1, Math.floor(lv-coffre.visible-height / 40px)), e.modifiers.shift); return accept; }
+                                        if (e.text == Key.Space) { root.coffre-viser(i, 1); return accept; }
+                                        if (e.text == Key.Return && !root.en-cours) { root.coffre-viser(i, 0); root.coffre-ouvrir(); return accept; }
+                                        if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                                            root.coffre-viser(i, 5);
+                                            menu.show({ x: 80px, y: self.absolute-position.y - menu.absolute-position.y + 30px });
+                                            return accept;
+                                        }
+                                        reject
+                                    }
+                                    Rectangle {
+                                        background: depot.has-drag ? Couleurs.accent-fond : c.choisi ? Couleurs.selection : survol-ligne.has-hover ? Couleurs.neutre-fond : transparent;
+                                        border-width: depot.has-drag || ligne-du-coffre.has-focus ? 2px : 0px;
+                                        border-color: depot.has-drag ? Couleurs.accent : Couleurs.focus;
+                                        border-radius: 6px;
+                                    }
+                                    depot := DropArea {
+                                        enabled: c.dossier;
+                                        can-drop(e) => { return c.dossier && !c.choisi && !root.en-cours ? DragAction.move : DragAction.none; }
+                                        dropped(e) => { root.coffre-deplacer(c.id); return DragAction.move; }
+                                        DragArea {
+                                            enabled: !root.en-cours;
+                                            allow-move: true;
+                                            data: root.coffre-paquet("plisur");
+                                            survol-ligne := TouchArea {
+                                                pointer-event(e) => {
+                                                    if (e.kind == PointerEventKind.down) {
+                                                        // Appuyer sur une ligne déjà choisie garde le lot : c'est peut-être un glissement.
+                                                        if (e.button == PointerEventButton.right) { root.coffre-viser(i, 5); }
+                                                        else if (e.modifiers.shift) { root.coffre-viser(i, 2); }
+                                                        else if (e.modifiers.control) { root.coffre-viser(i, 1); }
+                                                        else { root.coffre-viser(i, 5); }
+                                                        ligne-du-coffre.focus();
+                                                    }
+                                                    if (e.kind == PointerEventKind.up) {
+                                                        if (e.button == PointerEventButton.right) {
+                                                            menu.show({ x: self.absolute-position.x - menu.absolute-position.x + self.mouse-x, y: self.absolute-position.y - menu.absolute-position.y + self.mouse-y });
+                                                        } else if (e.button == PointerEventButton.left && !e.modifiers.shift && !e.modifiers.control) {
+                                                            root.coffre-viser(i, 0);
+                                                        }
+                                                    }
+                                                }
+                                                double-clicked => { if (!root.en-cours) { root.coffre-viser(i, 0); root.coffre-ouvrir(); } }
+                                            }
+                                        }
+                                    }
+                                    HorizontalLayout {
+                                        padding-left: 8px;
+                                        spacing: 8px;
+                                        HorizontalLayout {
+                                            horizontal-stretch: 1;
+                                            min-width: 0px;
+                                            preferred-width: 0px;
+                                            spacing: 10px;
+                                            opacity: c.coupe ? 0.55 : 1.0;
+                                            VerticalLayout {
+                                                alignment: center;
+                                                Image { source: c.dossier ? @image-url("icone_dossier.png") : @image-url("icone_fichier.png"); width: 22px; height: 22px; colorize: Couleurs.accent; }
+                                            }
+                                            Text { text: c.nom; horizontal-stretch: 1; min-width: 0px; font-weight: 600; overflow: elide; vertical-alignment: center; }
+                                        }
+                                        Text { text: c.quand; width: 180px; vertical-alignment: center; }
+                                        Text { text: c.taille; width: 130px; vertical-alignment: center; }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
 
-            if root.coffre-choisi >= 0 && root.coffre-choisi < root.coffre.length && !root.retrait-demande: HorizontalLayout {
+            if root.coffre-nb-choisis > 0 && !root.retrait-demande: HorizontalLayout {
                 spacing: 8px;
                 Button {
                     text: "Ouvrir";
-                    accessible-label: "Ouvrir une copie en clair de " + root.coffre[root.coffre-choisi].nom;
+                    accessible-label: root.coffre-choix-dossier ? "Ouvrir le dossier " + root.coffre-choix : "Ouvrir une copie en clair de " + root.coffre-choix;
                     primary: true;
+                    enabled: !root.en-cours && root.coffre-nb-choisis == 1;
+                    clicked => { root.coffre-ouvrir(); }
+                }
+                Button {
+                    text: root.coffre-nb-choisis > 1 ? "Copier (" + root.coffre-nb-choisis + ")" : "Copier";
+                    accessible-label: "Copier " + root.coffre-choix + ", pour coller dans un dossier de l'ordinateur ou du coffre";
                     enabled: !root.en-cours;
-                    clicked => { root.ouvrir-du-coffre(root.coffre[root.coffre-choisi].id); }
+                    clicked => { root.coffre-copier(); }
                 }
                 Button {
                     text: "Enregistrer une copie dans…";
-                    accessible-label: "Enregistrer une copie en clair de " + root.coffre[root.coffre-choisi].nom + " dans un dossier à choisir";
+                    accessible-label: "Enregistrer une copie en clair de " + root.coffre-choix + " dans un dossier à choisir";
                     enabled: !root.en-cours;
                     clicked => { root.choisir("coffre-copie"); }
                 }
                 Rectangle { horizontal-stretch: 1; }
                 Button {
+                    text: "Plus d'actions…";
+                    accessible-label: "Plus d'actions sur " + root.coffre-choix + " : couper, déplacer, renommer";
+                    enabled: !root.en-cours;
+                    clicked => { menu.show({ x: menu.width - 300px, y: 40px }); }
+                }
+                Button {
                     text: "Retirer du coffre…";
-                    accessible-label: "Retirer " + root.coffre[root.coffre-choisi].nom + " du coffre, après confirmation";
+                    accessible-label: "Retirer " + root.coffre-choix + " du coffre, après confirmation";
                     enabled: !root.en-cours;
                     clicked => { root.retrait-demande = true; }
                 }
             }
-            if root.retrait-demande && root.coffre-choisi >= 0 && root.coffre-choisi < root.coffre.length: HorizontalLayout {
+            if root.retrait-demande && root.coffre-nb-choisis > 0: HorizontalLayout {
                 spacing: 8px;
                 Text {
-                    text: "Effacer pour de bon « " + root.coffre[root.coffre-choisi].nom + " » du coffre ? Vérifiez que vous en avez une autre copie.";
+                    text: "Effacer pour de bon " + root.coffre-choix-detail + " du coffre ? Vérifiez que vous en avez une autre copie.";
                     horizontal-stretch: 1;
                     wrap: word-wrap;
                     vertical-alignment: center;
@@ -893,14 +1255,14 @@ export component FenetrePlisur inherits Window {
                 Button {
                     init => { self.focus(); }
                     text: "Garder";
-                    accessible-label: "Garder ce fichier au coffre";
+                    accessible-label: "Garder au coffre, ne rien effacer";
                     clicked => { root.retrait-demande = false; root.focus-coffre-voulu = true; }
                 }
                 Button {
                     text: "Effacer du coffre";
-                    accessible-label: "Effacer ce fichier du coffre pour de bon";
+                    accessible-label: "Effacer du coffre pour de bon";
                     enabled: !root.en-cours;
-                    clicked => { root.retrait-demande = false; root.retirer-du-coffre(root.coffre[root.coffre-choisi].id); root.focus-coffre-voulu = true; }
+                    clicked => { root.retrait-demande = false; root.coffre-retirer(); }
                 }
             }
             if root.copies-en-clair > 0: Rectangle {
@@ -1113,7 +1475,7 @@ export component FenetrePlisur inherits Window {
         // Début et Fin dans la barre d'onglets (#14) : le TabWidget de Slint ne connaît que les flèches, et ne laisse pas
         // choisir de l'extérieur l'onglet visé. Ce cadre ne prend jamais le focus (« enabled: false ») : il reçoit
         // seulement les touches que rien n'a prises dedans (champs et listes gardent leurs Début et Fin).
-        if root.identite-presente && root.page == 2: FocusScope {
+        if root.identite-presente && root.page == 2 && !root.echange-explique: FocusScope {
             vertical-stretch: 1;
             enabled: false;
             key-pressed(e) => {
@@ -1128,11 +1490,6 @@ export component FenetrePlisur inherits Window {
                 title: "Envoyer";
                 VerticalBox {
                     alignment: start;
-                    if root.serveur == "": Text {
-                        text: "Aucun serveur choisi : l'envoi s'active dès que vous en avez enregistré un (onglet Serveur).";
-                        wrap: word-wrap;
-                        color: Couleurs.secondaire;
-                    }
                     if root.serveur != "": Text {
                         text: "Serveur : " + root.serveur + " (empreinte vérifiée à chaque connexion, échange post-quantique seulement)";
                         wrap: word-wrap;
@@ -1174,6 +1531,28 @@ export component FenetrePlisur inherits Window {
                             enabled: !root.en-cours;
                         }
                         Button { text: "Choisir…"; accessible-label: "Choisir le fichier à envoyer"; enabled: !root.en-cours; clicked => { root.choisir("fichier"); } }
+                    }
+                    if root.envoi-manque != "" && !root.en-cours: HorizontalBox {
+                        Text {
+                            text: "Pour envoyer, il manque : " + root.envoi-manque + "« Envoyer » s'allume ensuite.";
+                            horizontal-stretch: 1;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                            color: Couleurs.accent;
+                            font-weight: 600;
+                            accessible-role: text;
+                            accessible-label: self.text;
+                        }
+                        if root.serveur == "": Button {
+                            text: "Renseigner le serveur";
+                            accessible-label: "Aller à l'onglet Serveur pour le renseigner";
+                            clicked => { root.focus-voulu = "serveur"; root.onglet = 5; }
+                        }
+                        if root.serveur != "" && root.contacts-verifies.length == 0: Button {
+                            text: root.contacts-a-verifier > 0 ? "Vérifier un contact" : "Ajouter un contact";
+                            accessible-label: "Aller à l'onglet Contacts";
+                            clicked => { root.onglet = 4; }
+                        }
                     }
                     HorizontalBox {
                         Rectangle { }
@@ -1988,7 +2367,7 @@ export component FenetrePlisur inherits Window {
                         VerticalBox {
                             alignment: start;
                             Text {
-                                text: "L'administrateur vous donne ces quatre renseignements. L'empreinte prouve que c'est bien son serveur : demandez-la de vive voix ou sur papier, jamais par le courriel qui annonce le serveur. Plisur n'en accepte aucune autre.";
+                                text: "La personne qui a installé le serveur vous donne ces quatre renseignements. L'empreinte est la carte d'identité du serveur : une ligne qu'il affiche (SHA256:…), qui prouve que c'est bien lui. Demandez-la de vive voix ou sur papier, jamais par le courriel qui annonce le serveur. Plisur n'en accepte aucune autre.";
                                 wrap: word-wrap;
                             }
                             HorizontalBox {
@@ -2060,7 +2439,7 @@ export component FenetrePlisur inherits Window {
                         VerticalBox {
                             alignment: start;
                             Text {
-                                text: "Si vous envoyez des fichiers : cette clé, donnée par l'administrateur, vérifie les accusés qui prouvent leur remise. S'il la change, ajoutez la nouvelle et le fichier de l'ancienne.";
+                                text: "Facultatif pour envoyer. Le serveur crée un petit fichier, cle_accuses.pub, que son administrateur vous remet : il vérifie les accusés qui prouvent la remise de vos envois. S'il la change, ajoutez la nouvelle et le fichier de l'ancienne.";
                                 wrap: word-wrap;
                             }
                             HorizontalBox {

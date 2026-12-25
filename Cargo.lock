@@ -4277,6 +4277,7 @@ dependencies = [
 name = "plisur_interface"
 version = "0.9.0"
 dependencies = [
+ "arboard",
  "chrono",
  "i-slint-backend-testing",
  "plisur_client",

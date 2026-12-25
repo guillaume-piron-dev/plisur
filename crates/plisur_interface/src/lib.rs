@@ -36,7 +36,7 @@ mod ui {
     slint::include_modules!();
 }
 
-pub use ui::{FenetrePlisur, LigneAccuse, LigneCoffre, LigneContact, LigneEnvoi, LigneRecu, LigneRefus};
+pub use ui::{FenetrePlisur, LigneAccuse, LigneCoffre, LigneContact, LigneEnvoi, LigneRecu, LigneRefus, PasDuCoffre};
 
 /// Un envoi vu par ses accusés.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -1047,23 +1047,10 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
     f.set_cles_facteur(modele(v.cles_facteur.iter().map(|c| c.as_str().into()).collect()));
     f.set_accuses_illisibles(v.accuses_illisibles.as_str().into());
     f.set_contacts(modele(v.contacts.iter().map(ligne_contact).collect()));
-    f.set_coffre(modele(v.coffre.elements.iter().map(ligne_coffre).collect()));
+    coffre_ecran::montrer_coffre(f, &v.coffre);
     f.set_coffre_illisibles(i32::try_from(v.coffre.illisibles).unwrap_or(i32::MAX));
     f.set_coffre_dossier(v.dossier_coffre.display().to_string().into());
     f.set_copies_en_clair(i32::try_from(v.copies_en_clair).unwrap_or(i32::MAX));
-    if usize::try_from(f.get_coffre_choisi()).is_ok_and(|i| i >= v.coffre.elements.len()) {
-        f.set_coffre_choisi(i32::try_from(v.coffre.elements.len()).unwrap_or(0).saturating_sub(1));
-    }
-}
-
-/// La ligne de Mon coffre pour un élément.
-pub fn ligne_coffre(e: &plisur_client::coffre::Element) -> LigneCoffre {
-    LigneCoffre {
-        id: e.id.as_str().into(),
-        nom: plisur_client::nom::affichable(&e.nom).into(),
-        quand: date(e.range_le).into(),
-        taille: taille(e.taille).into(),
-    }
 }
 
 fn maintenant() -> u64 {
@@ -1091,15 +1078,17 @@ fn en_arriere_plan(
     dossier: PathBuf,
     action: impl FnOnce(&Path) -> Result<String, Erreur> + Send + 'static,
 ) {
-    en_arriere_plan_puis(f, dossier, action, |_| {});
+    en_arriere_plan_puis(f, dossier, action, |_| {}, |_| {});
 }
 
-/// Comme [`en_arriere_plan`], puis, si l'action a réussi, `ensuite` dans la fenêtre (fermer un champ).
+/// Comme [`en_arriere_plan`], puis, si l'action a réussi, `ensuite` dans la fenêtre (fermer un champ) ; `enfin`, dans
+/// tous les cas, une fois le nouvel état montré.
 fn en_arriere_plan_puis(
     f: &FenetrePlisur,
     dossier: PathBuf,
     action: impl FnOnce(&Path) -> Result<String, Erreur> + Send + 'static,
     ensuite: impl FnOnce(&FenetrePlisur) + Send + 'static,
+    enfin: impl FnOnce(&FenetrePlisur) + Send + 'static,
 ) {
     f.set_en_cours(true);
     f.set_message("".into());
@@ -1118,6 +1107,7 @@ fn en_arriere_plan_puis(
             if let Ok(v) = v {
                 montrer(&f, &v);
             }
+            enfin(&f);
         });
     });
 }
@@ -1258,17 +1248,6 @@ fn suivi_coffre(f: &FenetrePlisur) -> impl FnMut(u64, u64) + Send + 'static {
     }
 }
 
-/// Range `sources` au coffre, hors de la fenêtre ; le plus récent est ensuite choisi dans la liste.
-fn ranger(f: &FenetrePlisur, dossier: &Path, sources: Vec<PathBuf>) {
-    let mut suivi = suivi_coffre(f);
-    en_arriere_plan_puis(
-        f,
-        dossier.to_path_buf(),
-        move |d| coffre_ecran::ranger_au_coffre(d, &sources, &mut suivi),
-        |f| f.set_coffre_choisi(0),
-    );
-}
-
 /// Range ce qui a été lâché sur la fenêtre. Plusieurs fichiers lâchés ensemble arrivent un par un : on les attend un
 /// instant, et on attend aussi la fin de l'action en cours.
 fn ranger_les_deposes(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, attente: Rc<RefCell<Vec<PathBuf>>>) {
@@ -1277,7 +1256,7 @@ fn ranger_les_deposes(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, atte
         if f.get_en_cours() {
             return ranger_les_deposes(faible, dossier, attente);
         }
-        ranger(&f, &dossier, attente.take());
+        coffre_ecran::ranger(&f, &dossier, attente.take());
     });
 }
 
@@ -1322,7 +1301,14 @@ async fn choisir(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, usage: St
         let Some(choix) = dialogue.set_title("Ranger au coffre").pick_files().await else {
             return dire_sans_fenetre(&f, debut);
         };
-        return ranger(&f, &dossier, choix.iter().map(|c| c.path().to_path_buf()).collect());
+        return coffre_ecran::ranger(&f, &dossier, choix.iter().map(|c| c.path().to_path_buf()).collect());
+    }
+    if usage == "coffre-dossiers" {
+        let debut = std::time::Instant::now();
+        let Some(choix) = dialogue.set_title("Importer un dossier au coffre").pick_folders().await else {
+            return dire_sans_fenetre(&f, debut);
+        };
+        return coffre_ecran::ranger(&f, &dossier, choix.iter().map(|c| c.path().to_path_buf()).collect());
     }
     let (titre, un_dossier) = match usage.as_str() {
         "coffre-copie" => ("Où enregistrer la copie ?", true),
@@ -1342,9 +1328,8 @@ async fn choisir(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, usage: St
     let texte: slint::SharedString = choix.display().to_string().into();
     match usage.as_str() {
         "coffre-copie" => {
-            let i = usize::try_from(f.get_coffre_choisi()).ok();
-            let Some(l) = i.and_then(|i| slint::Model::row_data(&f.get_coffre(), i)) else { return };
-            en_arriere_plan(&f, dossier, move |d| coffre_ecran::sortir_du_coffre(d, &l.id, &choix));
+            let cibles = coffre_ecran::choisis(&f);
+            en_arriere_plan(&f, dossier, move |d| coffre_ecran::sortir_du_coffre(d, &cibles, &choix));
         }
         "coffre-dossier" => {
             let r = coffre_ecran::choisir_coffre(&dossier, &choix);
@@ -1383,19 +1368,7 @@ fn brancher_le_coffre(f: &FenetrePlisur, dossier: &Path) {
             ranger_les_deposes(faible.clone(), d.clone(), attente.clone());
         }
     });
-    let d = dossier.to_path_buf();
-    let faible = f.as_weak();
-    f.on_ouvrir_du_coffre(move |id| {
-        let Some(f) = faible.upgrade() else { return };
-        en_arriere_plan(&f, d.clone(), move |d| coffre_ecran::ouvrir_du_coffre(d, &id));
-    });
-    let d = dossier.to_path_buf();
-    let faible = f.as_weak();
-    f.on_retirer_du_coffre(move |id| {
-        let Some(f) = faible.upgrade() else { return };
-        let r = coffre_ecran::retirer_du_coffre(&d, &id);
-        sur_le_poste(&f, &d, r);
-    });
+    coffre_ecran::brancher(f, dossier);
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
     f.on_effacer_copies(move || {
@@ -1414,6 +1387,7 @@ fn brancher_le_coffre(f: &FenetrePlisur, dossier: &Path) {
             d.clone(),
             move |d| coffre_ecran::reprendre_coffre(d, &ancien, &kit, &mut suivi),
             |f| f.set_reprise_ouverte(false),
+            |_| {},
         );
     });
 }
@@ -1524,6 +1498,7 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
             d.clone(),
             move |d| relever_recus_avec_kit(d, &vers, Some(&kit)),
             |f| f.set_reception_kit_ouverte(false),
+            |_| {},
         );
     });
     let d = dossier.to_path_buf();
@@ -1643,6 +1618,7 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
             d.clone(),
             move |d| enregistrer_recu(d, &r, &vers),
             |f| f.set_enregistrement_ouvert(false),
+            |_| {},
         );
     });
     let d = dossier.to_path_buf();
@@ -1650,14 +1626,26 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     f.on_exporter_accuses(move || {
         let Some(f) = faible.upgrade() else { return };
         let vers = PathBuf::from(f.get_export_vers().trim());
-        en_arriere_plan_puis(&f, d.clone(), move |d| exporter_accuses(d, &vers), |f| f.set_export_ouvert(false));
+        en_arriere_plan_puis(
+            &f,
+            d.clone(),
+            move |d| exporter_accuses(d, &vers),
+            |f| f.set_export_ouvert(false),
+            |_| {},
+        );
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
     f.on_ranger_accuses(move || {
         let Some(f) = faible.upgrade() else { return };
         let jours = f.get_jours_rangement();
-        en_arriere_plan_puis(&f, d.clone(), move |d| ranger_accuses(d, &jours), |f| f.set_rangement_ouvert(false));
+        en_arriere_plan_puis(
+            &f,
+            d.clone(),
+            move |d| ranger_accuses(d, &jours),
+            |f| f.set_rangement_ouvert(false),
+            |_| {},
+        );
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
