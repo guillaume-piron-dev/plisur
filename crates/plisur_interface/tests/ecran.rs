@@ -218,7 +218,7 @@ fn recus_en_tableau_nouveau_ou_ouvert_et_compte_des_nouveaux() {
     // Les lignes du tableau (les textes seuls, et ceux des autres onglets, n'ont pas « , de »).
     let lignes: Vec<String> = libelles(&f, "recu_").into_iter().filter(|l| l.contains(", de ")).collect();
     assert_eq!(lignes.len(), 3, "{lignes:?}");
-    assert!(lignes.iter().any(|l| l.starts_with("recu_3.pdf") && l.ends_with(", Nouveau")), "{lignes:?}");
+    assert!(lignes.iter().any(|l| l.starts_with("recu_3.pdf") && l.contains(", Nouveau")), "{lignes:?}");
     assert!(lignes.iter().any(|l| l.starts_with("recu_1.pdf") && l.ends_with(", Ouvert")), "{lignes:?}");
     // Heure du poste, sans « UTC ».
     assert!(lignes.iter().all(|l| l.contains(" h ") && !l.contains("UTC")), "{lignes:?}");
@@ -1442,4 +1442,31 @@ fn la_fenetre_tient_au_dessus_de_la_barre_des_taches() {
     assert_eq!(tenir_a_l_ecran(c(-1280, 0, 1280, 720), c(-100, 10, 900, 600), 48), Some(c(-900, 10, 900, 600)));
     // Écran inconnu : on ne touche à rien.
     assert_eq!(tenir_a_l_ecran(c(0, 0, 0, 0), c(0, 0, 900, 600), 48), None);
+}
+
+/// À la flèche, un lecteur d'écran ne lit que le libellé de la ligne : ce que l'écran signale en couleur doit y être.
+#[test]
+fn les_avertissements_se_disent_avec_la_ligne() {
+    let mut v = pleine();
+    let programme = v.recus.last_mut().expect("un reçu");
+    programme.chemin = PathBuf::from("mise_a_jour.exe");
+    let f = fenetre(&v);
+    f.set_onglet(1);
+    let ligne = |i| ligne_de_liste(&f, ", reçu le ", i).accessible_label().unwrap().to_string();
+    // Le plus récent en haut : le programme (D9), recu_2 (D9, sans le client, envoyé 92 jours avant), recu_1 (rien).
+    assert!(ligne(0).contains("reçu sans protection post-quantique") && ligne(0).contains("peut lancer un programme"));
+    assert!(ligne(1).contains("reçu sans protection post-quantique"), "{}", ligne(1));
+    assert!(ligne(1).contains("sans signature de l'expéditeur"), "{}", ligne(1));
+    assert!(ligne(1).contains("envoyé longtemps avant d'être reçu"), "{}", ligne(1));
+    assert!(!ligne(2).contains("attention") && !ligne(2).contains("sans signature"), "{}", ligne(2));
+    f.set_onglet(3);
+    let accuses: Vec<_> = ElementQuery::from_root(&f)
+        .match_predicate(|e| e.accessible_role() == Some(AccessibleRole::ListItem))
+        .find_all()
+        .iter()
+        .filter_map(|e| e.accessible_label().map(|l| l.to_string()))
+        .collect();
+    let dits = accuses.iter().filter(|l| l.contains("sans protection post-quantique")).count();
+    assert_eq!(dits, v.accuses.iter().filter(|a| a.classique).count(), "{accuses:?}");
+    assert!(dits > 0);
 }

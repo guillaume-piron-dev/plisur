@@ -10,6 +10,8 @@ Ce qui change pour qui installe ou utilise Plisur. Le détail de chaque choix es
   tâches, avec les messages d'état écrits en bas. Elle se place et se réduit pour tenir à l'écran.
 - Client : dans les quatre listes, un lecteur d'écran dit maintenant la position (« 2 sur 5 ») et n'annonce plus
   « liste » deux fois. Vérifié avec NVDA 2026.3.1 sur la liste des contacts, et par un test pour les quatre.
+- Client : dans Reçus et Accusés, les avertissements d'une ligne (sans protection post-quantique, sans signature, peut
+  lancer un programme, envoyé longtemps avant) sont lus avec elle par un lecteur d'écran ; ils n'étaient qu'à l'écran.
 
 ## 0.9.0-rc2, candidate
 

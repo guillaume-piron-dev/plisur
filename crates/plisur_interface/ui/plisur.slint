@@ -691,7 +691,13 @@ export component FenetrePlisur inherits Window {
                                     height: ligne.preferred-height;
                                     focus-on-tab-navigation: i == Math.max(root.recu-choisi, 0);
                                     accessible-role: list-item;
-                                    accessible-label: r.titre + ", de " + r.de + ", reçu le " + r.quand + ", " + r.taille + ", " + (r.nouveau ? "Nouveau" : "Ouvert");
+                                    // Les avertissements de la ligne et du détail se disent avec elle : à la flèche, le lecteur d'écran ne lit
+                                    // que ce libellé.
+                                    accessible-label: r.titre + ", de " + r.de + ", reçu le " + r.quand + ", " + r.taille + ", " + (r.nouveau ? "Nouveau" : "Ouvert")
+                                        + (r.classique ? ", attention : reçu sans protection post-quantique" : "")
+                                        + (r.sans-signature ? ", sans signature de l'expéditeur" : "")
+                                        + (r.ouvrable ? "" : ", attention : peut lancer un programme")
+                                        + (r.ancien != "" ? ", attention : envoyé longtemps avant d'être reçu" : "");
                                     accessible-item-selected: self.choisie;
                                     accessible-item-index: i;
                                     accessible-item-count: root.recus.length;
@@ -1098,7 +1104,7 @@ export component FenetrePlisur inherits Window {
                             height: ligne-accuse.preferred-height;
                             focus-on-tab-navigation: i == Math.max(root.accuse-choisi, 0);
                             accessible-role: list-item;
-                            accessible-label: a.titre + ", " + a.etat;
+                            accessible-label: a.titre + ", " + a.etat + (a.classique ? " Attention : une partie a voyagé sans protection post-quantique." : "");
                             accessible-item-selected: self.choisie;
                             accessible-item-index: i;
                             accessible-item-count: root.accuses.length;

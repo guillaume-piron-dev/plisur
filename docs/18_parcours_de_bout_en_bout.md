@@ -85,7 +85,7 @@ Le destinataire sans compte (un cabinet, par exemple) passe par les étapes 1, 2
 
 Chaque niveau attrape ce que le précédent ne voit pas.
 
-1. **Tests unitaires et d'intégration** : 412 aujourd'hui (25/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
+1. **Tests unitaires et d'intégration** : 413 aujourd'hui (25/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
 2. **Banc** : vrais OpenSSH, vrais clients SFTP, vrais paquets (`cargo xtask banc` : 216 vérifications ;
    `cargo xtask conteneur` : 22, dont les clients OpenSSH de Debian 12 et d'Ubuntu 24.04 ; `cargo xtask paquets` : 51,
    `.deb` et `.rpm` sur Debian 13, Ubuntu 26.04 et Fedora 43).
@@ -137,8 +137,9 @@ Chaque niveau attrape ce que le précédent ne voit pas.
    **Corrigé et réentendu le jour même** : « Cabinet Martin, Vérifié…, 1 sur 2 » ; la fenêtre s'arrête au-dessus de la
    barre des tâches. **Reste** : quand Plisur change d'onglet de lui-même (après la création de l'identité), Tab revient
    dans la barre sur le premier onglet et non sur l'onglet ouvert ; le `TabWidget` de Slint garde cette position pour
-   lui. Sans perte d'information : chaque onglet est nommé, les flèches y mènent. Non essayés avec NVDA : les listes
-   Reçus, Envoyés et Accusés remplies.
+   lui. Sans perte d'information : chaque onglet est nommé, les flèches y mènent. **Listes remplies** (Reçus, Envoyés, Accusés),
+   le même matin, sur les données de démonstration : chaque ligne lue avec sa position, Début et Fin suivis ; trouvé que
+   les avertissements d'une ligne n'étaient pas lus à la flèche, corrigé (test `les_avertissements_se_disent_avec_la_ligne`).
 6. **Machines propres** : machines virtuelles Hyper-V neuves (`banc/machine.ps1`). Une Debian 13 (constat C9 : identifiants systemd et réseau privé du facteur ;
    **faite le 22/12**, `banc/machine.ps1`, 11 sur 11 ; **refaite le soir sur une machine neuve, 13 sur 13, puis 14 sur 14 avec la reconnexion de l'administrateur (constat C14)**, dont la
    conservation par son service durci sous un vrai systemd). **Passage à la version suivante** (22/12 au soir,
