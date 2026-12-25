@@ -32,6 +32,13 @@ dépassement de mémoire ni de dépassement de temps.**
 | 24/12 3 h 30 - 6 h 27 | `lecteurs` | 254 786 875 | 3 615 | 1 566 |
 | 24/12 3 h 30 - 6 h 27 | `admin` | 104 356 207 | 1 873 | 2 702 |
 | 24/12 3 h 30 - 6 h 27 | `audit` | 611 429 385 | 476 | 412 |
+| 24/12 22 h 04 - 25/12 0 h 06 (2 h, code de la 0.9.0-rc1) | `enveloppe_age` (premier essai long) | 4 779 974 | 3 728 | 621 |
+| 24/12 22 h 04 - 25/12 0 h 06 | `session` | 80 988 042 | 1 791 | 2 086 |
+| 24/12 22 h 04 - 25/12 0 h 06 | `paquet` | 341 880 990 | 1 293 | 2 196 |
+| 25/12 0 h 06 - 1 h 37 (1 h 30, code de la 0.9.0-rc1) | `lecteurs` | 55 402 971 | 3 806 | 2 090 |
+| 25/12 0 h 06 - 1 h 37 | `admin` | 43 802 627 | 1 874 | 2 660 |
+| 25/12 0 h 06 - 1 h 37 | `audit` | 279 863 548 | 476 | 398 |
+| 25/12 0 h 06 - 1 h 37 | `agent_ia` | 17 911 488 | 3 982 | 2 502 |
 
 La séance du 22/12 au soir s'est arrêtée à 0 h 33 : le processus qui la portait a été fermé avec l'application qui
 l'avait lancée. Elle a repris à 2 h 18 sur le même corpus ; depuis, chaque contrôle d'une séance compte aussi les
