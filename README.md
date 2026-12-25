@@ -123,7 +123,7 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 ## Le produit, côté client
 
 <p align="center"><img src="docs/guides/images/coffre.png" width="860" alt="L'application Plisur sous Windows, « Mon coffre » : deux dossiers, quatre fichiers avec leur date et leur taille, deux éléments choisis"></p>
-<p align="center"><sub>Le vrai client Windows, installé à partir du guide seul sur un Windows 11 neuf (Windows Sandbox) : une facture déposée avec WinSCP, reçue et ouverte.</sub></p>
+<p align="center"><sub>L'application 0.9.1 sur un Windows 11 neuf (Windows Sandbox), avec des données d'exemple.</sub></p>
 
 <p align="center"><img src="docs/medias/site_accueil.png" alt="Page d'accueil du site de Plisur"></p>
 <p align="center"><sub>Le site : page d'accueil (<a href="site/lisez_moi.md"><code>site/</code></a>, responsive, sans vente), <a href="https://guillaume-piron-dev.github.io/plisur/">en ligne</a> depuis le 24/12/2026.</sub></p>
