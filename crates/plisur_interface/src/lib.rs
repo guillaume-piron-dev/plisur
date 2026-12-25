@@ -810,6 +810,28 @@ pub fn choisir_serveur(dossier: &Path, s: &Serveur) -> Result<String, Erreur> {
     ))
 }
 
+/// Lit un fichier de connexion et remplit l'onglet Serveur avec : rien n'est enregistré avant que l'utilisateur ait
+/// comparé l'empreinte et pressé « Enregistrer ce serveur ».
+pub fn lire_connexion(f: &FenetrePlisur, fichier: &Path) {
+    let r = plisur_client::connexion::FichierConnexion::lire(fichier).map(|c| {
+        f.set_serveur_adresse(c.serveur.hote.as_str().into());
+        f.set_serveur_port(c.serveur.port.to_string().into());
+        f.set_serveur_compte(c.serveur.compte.as_str().into());
+        f.set_serveur_empreinte(c.serveur.empreinte.as_str().into());
+        f.set_connexion_cle_accuses(c.cle_accuses.unwrap_or_default().into());
+        f.set_connexion_lue(true);
+        "Renseignements lus, rien n'est encore enregistré. Comparez l'empreinte avec celle que l'administrateur vous dit \
+         de vive voix, puis « Enregistrer ce serveur »."
+            .to_owned()
+    });
+    if r.is_ok() || !f.get_echange_explique() {
+        f.set_echange_explique(false);
+        f.set_page(2);
+        f.set_onglet(5);
+    }
+    dire(f, r);
+}
+
 /// Essaie la connexion à `s`, sans rien enregistrer.
 pub fn essayer_serveur(dossier: &Path, s: &Serveur) -> Result<String, Erreur> {
     let mesure = plisur_client::diagnostic::reseau_mesure(s.essayer(dossier)?);
@@ -1152,6 +1174,9 @@ pub fn fichier_depose(f: &FenetrePlisur, chemin: &Path) {
     if !f.get_identite_presente() {
         return;
     }
+    if f.get_page() != 1 && plisur_client::connexion::FichierConnexion::en_est_un(chemin) {
+        return lire_connexion(f, chemin);
+    }
     match f.get_page() {
         1 => return f.invoke_deposer_au_coffre(texte),
         0 if f.get_serveur().is_empty() => {
@@ -1319,6 +1344,7 @@ async fn choisir(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, usage: St
         "carte" => ("Carte reçue", false),
         "kit-a-verifier" | "reprise-kit" => ("Copie du kit de récupération", false),
         "cle-accuses" => ("Clé des accusés", false),
+        "connexion" => ("Fichier de connexion remis par l'administrateur", false),
         _ => ("Fichier à envoyer", false),
     };
     let dialogue = dialogue.set_title(titre);
@@ -1346,6 +1372,7 @@ async fn choisir(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, usage: St
         "cles-vers" => f.set_cles_vers(texte),
         "carte" => f.set_carte_a_ajouter(texte),
         "cle-accuses" => f.set_cle_accuses_a_ajouter(texte),
+        "connexion" => lire_connexion(&f, &choix),
         _ => f.set_fichier(texte),
     }
 }
@@ -1373,7 +1400,9 @@ fn brancher_le_coffre(f: &FenetrePlisur, dossier: &Path) {
     let faible = f.as_weak();
     f.on_effacer_copies(move || {
         let Some(f) = faible.upgrade() else { return };
-        en_arriere_plan(&f, d.clone(), coffre_ecran::effacer_copies);
+        let ici = d.clone();
+        let enfin = move |_: &FenetrePlisur| coffre_ecran::oublier_les_copies(&ici);
+        en_arriere_plan_puis(&f, d.clone(), coffre_ecran::effacer_copies, |_| {}, enfin);
     });
     let d = dossier.to_path_buf();
     let faible = f.as_weak();
@@ -1438,7 +1467,19 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     let faible = f.as_weak();
     f.on_choisir_serveur(move || {
         let Some(f) = faible.upgrade() else { return };
-        let r = serveur_saisi(&f).and_then(|s| choisir_serveur(&d, &s));
+        let mut r = serveur_saisi(&f).and_then(|s| choisir_serveur(&d, &s));
+        // La clé des accusés venue avec le fichier de connexion s'enregistre avec le serveur, jamais avant.
+        let cle = f.get_connexion_cle_accuses();
+        if !cle.is_empty() {
+            r = r.and_then(|m| {
+                plisur_client::accuses::ajouter_cle(&d, &cle)?;
+                Ok(format!("{m} La clé des accusés est ajoutée aussi."))
+            });
+        }
+        if r.is_ok() {
+            f.set_connexion_cle_accuses("".into());
+            f.set_connexion_lue(false);
+        }
         sur_le_poste(&f, &d, r);
     });
     let d = dossier.to_path_buf();

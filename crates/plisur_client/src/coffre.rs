@@ -410,7 +410,13 @@ impl Coffre {
         let mut lus = Vec::new();
         let mut dernier = Rangement::default();
         for (_, d) in self.sous_dossiers(RANGEMENT).unwrap_or_default() {
-            let Ok(lu) = lire_element(titulaire, &d) else { continue };
+            // Un antivirus ou une synchronisation tient parfois un fichier un instant : passer outre ferait écrire un
+            // rangement neuf sans les dossiers de celui-ci.
+            let lu = lire_element(titulaire, &d).or_else(|_| {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+                lire_element(titulaire, &d)
+            });
+            let Ok(lu) = lu else { continue };
             let Some(mut r) = en_memoire(titulaire, &lu, RANGEMENT_MAX)
                 .ok()
                 .and_then(|o| String::from_utf8(o).ok())

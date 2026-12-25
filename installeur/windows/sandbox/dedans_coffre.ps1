@@ -14,6 +14,7 @@ public static class S {
   [DllImport("user32.dll")] public static extern void keybd_event(byte k, byte s, uint f, UIntPtr e);
   [DllImport("user32.dll")] public static extern bool MoveWindow(IntPtr h, int x, int y, int w, int t, bool r);
   [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
+  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
 }
 "@
 [void][S]::SetProcessDPIAware()
@@ -102,6 +103,12 @@ try {
   if ($it) { $q = $it.Current.BoundingRectangle; $z = Ou "b.txt,"; Glisser ($q.X + 30) ($q.Y + $q.Height / 2) $z[0] ($z[1] + 240) "7_depuis_explorateur" } else { Dire "d.txt introuvable dans l'Explorateur" }
   [void](Attendre { (Noms) -like "*d.txt*" } 10)
   Verifier "glissé depuis l'Explorateur" ((Noms) -eq "Dossier Factures | a.txt | b.txt | d.txt") (Noms)
+  # 7 bis. Copies effacées : le presse-papiers les oublie. Second lancement : la même fenêtre repasse devant.
+  Bouton "Effacer les copies ouvertes"; [void](Attendre { (Get-Clipboard -Format FileDropList).Count -eq 0 })
+  Verifier "copies effacées, oubliées par le presse-papiers" ((Get-Clipboard -Format FileDropList).Count -eq 0)
+  [void][S]::SetForegroundWindow([IntPtr]$sh.HWND); $p2 = Start-Process C:\entree\plisur-interface.exe -ArgumentList "--dossier", "C:\poste" -PassThru; Start-Sleep 4
+  Verifier "un second lancement n'ouvre pas de seconde fenêtre" ($p2.HasExited -and @(Get-Process plisur-interface).Count -eq 1)
+  Verifier "la première repasse devant" ([S]::GetForegroundWindow() -eq $p.MainWindowHandle)
   # 8. Tout choisir, Suppr, confirmer.
   [void][S]::SetForegroundWindow($p.MainWindowHandle); $b = Ou "b.txt,"; Clic $b[0] $b[1]; Touche 0x11, 0x41; Touche 0x2E
   Photo "8_question"

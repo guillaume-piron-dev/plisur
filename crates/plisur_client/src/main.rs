@@ -6,6 +6,7 @@
 //! plisur [--dossier <d>] identite cle-ssh
 //! plisur [--dossier <d>] identite exporter <dossier>
 //! plisur [--dossier <d>] serveur choisir <hôte> <port> <compte> <empreinte SHA256:…>
+//! plisur [--dossier <d>] serveur importer <fichier de connexion> <empreinte SHA256:…>
 //! plisur [--dossier <d>] serveur voir
 //! plisur [--dossier <d>] serveur audit
 //! plisur [--dossier <d>] serveur cle-accuses <fichier>
@@ -57,6 +58,10 @@ const AIDE: &str = "usage :
   plisur [--dossier <d>] serveur choisir <hôte> <port> <compte> <empreinte SHA256:…>
                                                       votre serveur Plisur et l'empreinte de sa clé d'hôte, donnée
                                                       par l'administrateur (jamais acceptée « à la première vue »)
+  plisur [--dossier <d>] serveur importer <fichier> <empreinte SHA256:…>
+                                                      la même chose, et la clé des accusés, depuis le fichier de
+                                                      connexion remis par l'administrateur ; l'empreinte, elle,
+                                                      vous est donnée de vive voix
   plisur [--dossier <d>] serveur voir                 le serveur choisi
   plisur [--dossier <d>] serveur audit                ce que le serveur annonce à tous (version, algorithmes),
                                                       comparé à ce que Plisur règle (sonde externe)
@@ -189,6 +194,17 @@ fn executer(args: &[String]) -> Result<(), Erreur> {
                 "Serveur choisi : {}:{} , compte « {} », clé d'hôte {}.\nToute autre clé d'hôte arrêtera la \
                  connexion.\n",
                 s.hote, s.port, s.compte, s.empreinte
+            ))
+        }
+        ["serveur", "importer", fichier, empreinte] => {
+            let c = plisur_client::connexion::FichierConnexion::lire(std::path::Path::new(fichier))?;
+            c.enregistrer(&dossier, empreinte)?;
+            ecrire(&format!(
+                "Serveur choisi : {}:{} , compte « {} », empreinte conforme.{}\n",
+                c.serveur.hote,
+                c.serveur.port,
+                c.serveur.compte,
+                if c.cle_accuses.is_some() { " Clé des accusés ajoutée." } else { "" }
             ))
         }
         ["serveur", "cle-accuses", fichier] => {

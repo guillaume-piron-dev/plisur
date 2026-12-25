@@ -5,6 +5,7 @@
 //!                                 [--taille-max <octets>] [--quota <octets>]
 //! plisur-admin compte importer <fichier.csv> [--essai]
 //! plisur-admin compte lister
+//! plisur-admin compte connexion <nom> --adresse <hôte> [--port <n>]
 //! plisur-admin relation ajouter|retirer <de> <vers>
 //! plisur-admin relation lister <de>
 //! plisur-admin ssh generer|installer [--port <n>] [--groupe-admin <groupe>]
@@ -40,6 +41,8 @@ mod linux {
                             (--certificat au lieu de --cle-ssh : certificats de l'autorité seulement)
   plisur-admin compte importer <fichier.csv> [--essai]   (export de l'annuaire : nom;cle_ssh;certificat;reception;destinataires;plisur;taille_max)
   plisur-admin compte lister
+  plisur-admin compte connexion <nom> --adresse <hôte> [--port <n>] > connexion_<nom>.txt
+                            (tout ce que Plisur demande du serveur, en un fichier à lui remettre ; l'empreinte, de vive voix)
   plisur-admin compte quota <nom> <octets>   (plafond de ce qui attend, à l'envoi et à la réception)
   plisur-admin compte cle-ssh <nom> <fichier> [--ajouter]   (remplace ses clés et coupe ses sessions ; --ajouter : garde les autres)
   plisur-admin compte destinataires <nom> <fichier>   (remplace ses clés de réception, pour les dépôts suivants)
@@ -202,6 +205,37 @@ mod linux {
                         p.quota
                     );
                 }
+                Ok(ExitCode::SUCCESS)
+            }
+            ["compte", "connexion", ..] => {
+                use plisur_admin::connexion;
+                a.drain(..2);
+                let adresse = option(&mut a, "--adresse")?.ok_or_else(|| {
+                    Erreur::new("--adresse <hôte> : l'adresse que vos utilisateurs joignent (sftp.exemple.fr)")
+                })?;
+                let port = match option(&mut a, "--port")? {
+                    Some(p) => p.parse().map_err(|_| Erreur::new("--port : de 1 à 65535"))?,
+                    None => verifier::reglages_actuels(&racines)?.port,
+                };
+                let [nom] = a.as_slice() else { return Err(Erreur::new(AIDE)) };
+                valider_nom(nom)?;
+                if !compte::lister(&racines)?.iter().any(|(n, _)| n == nom) {
+                    return Err(Erreur::new(format!("aucun compte {nom} (plisur-admin compte lister)")));
+                }
+                let cle = facteur::fichier_cle_publique(&racines);
+                let accuses = match std::fs::symlink_metadata(&cle) {
+                    Ok(_) => Some(lire(&cle.display().to_string())?),
+                    Err(_) => None,
+                };
+                let hote = lire(connexion::CLE_HOTE)?;
+                print!("{}", connexion::fichier(&adresse, port, nom, &hote, accuses.as_deref())?);
+                // Sur la sortie d'erreur : le fichier, lui, part tel quel dans une redirection.
+                let _ = writeln!(
+                    std::io::stderr(),
+                    "À REMETTRE  ce fichier à {nom}. Rien n'y est secret, mais un autre pourrait le changer en route :\n\
+                     À DIRE      de vive voix ou sur papier, l'empreinte {}",
+                    connexion::empreinte(&hote)?
+                );
                 Ok(ExitCode::SUCCESS)
             }
             ["compte", "quota", nom, octets] => {

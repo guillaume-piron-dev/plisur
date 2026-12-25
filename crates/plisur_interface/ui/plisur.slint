@@ -432,6 +432,9 @@ export component FenetrePlisur inherits Window {
     in-out property <bool> mise-en-route-cachee: false;
     // Échanger, sans serveur : ce qu'il faut et qui le donne, à la place d'onglets que rien ne peut remplir.
     in-out property <bool> echange-explique: false;
+    // Un fichier de connexion est lu : l'empreinte reste à comparer ; sa clé des accusés attend l'enregistrement.
+    in-out property <bool> connexion-lue: false;
+    in-out property <string> connexion-cle-accuses: "";
     // Le champ qui doit prendre le focus (« kit », « serveur »), après « Y aller ».
     in-out property <string> focus-voulu: "";
     // Saisie de l'onglet Serveur.
@@ -591,6 +594,7 @@ export component FenetrePlisur inherits Window {
         root.retrait-demande = false;
         root.reprise-ouverte = false;
         root.focus-accueil = page == 0;
+        root.connexion-lue = false;
         root.echange-explique = page == 2 && root.serveur == "";
         root.page = page;
     }
@@ -746,7 +750,7 @@ export component FenetrePlisur inherits Window {
                     VerticalLayout {
                         padding: 16px;
                         spacing: 10px;
-                        Text { text: "La personne qui l'a installé vous donne :"; font-weight: 700; accessible-role: text; accessible-label: self.text; }
+                        Text { text: "La personne qui l'a installé vous donne un petit fichier de connexion, et vous dit son empreinte. Sinon :"; font-weight: 700; accessible-role: text; accessible-label: self.text; }
                         for x in [
                             { quoi: "Son adresse et votre compte", detail: "par exemple « sftp.exemple.fr » et « cabinet »." },
                             { quoi: "Son empreinte (SHA256:…)", detail: "la carte d'identité du serveur : une ligne qu'il affiche, et qui prouve que c'est bien lui. Demandez-la de vive voix." },
@@ -774,6 +778,11 @@ export component FenetrePlisur inherits Window {
                         accessible-label: "Je n'ai pas de serveur : aller à mon coffre";
                         primary: true;
                         clicked => { root.aller(1); }
+                    }
+                    Button {
+                        text: "J'ai un fichier de connexion…";
+                        accessible-label: "Choisir le fichier de connexion remis par l'administrateur";
+                        clicked => { root.choisir("connexion"); }
                     }
                     Button {
                         text: "J'ai ces renseignements";
@@ -978,7 +987,7 @@ export component FenetrePlisur inherits Window {
                         horizontal-stretch: 1;
                         accessible-label: root.coffre-saisie == 1 ? "Nom du nouveau dossier" : "Nouveau nom";
                         text <=> root.coffre-nom-saisi;
-                        accepted => { root.coffre-valider(); }
+                        accepted => { if (!root.en-cours) { root.coffre-valider(); } }
                         key-pressed(e) => {
                             if (e.text == Key.Escape) { root.coffre-saisie = 0; root.focus-coffre-voulu = true; return accept; }
                             reject
@@ -2326,7 +2335,8 @@ export component FenetrePlisur inherits Window {
                             clicked => { root.aller(1); }
                         }
                     }
-                    GroupBox {
+                    // Un fichier de connexion vient d'être lu : l'empreinte à comparer passe avant tout le reste.
+                    if !root.connexion-lue: GroupBox {
                         title: "Vos clés, pour l'administrateur";
                         VerticalBox {
                             alignment: start;

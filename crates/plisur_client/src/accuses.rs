@@ -93,7 +93,7 @@ impl CleFacteur {
 
     /// Le fichier que donne l'administrateur : la clé, et pour une ancienne (`facteur/anciennes/…`) les lignes
     /// `retiree_apres_maillon: N` et `retiree_le: T`.
-    fn depuis_fichier(texte: &str) -> Result<CleFacteur, Erreur> {
+    pub(crate) fn depuis_fichier(texte: &str) -> Result<CleFacteur, Erreur> {
         let mut lignes = texte.lines().filter(|l| !l.trim().is_empty());
         let publique = Publique::depuis_texte(lignes.next().unwrap_or_default()).map_err(|e| erreur(&e))?;
         let mut dernier_maillon = None;

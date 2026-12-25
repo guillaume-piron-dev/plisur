@@ -744,6 +744,36 @@ fn mon_coffre_liste_et_confirmation() {
     assert!(!f.get_message_erreur(), "{}", f.get_message());
 }
 
+/// Le fichier de connexion remplit l'onglet Serveur ; rien n'est enregistré avant que l'utilisateur ne le demande.
+#[test]
+fn fichier_de_connexion_glisse_sur_la_fenetre() {
+    let t = tempfile::tempdir().unwrap();
+    let poste = t.path().join("poste");
+    plisur_client::identite::Identite::creer(&poste, "Zoé").unwrap();
+    let empreinte = format!("SHA256:{}", "A".repeat(43));
+    let fichier = t.path().join("connexion_cabinet.txt");
+    let texte =
+        format!("plisur-connexion v1\nhote: sftp.exemple.fr\nport: 2222\ncompte: cabinet\nempreinte: {empreinte}\n");
+    std::fs::write(&fichier, &texte).unwrap();
+    let f = fenetre(&plisur_interface::vue(&poste).unwrap());
+    plisur_interface::brancher(&f, &poste);
+    f.invoke_aller(2);
+    par_libelle(&f, "Choisir le fichier de connexion remis par l'administrateur");
+    plisur_interface::fichier_depose(&f, &fichier);
+    assert_eq!((f.get_page(), f.get_onglet(), f.get_serveur_compte().as_str()), (2, 5, "cabinet"));
+    assert!(f.get_message().contains("rien n'est encore enregistré") && !poste.join("serveur.txt").exists());
+    let _ = par_libelle(&f, "Contacts");
+    slint::platform::update_timers_and_animations();
+    par_libelle(&f, "Empreinte de la clé du serveur"); // à comparer : visible sans faire défiler
+    f.window().set_size(slint::LogicalSize::new(1100.0, 1400.0));
+    par_libelle(&f, "Enregistrer ce serveur").invoke_accessible_default_action();
+    assert_eq!(plisur_client::ssh::Serveur::lire(&poste).unwrap().empreinte, empreinte, "{}", f.get_message());
+    // Abîmé en route : dit, et rien ne change.
+    std::fs::write(&fichier, texte.replace("port: 2222", "port: x")).unwrap();
+    plisur_interface::fichier_depose(&f, &fichier);
+    assert!(f.get_message_erreur() && f.get_serveur_port().as_str() == "2222");
+}
+
 /// Le coffre se tient comme un explorateur : plusieurs fichiers d'un coup, dossiers, clavier, tri, aperçu.
 #[test]
 fn mon_coffre_comme_un_explorateur() {

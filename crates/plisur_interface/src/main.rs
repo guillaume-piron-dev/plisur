@@ -34,7 +34,51 @@ fn dossier() -> Result<PathBuf, String> {
     }
 }
 
+/// Tenu tant que la fenêtre de ce dossier est ouverte.
+const VERROU: &str = "fenetre.verrou";
+/// Posé par un second lancement : la fenêtre déjà ouverte passe devant.
+const APPEL: &str = "fenetre.montrer";
+
+/// Une seule fenêtre par dossier : deux montreraient chacune son état, dont un périmé. `None` : elle est déjà ouverte, et
+/// prévenue. Un verrou impossible à prendre pour une autre raison (disque en lecture seule) n'empêche pas d'ouvrir.
+fn seule(dossier: &std::path::Path) -> Option<Option<std::fs::File>> {
+    let ouvrir = || {
+        plisur_client::dossier::preparer(dossier).ok()?;
+        std::fs::OpenOptions::new().create(true).write(true).truncate(false).open(dossier.join(VERROU)).ok()
+    };
+    let Some(f) = ouvrir() else { return Some(None) };
+    match f.try_lock() {
+        Err(std::fs::TryLockError::WouldBlock) => {
+            let _ = std::fs::write(dossier.join(APPEL), b"");
+            None
+        }
+        _ => {
+            let _ = std::fs::remove_file(dossier.join(APPEL));
+            Some(Some(f))
+        }
+    }
+}
+
+/// Passe devant quand un second lancement le demande.
+fn repondre_aux_appels(fenetre: &FenetrePlisur, dossier: &std::path::Path) -> slint::Timer {
+    let (faible, appel) = (fenetre.as_weak(), dossier.join(APPEL));
+    let t = slint::Timer::default();
+    t.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(400), move || {
+        if std::fs::remove_file(&appel).is_ok()
+            && let Some(f) = faible.upgrade()
+        {
+            f.window().set_minimized(false);
+            f.window().with_winit_window(|w| {
+                w.focus_window();
+                w.request_user_attention(Some(winit::window::UserAttentionType::Informational));
+            });
+        }
+    });
+    t
+}
+
 fn lancer(dossier: &std::path::Path) -> Result<(), String> {
+    let Some(_verrou) = seule(dossier) else { return Ok(()) };
     let fenetre = FenetrePlisur::new().map_err(|e| format!("fenêtre impossible à ouvrir : {e}"))?;
     // PLISUR_THEME=clair|sombre impose un thème (essais, captures) ; sinon, celui du système.
     if let Some(theme) = std::env::var_os("PLISUR_THEME").and_then(|t| t.into_string().ok()) {
@@ -48,6 +92,7 @@ fn lancer(dossier: &std::path::Path) -> Result<(), String> {
         }
     }
     brancher(&fenetre, dossier);
+    let _appels = repondre_aux_appels(&fenetre, dossier);
     // Glisser-déposer : le chemin du fichier lâché sur la fenêtre remplit le champ, rien de plus.
     let faible = fenetre.as_weak();
     fenetre.window().on_winit_window_event(move |_, e| match e {

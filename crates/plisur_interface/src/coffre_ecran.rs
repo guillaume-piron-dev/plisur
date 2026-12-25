@@ -362,6 +362,15 @@ fn presse_papiers<T>(
     })
 }
 
+/// Oublie dans le presse-papiers les copies qui viennent d'être effacées : l'Explorateur dirait qu'elles n'existent plus.
+pub(crate) fn oublier_les_copies(dossier: &Path) {
+    let ouverts = dossier.join(plisur_client::coffre::OUVERTS);
+    let perdues = |v: Vec<PathBuf>| v.iter().any(|f| f.starts_with(&ouverts) && !f.exists());
+    if presse_papiers(|p| p.get().file_list()).is_ok_and(perdues) {
+        let _ = presse_papiers(arboard::Clipboard::clear);
+    }
+}
+
 /// Fait une action longue sur le coffre, puis montre le résultat, ses lignes choisies.
 pub(crate) fn agir(
     f: &FenetrePlisur,
