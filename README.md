@@ -15,7 +15,7 @@ déjà déposés.** Limite : un attaquant qui tient déjà le serveur peut lire 
 ce temps ; avec le client Plisur (mode B), le fichier part chiffré du poste et ce cas disparaît
 ([doc 03](docs/03_modele_de_menaces.md) § 4).
 
-> **Statut au 25 décembre 2026 : version [0.9.0](../../releases/tag/v0.9.0), à essayer, avant tout audit.** Le serveur,
+> **Statut au 25 décembre 2026 : version stable [0.9.1](../../releases/tag/v0.9.1), sans audit extérieur.** Le serveur,
 > l'administration, les clients et les paquets fonctionnent et sont vérifiés sur un vrai OpenSSH 10, mais rien n'est
 > encore prêt pour protéger de vrais documents : il manque l'audit externe et un pilote (voir
 > [la feuille de route](#ce-qui-est-prévu)). Plisur s'appelait « Coffre » jusqu'au 23/12/2026 ([choix du nom](docs/22_choix_du_nom.md)).
@@ -117,13 +117,13 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 | 3. Client Windows | fenêtre utilisable au clavier et au lecteur d'écran, de l'installation au premier fichier sans terminal ✅, écarts restants dans [#14](../../issues/14), glisser-déposer, clés protégées par DPAPI, installeur MSI essayé sur un Windows neuf ✅ ; restent : clés protégées par le TPM, signature de l'installeur (après la première version publique), écarts avec la maquette ([doc 18](docs/18_parcours_de_bout_en_bout.md) § 4) | 🔨 24/12 |
 | 4. Durcissement | banc d'attaque rejouant les failles du doc 02 ✅, fuzzing local des lecteurs, chaque nuit ✅, charge et disque plein ✅, sauvegarde et restauration ✅, sonde externe ✅, certificats SSH de courte durée ✅ (option, `plisur-admin autorite`) | ✅ fait (23/12) ; le fuzzing continue chaque nuit |
 | 5. Audit externe et pilote | test d'intrusion par un prestataire indépendant, pilote chez trois structures | printemps 2027 |
-| Version 0.9, à essayer | paquets et installeurs construits par le dépôt, sommes signées, pour les testeurs ; pas pour de vrais documents | [jalon](../../milestones), visé fin décembre 2026 |
+| Version 0.9, stable, non auditée | paquets et installeurs construits par le dépôt, sommes signées, pour les testeurs ; pas pour de vrais documents | [jalon](../../milestones), visé fin décembre 2026 |
 | 6. Première version publique (1.0) | audit passé, versions signées, SBOM, dépôt apt signé | juin 2027 |
 
 ## Le produit, côté client
 
-<p align="center"><img src="docs/medias/client_windows_recus.png" alt="Le client Plisur sous Windows, onglet Reçus : une facture déposée par un partenaire avec WinSCP, ouverte et vérifiée"></p>
-<p align="center"><sub>Le vrai client Windows, installé à partir du guide seul sur un Windows 11 neuf (Windows Sandbox) : une facture déposée avec WinSCP, reçue et ouverte.</sub></p>
+<p align="center"><img src="docs/guides/images/coffre.png" width="860" alt="L'application Plisur sous Windows, « Mon coffre » : deux dossiers, quatre fichiers avec leur date et leur taille, deux éléments choisis"></p>
+<p align="center"><sub>L'application 0.9.1 sur un Windows 11 neuf (Windows Sandbox), avec des données d'exemple.</sub></p>
 
 <p align="center"><img src="docs/medias/site_accueil.png" alt="Page d'accueil du site de Plisur"></p>
 <p align="center"><sub>Le site : page d'accueil (<a href="site/lisez_moi.md"><code>site/</code></a>, responsive, sans vente), <a href="https://guillaume-piron-dev.github.io/plisur/">en ligne</a> depuis le 24/12/2026.</sub></p>
@@ -133,7 +133,7 @@ son propre poste ([guide § 2 bis](docs/guides/guide_destinataire.md#2-bis-garde
 
 Le parcours de bout en bout (site, téléchargement, installation, premier échange, accusés) est décrit dans
 [`docs/18`](docs/18_parcours_de_bout_en_bout.md) ; il n'y a pas d'espace client à pirater : rien n'est vendu, les
-téléchargements sont publics et signés (première version à essayer : [0.9.0](../../releases/tag/v0.9.0)). La présentation (13 diapositives avec l'oral) et la vidéo de 41 s sont
+téléchargements sont publics et signés (version stable : [0.9.1](../../releases/tag/v0.9.1)). La présentation (13 diapositives avec l'oral) et la vidéo de 41 s sont
 refaites par les scripts de [`communication/`](communication/lisez_moi.md) ; la marque est dans
 [`marque/`](marque/lisez_moi.md), l'illustration du gardien dans [`communication/gardien/`](communication/gardien/lisez_moi.md).
 

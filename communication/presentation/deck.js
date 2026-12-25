@@ -274,13 +274,13 @@ async function construire() {
   // 8 ---------------------------------------------------------------- de votre côté
   s = pres.addSlide({ masterName: "CLAIR", sectionTitle: "Plisur" });
   s.addText("De votre côté : les fichiers reçus, et la preuve", { placeholder: "titre" });
-  // La vraie capture (Windows Sandbox, 24/12, interface en 16 px, six onglets), pas la maquette, recadrée sur l'onglet Reçus et posée
+  // L'écran de la 0.9.1 (données d'exemple, interface en 16 px), recadré sur l'onglet Reçus et posé
   // presque à sa taille d'écran : sur un écran de 1920 px, 7,7 pouces font 1 100 px, son texte garde ses 16 px.
   const [lc, hc] = taillePng(img("ClientWindowsReel.png"));
   const lw = 7.7, lh = lw * hc / lc;
-  s.addImage({ path: img("ClientWindowsReel.png"), x: 0.75, y: 1.6, w: lw, h: lh, objectName: "client_windows", altText: "Le vrai client Plisur sous Windows, onglet Reçus : une facture déposée par un partenaire, ouverte et vérifiée" });
+  s.addImage({ path: img("ClientWindowsReel.png"), x: 0.75, y: 1.6, w: lw, h: lh, objectName: "client_windows", altText: "L'application Plisur, onglet Reçus : six fichiers, et pour celui qui est choisi, qui l'a déposé et ce qui a été vérifié" });
   s.addShape(pres.shapes.RECTANGLE, { x: 0.75, y: 1.6, w: lw, h: lh, fill: { type: "none" }, line: { color: "DCD5E6", width: 1 } });
-  etiquette(s, "Le vrai client, Windows 11 neuf", 0.75 + lw - 3.1, 1.6 + lh + 0.2, 3.1); // sous la capture : rien n'en est caché
+  etiquette(s, "L'application 0.9.1, données d'exemple", 0.75 + lw - 3.1, 1.6 + lh + 0.2, 3.1); // sous la capture : rien n'en est caché
   const cotes = [
     ["FiInbox", "Fichiers reçus", "Déchiffrés sur ce poste seulement, à l'ouverture."],
     ["FiCheckCircle", "Accusés de réception signés", "Datés, signés par le serveur, vérifiables à tout moment : la preuve de ce qui est arrivé, et quand."],
@@ -294,9 +294,9 @@ async function construire() {
     texte(s, detail, { x: 9.6, y: y + 0.62, w: 3.0, h: 0.85, fontSize: 13, color: MUET, valign: "top" });
   }
   s.addNotes(
-    "De votre côté, le destinataire, par exemple la comptabilité, a une petite application, pour Windows, Linux ou macOS. Il montre les fichiers reçus ; ils se déchiffrent sur ce poste seulement, au moment de les ouvrir.\n\n" +
+    "De votre côté, le destinataire, par exemple la comptabilité, a une petite application, pour Windows ou Linux. Elle montre les fichiers reçus ; ils se déchiffrent sur ce poste seulement, au moment de les ouvrir.\n\n" +
     "Chaque remise produit un accusé de réception daté et signé par le serveur. C'est la preuve qu'un fichier précis est arrivé, et quand : utile en cas de litige avec un fournisseur.\n\n" +
-    "[L'image est la vraie application, installée à partir du guide sur un Windows 11 neuf : le fichier a été déposé avec WinSCP, sans le client Plisur, d'où la mention « sans signature de l'expéditeur ». Elle a aussi été essayée au clavier seul, sous Windows et sous Linux.]"
+    "[L'image est la vraie application, version 0.9.1, avec des données d'exemple. Le fichier choisi a été déposé sans le client Plisur, d'où la mention « sans signature de l'expéditeur ». L'application sert aussi seule, sans serveur : « Mon coffre » garde des fichiers chiffrés sur le poste.]"
   );
 
   // 9 ---------------------------------------------------------------- la sécurité
@@ -332,7 +332,7 @@ async function construire() {
   const tw = 11.9, th = tw * ht / lt;
   s.addImage({ path: img("terminal_banc.png"), x: 0.7, y: 1.55, w: tw, h: th, objectName: "sortie_banc", altText: "Sortie réelle du banc de test : 216 vérifications réussies" });
   texte(s, "Sortie réelle du banc de test, sur le poste de développement, le 24/12/2026 (extrait)", { x: 0.7, y: 1.55 + th + 0.1, w: tw, h: 0.3, fontSize: 12, color: MUET_SOMBRE });
-  const preuves = [["1", "vrai client SSH dépose un vrai fichier"], ["0", "occurrence de son contenu sur tout le disque du serveur"], ["216", "vérifications au banc aujourd'hui, rejouées à chaque modification"]];
+  const preuves = [["1", "vrai client SSH dépose un vrai fichier"], ["0", "occurrence de son contenu sur tout le disque du serveur"], ["216", "vérifications ce jour-là, 217 dans la 0.9.1, toutes réussies"]];
   preuves.forEach(([n, t], i) => {
     const x = 0.7 + i * 4.05;
     texte(s, n, { x, y: 5.95, w: 1.55, h: 0.85, fontSize: 48, bold: true, color: C.accent4, fontFace: THEME.headFontFace, valign: "middle" });
@@ -340,7 +340,7 @@ async function construire() {
   });
   s.addNotes(
     "Nous ne vous demandons pas de nous croire. Le banc de test dépose un vrai fichier avec un vrai client OpenSSH 10, puis il cherche son contenu dans tout le système de fichiers du serveur : zéro occurrence. Il vérifie que l'enveloppe est bien post-quantique, qu'il n'y a pas d'enveloppe classique seule, que le nom d'origine n'apparaît nulle part. Le destinataire, lui, retrouve son fichier octet pour octet.\n\n" +
-    "Ce que vous voyez à l'écran est la sortie réelle de ce banc, le 24 décembre : deux cent onze vérifications, rejouées à chaque modification du code. Le code est ouvert : vous pouvez le rejouer vous-même, en une commande."
+    "Ce que vous voyez à l'écran est la sortie réelle de ce banc, le 24 décembre : deux cent seize vérifications. La 0.9.1 en compte deux cent dix-sept, rejouées à chaque modification du code. Le code est ouvert : vous pouvez le rejouer vous-même, en une commande."
   );
 
   // 11 ---------------------------------------------------------------- libre
@@ -348,8 +348,8 @@ async function construire() {
   s = pres.addSlide({ masterName: "CLAIR", sectionTitle: "Libre" });
   s.addText("Libre, et à vous", { placeholder: "titre" });
   const libre = [
-    ["FiServer", "Le serveur", "Paquets pour Debian 13, Ubuntu 26.04 et Fedora 43 (signés dès la première version), ou image de conteneur pour tout Linux avec Docker ou Podman."],
-    ["FiMonitor", "Le poste du destinataire", "Une application pour Windows, Linux et macOS : elle reçoit, vérifie et ouvre ; la clé naît sur le poste, réseau coupé."],
+    ["FiServer", "Le serveur", "Paquets pour Debian 13, Ubuntu 26.04 et Fedora 43, ou image de conteneur pour tout Linux avec Docker ou Podman."],
+    ["FiMonitor", "Le poste du destinataire", "Une application pour Windows et Linux : elle reçoit, vérifie et ouvre. Seule, sans serveur, elle garde aussi vos fichiers chiffrés sur le poste."],
     ["FiGift", "Rien à payer", "Pas d'édition payante ni de licence à acheter : le code est sous GNU AGPL-3.0."],
   ];
   for (let i = 0; i < libre.length; i++) {
@@ -360,9 +360,9 @@ async function construire() {
     texte(s, titre, { x: x + 0.35, y: 2.9, w: 3.1, h: 0.5, fontSize: 18, bold: true, color: C.text1, valign: "top" });
     texte(s, detail, { x: x + 0.35, y: 3.45, w: 3.1, h: 1.6, fontSize: 14, color: MUET, valign: "top" });
   }
-  texte(s, "Chaque version sera construite sur GitHub, qui atteste la provenance de chaque fichier, puis signée par son auteur ; sa nomenclature logicielle sera publiée avec elle. Aucune version n'est encore publiée.", { x: 0.7, y: 5.45, w: 11.9, h: 0.9, fontSize: 14, color: C.text1, valign: "top" });
+  texte(s, "La version stable, la 0.9.1, est à télécharger sur guillaume-piron-dev.github.io/plisur. Elle est construite sur GitHub, qui atteste la provenance de chaque fichier, puis signée par son auteur.", { x: 0.7, y: 5.45, w: 11.9, h: 0.9, fontSize: 14, color: C.text1, valign: "top" });
   s.addNotes(
-    "Plisur est libre. Le serveur s'installe par un paquet signé, ou par une image de conteneur. Le destinataire a une petite application, pour Windows, Linux ou macOS, et sa clé naît sur son poste, réseau coupé.\n\n" +
+    "Plisur est libre. Le serveur s'installe par un paquet signé, ou par une image de conteneur. Le destinataire a une petite application, pour Windows ou Linux, et sa clé naît sur son poste, réseau coupé.\n\n" +
     "Il n'y a rien à payer : ni édition payante, ni licence à acheter. Le code est sous licence AGPL.\n\n" +
     "Et vous n'avez pas à me croire sur parole pour ce que vous téléchargez : chaque version est construite sur les serveurs de GitHub, qui atteste d'où vient chaque fichier, puis je la signe ; la liste de tout ce qui la compose est publiée avec elle."
   );
@@ -371,9 +371,9 @@ async function construire() {
   s = pres.addSlide({ masterName: "CLAIR", sectionTitle: "Libre" });
   s.addText("Où en est Plisur", { placeholder: "titre" });
   const jalons = [
-    ["Fait", "décembre 2026", ["Serveur, administration, remise, accusés signés", "Enfermement par le noyau (Landlock, seccomp)", "Applications Windows, Linux et macOS", "Code et site publics, paquets, conteneur", "216 vérifications au banc"], HEX.accent3],
-    ["En cours", "janvier 2027", ["Première version : la 0.9, candidate", "Clé de signature de l'auteur", "Essais d'accessibilité (lecteurs d'écran)"], HEX.accent4],
-    ["Pas encore", "dit honnêtement", ["Aucun audit externe", "FileZilla non mesuré", "Aucune version publiée : les sources seulement"], HEX.accent2],
+    ["Fait", "décembre 2026", ["Serveur, administration, remise, accusés signés", "Enfermement par le noyau (Landlock, seccomp)", "Applications Windows et Linux", "Version stable 0.9.1, signée", "217 vérifications au banc"], HEX.accent3],
+    ["En cours", "janvier 2027", ["Premiers essais avec des structures", "Audit extérieur à trouver, visé au printemps", "Application macOS, à essayer à la main"], HEX.accent4],
+    ["Pas encore", "dit honnêtement", ["Aucun audit extérieur : pas de documents confidentiels avant la 1.0", "Aucun client à ce jour", "FileZilla non mesuré"], HEX.accent2],
   ];
   jalons.forEach(([nom, quand, items, couleur], i) => {
     const x = 0.7 + i * 4.05;
@@ -387,9 +387,9 @@ async function construire() {
   texte(s, "Les constats des essais sont publiés, y compris les défauts trouvés et corrigés.", { x: 1.65, y: 5.6, w: 10.7, h: 0.9, fontSize: 18, bold: true, color: C.text1, valign: "middle" });
   s.addNotes(
     "Je vous dois l'état exact du projet.\n\n" +
-    "Fait en décembre : le serveur, l'administration, la remise et les accusés signés, l'enfermement de chaque session par le noyau, les applications du destinataire pour Windows, Linux et macOS, les paquets, l'image de conteneur et les guides de l'administrateur et du partenaire. Deux cent onze vérifications au banc, rejouées à chaque modification.\n\n" +
-    "En cours : la première version, une candidate 0.9, la clé qui la signera, et les essais avec les lecteurs d'écran.\n\n" +
-    "Et ce qui n'est pas fait, je le dis : aucun audit externe n'a encore eu lieu ; FileZilla n'est pas mesuré ; aucune version n'est encore publiée, seulement les sources. Les constats des essais sont publiés, défauts compris."
+    "Fait en décembre : le serveur, l'administration, la remise et les accusés signés, l'enfermement de chaque session par le noyau, les applications du destinataire pour Windows et Linux, les paquets, l'image de conteneur et les guides. La version stable, la 0.9.1, est publiée et signée. Deux cent dix-sept vérifications au banc, rejouées à chaque modification.\n\n" +
+    "En cours : les premiers essais avec des structures, sur des fichiers sans enjeu, et la recherche d'un audit. L'application se construit pour macOS, mais personne ne l'a encore essayée à la main.\n\n" +
+    "Et ce qui n'est pas fait, je le dis : aucun audit externe n'a encore eu lieu ; il n'y a pas encore de client ; FileZilla n'est pas mesuré. « Stable » veut dire que c'est la version à installer, pas qu'un tiers l'a contrôlée. Les constats des essais sont publiés, défauts compris."
   );
 
   // 13 ---------------------------------------------------------------- conclusion
@@ -398,7 +398,7 @@ async function construire() {
   medaillon(s, "heros_carre.png", 8.35, 1.35, 4.0, "heros_fin");
   texte(s, "Essayez-le, lisez-le, dites ce qui manque", { x: 0.8, y: 0.9, w: 7.0, h: 1.4, fontSize: 36, bold: true, color: C.accent6, fontFace: THEME.headFontFace, valign: "top" });
   texte(s, [
-    { text: "Un serveur d'essai en dix minutes : paquet ou conteneur", options: { bullet: true, breakLine: true } },
+    { text: "guillaume-piron-dev.github.io/plisur : l'application et le serveur", options: { bullet: true, breakLine: true } },
     { text: "Le banc rejoué chez vous, en une commande", options: { bullet: true, breakLine: true } },
     { text: "Vos retours en ticket public, vos failles en signalement privé", options: { bullet: true } },
   ], { x: 0.8, y: 2.6, w: 6.8, h: 2.0, fontSize: 20, color: C.background1, valign: "top", paraSpaceAfter: 12 });
@@ -408,7 +408,7 @@ async function construire() {
     "Ce que je vous propose est simple : essayez-le. Un serveur d'essai se monte en dix minutes, avec le paquet ou le conteneur. Relancez le banc chez vous, en une commande, et regardez par vous-même que le clair n'est nulle part sur le disque.\n\n" +
     "Et dites-moi ce qui manque : en ticket public pour les questions et les idées, en signalement privé pour une faille.\n\n" +
     "Merci. Vos questions ?\n\n" +
-    "[Pour l'orateur : ajouter l'adresse du site et du dépôt quand le nom et le domaine seront choisis. Réponses aux objections : communication/lisez_moi.md.]"
+    "[Réponses aux objections : communication/lisez_moi.md.]"
   );
 
   await pres.writeFile({ fileName: SORTIE });
