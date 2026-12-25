@@ -722,9 +722,18 @@ fn mon_coffre_liste_et_confirmation() {
     par_libelle(&f, "Retirer b.txt du coffre").invoke_accessible_default_action();
     par_libelle(&f, "Garder ce fichier").invoke_accessible_default_action();
     assert_eq!(plisur_interface::vue(&poste).unwrap().coffre.elements.len(), 3, "« Garder » ne retire rien");
+    // Le bouton pressé a disparu : le focus revient à la ligne (NVDA, 25/12 : il tombait sur la fenêtre).
+    let respirer = || {
+        let _ = par_libelle(&f, "Mon coffre");
+        slint::platform::update_timers_and_animations();
+    };
+    respirer();
+    assert_eq!(f.get_coffre_focus(), f.get_coffre_choisi());
     par_libelle(&f, "Retirer b.txt du coffre").invoke_accessible_default_action();
     par_libelle(&f, "Effacer ce fichier du coffre pour de bon").invoke_accessible_default_action();
     assert!(libelles(&f, "b.txt, rangé le").is_empty() && fichiers[1].exists(), "l'original reste");
+    respirer();
+    assert!(f.get_coffre_focus() >= 0, "le focus reste dans la liste");
     assert!(!f.get_message_erreur(), "{}", f.get_message());
 }
 

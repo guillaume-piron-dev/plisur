@@ -140,6 +140,9 @@ Chaque niveau attrape ce que le précédent ne voit pas.
    lui. Sans perte d'information : chaque onglet est nommé, les flèches y mènent. **Listes remplies** (Reçus, Envoyés, Accusés),
    le même matin, sur les données de démonstration : chaque ligne lue avec sa position, Début et Fin suivis ; trouvé que
    les avertissements d'une ligne n'étaient pas lus à la flèche, corrigé (test `les_avertissements_se_disent_avec_la_ligne`).
+   **NVDA sur l'accueil et Mon coffre (25/12)**, mêmes conditions : bienvenue, kit, les deux cartes, la liste (« 1 sur
+   3 », Début et Fin suivis) et la question avant d'effacer sont dits d'eux-mêmes. **Trouvé et corrigé** : après « Garder »,
+   le focus tombait sur la fenêtre ; il revient au fichier (test `mon_coffre_liste_et_confirmation`).
    **Le parcours de qui n'a que l'installeur (25/12)** : la 0.9.0 passait tous ces essais, et un premier utilisateur, sur
    un poste sans outils de développement ni serveur, n'a pas pu finir la mise en route. Les essais suivaient le guide, avec
    un serveur ; personne ne s'était demandé où aller sans lui. Depuis : `installeur\windows\sandbox\essayer.ps1 -Msi <msi>

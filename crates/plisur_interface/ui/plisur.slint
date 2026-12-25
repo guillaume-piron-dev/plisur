@@ -355,6 +355,8 @@ export component FenetrePlisur inherits Window {
     changed coffre-choisi => { root.retrait-demande = false; }
     out property <int> coffre-focus: -1;
     in-out property <bool> retrait-demande: false;
+    // Le focus à rendre à la liste : le bouton pressé vient de disparaître (question refermée, fichier retiré).
+    in-out property <bool> focus-coffre-voulu: false;
     in-out property <bool> reprise-ouverte: false;
     in-out property <string> reprise-dossier: "";
     in-out property <string> reprise-kit: "";
@@ -757,7 +759,9 @@ export component FenetrePlisur inherits Window {
                     VerticalLayout {
                         alignment: center;
                         Button {
+                            property <bool> voulu: root.focus-coffre-voulu && root.coffre.length == 0;
                             init => { self.focus(); }
+                            changed voulu => { if (self.voulu) { root.focus-coffre-voulu = false; self.focus(); } }
                             text: "Choisir des fichiers…";
                             accessible-label: "Choisir des fichiers à ranger au coffre";
                             primary: true;
@@ -798,7 +802,9 @@ export component FenetrePlisur inherits Window {
                         }
                         focus-lost(raison) => { if (root.coffre-focus == i) { root.coffre-focus = -1; } }
                         changed choisie => { if (self.choisie && root.coffre-focus >= 0) { self.focus(); } }
-                        init => { if (self.choisie && root.coffre-focus >= 0) { self.focus(); } }
+                        property <bool> voulu: root.focus-coffre-voulu && i == Math.max(root.coffre-choisi, 0);
+                        init => { if (self.voulu || (self.choisie && root.coffre-focus >= 0)) { root.focus-coffre-voulu = false; self.focus(); } }
+                        changed voulu => { if (self.voulu) { root.focus-coffre-voulu = false; self.focus(); } }
                         key-pressed(e) => {
                             if (e.text == Key.DownArrow) { root.coffre-suivant(); lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant); return accept; }
                             if (e.text == Key.UpArrow) { root.coffre-precedent(); lv-coffre.ensure-row-visible(root.coffre-choisi, ScrollBehavior.instant); return accept; }
@@ -888,13 +894,13 @@ export component FenetrePlisur inherits Window {
                     init => { self.focus(); }
                     text: "Garder";
                     accessible-label: "Garder ce fichier au coffre";
-                    clicked => { root.retrait-demande = false; }
+                    clicked => { root.retrait-demande = false; root.focus-coffre-voulu = true; }
                 }
                 Button {
                     text: "Effacer du coffre";
                     accessible-label: "Effacer ce fichier du coffre pour de bon";
                     enabled: !root.en-cours;
-                    clicked => { root.retrait-demande = false; root.retirer-du-coffre(root.coffre[root.coffre-choisi].id); }
+                    clicked => { root.retrait-demande = false; root.retirer-du-coffre(root.coffre[root.coffre-choisi].id); root.focus-coffre-voulu = true; }
                 }
             }
             if root.copies-en-clair > 0: Rectangle {
