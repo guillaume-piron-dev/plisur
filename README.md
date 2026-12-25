@@ -15,7 +15,7 @@ déjà déposés.** Limite : un attaquant qui tient déjà le serveur peut lire 
 ce temps ; avec le client Plisur (mode B), le fichier part chiffré du poste et ce cas disparaît
 ([doc 03](docs/03_modele_de_menaces.md) § 4).
 
-> **Statut au 25 décembre 2026 : version candidate [0.9.0-rc2](../../releases/tag/v0.9.0-rc2) à essayer, avant tout audit.** Le serveur,
+> **Statut au 25 décembre 2026 : version [0.9.0](../../releases/tag/v0.9.0), à essayer, avant tout audit.** Le serveur,
 > l'administration, les clients et les paquets fonctionnent et sont vérifiés sur un vrai OpenSSH 10, mais rien n'est
 > encore prêt pour protéger de vrais documents : il manque l'audit externe et un pilote (voir
 > [la feuille de route](#ce-qui-est-prévu)). Plisur s'appelait « Coffre » jusqu'au 23/12/2026 ([choix du nom](docs/22_choix_du_nom.md)).
@@ -130,7 +130,7 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 
 Le parcours de bout en bout (site, téléchargement, installation, premier échange, accusés) est décrit dans
 [`docs/18`](docs/18_parcours_de_bout_en_bout.md) ; il n'y a pas d'espace client à pirater : rien n'est vendu, les
-téléchargements sont publics et signés (première version à essayer : [0.9.0-rc2](../../releases/tag/v0.9.0-rc2)). La présentation (13 diapositives avec l'oral) et la vidéo de 41 s sont
+téléchargements sont publics et signés (première version à essayer : [0.9.0](../../releases/tag/v0.9.0)). La présentation (13 diapositives avec l'oral) et la vidéo de 41 s sont
 refaites par les scripts de [`communication/`](communication/lisez_moi.md) ; la marque est dans
 [`marque/`](marque/lisez_moi.md), l'illustration du gardien dans [`communication/gardien/`](communication/gardien/lisez_moi.md).
 

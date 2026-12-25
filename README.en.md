@@ -20,7 +20,7 @@ own code runs only after authentication, confined by Landlock and seccomp.
 
 Website: <https://guillaume-piron-dev.github.io/plisur/en/index.html>
 
-**Status**: release candidate [0.9.0-rc2](../../releases/tag/v0.9.0-rc2) published on 2026-12-25, not audited. Plisur is led by a single person and written with an AI
+**Status**: version [0.9.0](../../releases/tag/v0.9.0) published on 2026-12-25, for testing only, not audited. Plisur is led by a single person and written with an AI
 assistant (Claude, by Anthropic); no outside human has reviewed it yet. Do not use it to protect real documents before the first audited release.
 In plain deposit mode (A), an attacker already in control of the server during an upload can read that upload (threat
 model, doc 03 § 4).
