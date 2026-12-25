@@ -1,6 +1,6 @@
 [package]
 name = "plisur_interface"
-version = "0.9.0"
+version = "0.9.1"
 description = "Client Plisur à l'écran (Slint) : Windows, Linux et macOS, sur la bibliothèque plisur_client"
 edition.workspace = true
 # Slint 1.19 demande Rust 1.95 ; le reste de l'espace de travail se contente de 1.89.

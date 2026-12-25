@@ -1,6 +1,6 @@
 [package]
 name = "plisur_sftp"
-version = "0.9.0"
+version = "0.9.1"
 description = "Cœur du sous-système SFTP de Plisur : vue virtuelle, règles de dépôt et de lecture, refus du reste"
 edition.workspace = true
 rust-version.workspace = true

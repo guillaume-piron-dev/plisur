@@ -128,7 +128,7 @@ dans [`docs/08`](docs/08_plan_de_realisation.md).
 <p align="center"><img src="docs/medias/site_accueil.png" alt="Page d'accueil du site de Plisur"></p>
 <p align="center"><sub>Le site : page d'accueil (<a href="site/lisez_moi.md"><code>site/</code></a>, responsive, sans vente), <a href="https://guillaume-piron-dev.github.io/plisur/">en ligne</a> depuis le 24/12/2026.</sub></p>
 
-À partir de la 0.9.1 (en préparation), le client sert aussi **sans serveur** : « Mon coffre » garde des fichiers chiffrés sur
+Depuis la 0.9.1, le client sert aussi **sans serveur** : « Mon coffre » garde des fichiers chiffrés sur
 son propre poste ([guide § 2 bis](docs/guides/guide_destinataire.md#2-bis-garder-des-fichiers-pour-vous--mon-coffre)).
 
 Le parcours de bout en bout (site, téléchargement, installation, premier échange, accusés) est décrit dans
