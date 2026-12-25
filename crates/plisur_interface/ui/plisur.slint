@@ -917,8 +917,15 @@ export component FenetrePlisur inherits Window {
                 color: Couleurs.secondaire;
             }
         }
-        if root.identite-presente && root.page == 1 && root.apercu-titre == "": VerticalLayout {
+        // Coller marche d'où que l'on soit sur la page, coffre vide compris (les champs de saisie gardent leur Ctrl+V).
+        if root.identite-presente && root.page == 1 && root.apercu-titre == "": FocusScope {
+            focus-on-tab-navigation: false;
             vertical-stretch: 1;
+            key-pressed(e) => {
+                if (e.modifiers.control && (e.text == "v" || e.text == "V") && !root.en-cours) { root.coffre-coller(); return accept; }
+                reject
+            }
+        VerticalLayout {
             padding: 8px;
             spacing: 10px;
             // Où l'on est, et ce qu'on peut ajouter.
@@ -945,7 +952,20 @@ export component FenetrePlisur inherits Window {
                         }
                     }
                 }
-                Rectangle { horizontal-stretch: 1; }
+                // Annoncé par les lecteurs d'écran : la liste, elle, ne dit que la ligne où l'on est.
+                Text {
+                    text: root.coffre-nb-choisis > 1 ? root.coffre-choix + " choisis" : "";
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    preferred-width: 0px;
+                    overflow: elide;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    color: Couleurs.secondaire;
+                    accessible-role: text;
+                    accessible-label: self.text;
+                    accessible-live-region: polite;
+                }
                 Button {
                     text: "Nouveau dossier";
                     accessible-label: "Créer un dossier ici";
@@ -1355,6 +1375,7 @@ export component FenetrePlisur inherits Window {
                     }
                 }
             }
+        }
         }
 
         // ----- Clé et récupération.

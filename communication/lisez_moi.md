@@ -84,7 +84,7 @@ lire, le reprendre et le maintenir. La politique de traitement des failles est p
 délais. Il n'y a pas de support payant ni de garantie contractuelle : c'est un logiciel libre, il faut le dire.
 
 **« C'est certifié ? Audité ? »** Non, et nous ne le prétendons pas. Aucun audit externe n'a encore eu lieu.
-En attendant, le banc (216 vérifications), le fuzzing et les constats des essais
+En attendant, le banc (217 vérifications), le fuzzing et les constats des essais
 sont publics.
 
 **« Le post-quantique, ce n'est pas prématuré ? »** Un fichier volé aujourd'hui peut être gardé et déchiffré plus

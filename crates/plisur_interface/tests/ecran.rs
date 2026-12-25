@@ -820,6 +820,8 @@ fn mon_coffre_comme_un_explorateur() {
     taper(&f, "a");
     f.window().dispatch_event(slint::platform::WindowEvent::KeyReleased { text: Key::Control.into() });
     assert_eq!(f.get_coffre_nb_choisis(), 4, "Ctrl+A");
+    let dit = par_libelle(&f, "4 éléments choisis");
+    assert_eq!(format!("{:?}", dit.accessible_live_region()), "Some(Polite)", "la sélection s'annonce");
     touche(&f, Key::Escape);
     assert_eq!(f.get_coffre_nb_choisis(), 0);
     // Un dossier neuf ; un nom refusé reste à l'écran.

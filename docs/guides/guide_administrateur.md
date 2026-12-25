@@ -214,7 +214,7 @@ l'installation : fichiers en ASCII, acceptés par `compte creer`, puis réceptio
 
 Avec la seule ligne `age:`, tout irait bien jusqu'au jour où il perd son poste : son kit de récupération ne pourrait
 pas rouvrir les fichiers reçus par dépôt simple (mode A), qui n'auraient pas été chiffrés pour lui. [banc : client,
-16 vérifications sur 16]
+17 vérifications sur 17]
 
 **Les relations** disent qui peut déposer pour qui :
 
@@ -227,6 +227,17 @@ sudo plisur-admin compte lister
 
 Ce que vous remettez à un partenaire : l'adresse du serveur, le port, son nom de compte, l'empreinte du § 5, et le
 [guide du partenaire](guide_partenaire.md).
+
+À qui se sert du **client Plisur**, remettez plutôt un seul fichier, qui contient tout cela et la clé des accusés (§ 7) :
+
+```sh
+sudo plisur-admin compte connexion cabinet --adresse sftp.example.fr > connexion_cabinet.txt
+```
+
+Le port est celui de la configuration ; `--port <n>` donne celui que vos utilisateurs joignent, s'il diffère (conteneur,
+redirection). Rien n'y est secret, mais qui le changerait en route pourrait y mettre son propre serveur : dites donc
+**l'empreinte de vive voix ou sur papier** (la commande la rappelle), le client la fait comparer avant d'enregistrer.
+[banc : client, `fichier_de_connexion`]
 
 **Révoquer un compte** (partenaire qui part, clé perdue ou volée) :
 
