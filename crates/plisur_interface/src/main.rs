@@ -20,7 +20,7 @@ use std::io::Write as _;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use plisur_interface::{FenetrePlisur, brancher, montrer, vue};
+use plisur_interface::{Cadre, FenetrePlisur, brancher, montrer, tenir_a_l_ecran, vue};
 use slint::ComponentHandle as _;
 use slint::winit_030::{EventResult, WinitWindowAccessor as _, winit};
 
@@ -59,7 +59,41 @@ fn lancer(dossier: &std::path::Path) -> Result<(), String> {
         }
         _ => EventResult::Propagate,
     });
+    let faible = fenetre.as_weak();
+    slint::spawn_local(async move {
+        let Some(f) = faible.upgrade() else { return };
+        if let Ok(w) = f.window().winit_window().await {
+            placer(&w);
+        }
+    })
+    .map_err(|e| format!("fenêtre : {e}"))?;
     fenetre.run().map_err(|e| format!("fenêtre : {e}"))
+}
+
+/// Hauteur de la barre des tâches de Windows, en points (winit ne donne que la taille de l'écran entier).
+const BARRE_DES_TACHES: f64 = 48.0;
+
+/// Remonte ou réduit la fenêtre si elle déborde de l'écran. Là où la fenêtre ne connaît pas sa place (Wayland), le
+/// système la place lui-même : on ne fait rien.
+fn placer(w: &winit::window::Window) {
+    let (Some(ecran), Ok(place)) = (w.current_monitor(), w.outer_position()) else { return };
+    let entier = |v: u32| i32::try_from(v).unwrap_or(i32::MAX);
+    let (dehors, dedans) = (w.outer_size(), w.inner_size());
+    let cadre =
+        |x, y, t: winit::dpi::PhysicalSize<u32>| Cadre { x, y, largeur: entier(t.width), hauteur: entier(t.height) };
+    let barre = winit::dpi::LogicalUnit::new(BARRE_DES_TACHES).to_physical::<i32>(ecran.scale_factor()).0;
+    let origine = ecran.position();
+    let voulu = tenir_a_l_ecran(cadre(origine.x, origine.y, ecran.size()), cadre(place.x, place.y, dehors), barre);
+    let Some(v) = voulu else { return };
+    // La taille demandée est celle du contenu : on ôte la bordure et la barre de titre.
+    let contenu = winit::dpi::PhysicalSize::new(
+        v.largeur.saturating_sub(entier(dehors.width.saturating_sub(dedans.width))),
+        v.hauteur.saturating_sub(entier(dehors.height.saturating_sub(dedans.height))),
+    );
+    if (v.largeur, v.hauteur) != (entier(dehors.width), entier(dehors.height)) {
+        let _ = w.request_inner_size(contenu);
+    }
+    w.set_outer_position(winit::dpi::PhysicalPosition::new(v.x, v.y));
 }
 
 fn main() -> ExitCode {

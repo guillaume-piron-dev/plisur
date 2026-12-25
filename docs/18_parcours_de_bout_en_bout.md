@@ -85,7 +85,7 @@ Le destinataire sans compte (un cabinet, par exemple) passe par les étapes 1, 2
 
 Chaque niveau attrape ce que le précédent ne voit pas.
 
-1. **Tests unitaires et d'intégration** : 410 aujourd'hui (24/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
+1. **Tests unitaires et d'intégration** : 412 aujourd'hui (25/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
 2. **Banc** : vrais OpenSSH, vrais clients SFTP, vrais paquets (`cargo xtask banc` : 216 vérifications ;
    `cargo xtask conteneur` : 22, dont les clients OpenSSH de Debian 12 et d'Ubuntu 24.04 ; `cargo xtask paquets` : 51,
    `.deb` et `.rpm` sur Debian 13, Ubuntu 26.04 et Fedora 43).
@@ -128,7 +128,17 @@ Chaque niveau attrape ce que le précédent ne voit pas.
    (corrigé le 23/12). **Narrateur fait le 23/12** (16 h 19 à 16 h 31, avec l'accord de Guillaume ; ce qu'il annonce relevé par un journal des événements d'accessibilité) : onglets, boutons et champs nommés et annoncés ; « Afficher dans le dossier » ouvre l'Explorateur sur le fichier. **Trouvé** : dans les listes, la flèche changeait la ligne à l'écran sans qu'aucun événement ne parte, le Narrateur ne lisait rien. **Corrigé le jour même** : le focus suit la ligne choisie dans les quatre listes, chacune dit « n sur N » ; focus rendu au contact après « Marquer vérifié » et « Ajouter la carte » ; liste des accusés navigable ; messages d'état et avis de connexion lente annoncés d'eux-mêmes (tests d'écran `le_focus_suit_la_ligne_choisie_pour_le_lecteur_d_ecran` et `focus_rendu_au_contact_accuses_au_clavier_et_messages_annonces`). **Vérifié sur le vrai Windows le 23/12 à 17 h 44**, avec le
    programme du MSI 602e397e et le journal d'accessibilité : Tab pose le focus sur la ligne choisie, chaque flèche le
    déplace (un événement de focus par ligne, avec son libellé), Tab en sort vers « Ouvrir », Maj+Tab y revient. Reste
-   à l'écouter avec la voix du Narrateur, de jour ; Début et Fin ne font rien dans la barre d'onglets (le `TabWidget` de Slint) ; corrigé le 24/12 (test d'écran `debut_et_fin_dans_la_barre_d_onglets_et_pas_ailleurs`), à réécouter avec le Narrateur.
+   à l'écouter avec la voix du Narrateur, de jour ; Début et Fin ne font rien dans la barre d'onglets (le `TabWidget` de Slint) ; corrigé le 24/12 (test d'écran `debut_et_fin_dans_la_barre_d_onglets_et_pas_ailleurs`).
+   **NVDA le 25/12** (2026.3.1, voix muette, chaque phrase relevée dans son journal), dans Windows Sandbox sans
+   réseau, avec le MSI publié de la 0.9.0-rc2, au clavier seul : identité créée, message et étape suivante annoncés
+   d'eux-mêmes, les sept onglets parcourus (« Contacts, onglet, 5 sur 7 »), tous les champs et boutons atteints par Tab
+   nommés. **Trouvé** : aucune position dans les listes (NVDA la cherche dans la liste la plus proche de la ligne, qui
+   n'avait ni nom ni nombre), « liste » dit deux fois, et une fenêtre plus haute que la place libre d'un petit écran.
+   **Corrigé et réentendu le jour même** : « Cabinet Martin, Vérifié…, 1 sur 2 » ; la fenêtre s'arrête au-dessus de la
+   barre des tâches. **Reste** : quand Plisur change d'onglet de lui-même (après la création de l'identité), Tab revient
+   dans la barre sur le premier onglet et non sur l'onglet ouvert ; le `TabWidget` de Slint garde cette position pour
+   lui. Sans perte d'information : chaque onglet est nommé, les flèches y mènent. Non essayés avec NVDA : les listes
+   Reçus, Envoyés et Accusés remplies.
 6. **Machines propres** : machines virtuelles Hyper-V neuves (`banc/machine.ps1`). Une Debian 13 (constat C9 : identifiants systemd et réseau privé du facteur ;
    **faite le 22/12**, `banc/machine.ps1`, 11 sur 11 ; **refaite le soir sur une machine neuve, 13 sur 13, puis 14 sur 14 avec la reconnexion de l'administrateur (constat C14)**, dont la
    conservation par son service durci sous un vrai systemd). **Passage à la version suivante** (22/12 au soir,
