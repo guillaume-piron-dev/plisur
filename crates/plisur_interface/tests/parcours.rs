@@ -62,7 +62,11 @@ fn presser(f: &FenetrePlisur, bouton: &str) -> String {
             slint::quit_event_loop().unwrap();
         }
     });
-    slint::run_event_loop_until_quit().unwrap();
+    // Un arrêt demandé deux fois par la minuterie de l'action d'avant peut attendre encore dans la file (vu sur un Mac
+    // lent) : la boucle rend alors la main avant la fin de celle-ci, et on la reprend.
+    while f.get_en_cours() && debut.elapsed().as_secs() <= 60 {
+        slint::run_event_loop_until_quit().unwrap();
+    }
     assert!(!f.get_en_cours(), "« {bouton} » ne finit pas");
     f.get_message().to_string()
 }
