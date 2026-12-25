@@ -19,7 +19,7 @@
 <tr><th scope="row">Sur le disque</th><td>Chiffré (AES 256 bits)</td><td>En clair, ou chiffré avec une phrase secrète connue du serveur</td><td>En clair</td><td>Chiffré pour le destinataire</td></tr>
 <tr><th scope="row">Le serveur peut-il relire un fichier déposé ?</th><td>Oui</td><td>Oui</td><td>Oui</td><td>Non : il n'a pas la clé</td></tr>
 <tr><th scope="row">Point fort</th><td>Outil complet, support d'un éditeur, présent dans de grandes organisations</td><td>Très complet, stockage S3, Azure et Google Cloud</td><td>Déjà installé presque partout, code très relu</td><td>Un serveur piraté ne livre aucun des fichiers déjà déposés</td></tr>
-<tr><th scope="row">À peser</th><td>Failles critiques en 2023 et en 2026 : à mettre à jour sans attendre</td><td>Plus d'entrées à surveiller ; plusieurs avis de sécurité en 2025 et 2026</td><td>Ni chiffrement par destinataire, ni accusé de réception : à construire soi-même</td><td>Jeune, aucun audit extérieur, une version candidate seulement, un seul mainteneur</td></tr>
+<tr><th scope="row">À peser</th><td>Failles critiques en 2023 et en 2026 : à mettre à jour sans attendre</td><td>Plus d'entrées à surveiller ; plusieurs avis de sécurité en 2025 et 2026</td><td>Ni chiffrement par destinataire, ni accusé de réception : à construire soi-même</td><td>Jeune, aucun audit extérieur, une première version à essayer, un seul mainteneur</td></tr>
 </tbody>
 </table>
 </div>
@@ -33,7 +33,7 @@
 <div class="carte"><h3>Un portail web, des partages par lien, un support sous contrat</h3><p>Prenez un outil complet comme MOVEit ou l'édition payante de SFTPGo. Plisur ne le fait pas, et ne le fera pas.</p></div>
 <div class="carte"><h3>Plusieurs protocoles, un stockage dans le nuage</h3><p>SFTPGo est fait pour cela. Fermez les entrées que vous n'utilisez pas et suivez ses avis de sécurité.</p></div>
 <div class="carte"><h3>Quelques comptes, un administrateur à l'aise avec Linux</h3><p>OpenSSH seul, bien enfermé, suffit souvent. Les fichiers restent lisibles sur le serveur : videz-le vite.</p></div>
-<div class="carte"><h3>Des partenaires déposent des documents sensibles</h3><p>C'est le cas pour lequel Plisur est conçu : chaque dépôt est chiffré à son arrivée, et le serveur ne peut pas le rouvrir. Attendez l'audit et la première version avant de lui confier de vrais documents ; d'ici là, essayez-le.</p></div>
+<div class="carte"><h3>Des partenaires déposent des documents sensibles</h3><p>C'est le cas pour lequel Plisur est conçu : chaque dépôt est chiffré à son arrivée, et le serveur ne peut pas le rouvrir. Attendez l'audit et la version 1.0 avant de lui confier de vrais documents ; d'ici là, essayez-le.</p></div>
 </div>
 <div class="boutons"><a class="btn btn-p" href="https://github.com/{depot}">Essayer et relire le code</a><a class="btn" href="/securite.html">Les grandes failles, une par une</a></div>
 </div>

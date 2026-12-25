@@ -5,7 +5,8 @@ machine propre ou au banc (références entre crochets) ; ce qui ne l'a pas ét�
 (installer, brancher OpenSSH, comptes, import, certificats, surveiller, journal, sauvegarde, dérogation) ont été
 suivies mot pour mot sur une Debian 13 neuve, chacune lue dans ce fichier même (les clés du destinataire y sont créées
 par l'outil d'essai ; la commande du § 6 est essayée par le banc du client, sa forme Windows par l'essai Windows
-Sandbox) ; la vérification des téléchargements (§ 2) attend la première version publiée. [essai : Debian 13 neuve, 12 vérifications sur 12]
+Sandbox) ; les téléchargements (§ 2) ont été vérifiés le 25/12 sur les fichiers de la 0.9.0-rc2.
+[essai : Debian 13 neuve, paquet publié, 13 vérifications sur 13]
 
 > **Statut** : avant tout audit. Rien n'est encore prêt pour protéger de vrais documents : il manque l'audit externe et un
 > pilote (README, « Ce qui est prévu »).
@@ -36,7 +37,7 @@ permises, mais Landlock ne refuse plus l'envoi de signaux et les sockets abstrai
 
 ## 2. Télécharger et vérifier
 
-À partir de la première version publique, sur la page « Télécharger » du site ou celle des versions du dépôt :
+Sur la page « Télécharger » du site ou celle des versions du dépôt :
 
 ```sh
 gpg --show-keys cle_publique_versions.asc          # empreinte à comparer à celle de la page « Télécharger »
@@ -53,7 +54,7 @@ SHA256` (à comparer à sa ligne de `SHA256SUMS`) ; sous macOS, `shasum -a 256 -
 Sous Debian et Ubuntu, le dépôt apt signé fait ces vérifications à chaque mise à jour (commandes sur la page
 « Télécharger »).
 
-### Avant la première version : construire les paquets
+### Ou construire les paquets soi-même
 
 Sur un poste de travail, pas sur le serveur : il faut Rust (<https://rustup.rs>), `git`, un compilateur C (`gcc` ou
 `clang` ; MSVC sous Windows) et Docker en marche. Le poste peut être sous Linux, Windows ou macOS : les programmes

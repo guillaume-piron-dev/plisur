@@ -25,8 +25,8 @@ essai : Windows 11 neuf, parcours des guides]
 - **macOS** : le client se compile et passe ses tests sur un vrai Mac (celui de l'intégration continue), mais personne
   dans le projet ne l'a encore essayé à la main ([#18](../../../../issues/18)). Aucun paquet : `cargo build --release -p
   plisur_client -p plisur_interface` depuis le code.
-- **Avant la première version publiée** : aucun fichier à télécharger. Le client se construit depuis le code, avec les
-  prérequis de [CONTRIBUTING](../../CONTRIBUTING.md).
+- **Où** : la page « Télécharger » du site, ou les [versions du dépôt](../../../../releases). Le client se construit aussi
+  depuis le code, avec les prérequis de [CONTRIBUTING](../../CONTRIBUTING.md).
 
 Les images de ce guide viennent de la 0.9.0-rc1 construite par GitHub, sur un Windows 11 neuf ; les noms sont des exemples.
 
