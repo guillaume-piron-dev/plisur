@@ -87,7 +87,7 @@ fichiers… » : une copie chiffrée entre au coffre. Elle est relue depuis le d
 reste en clair là où il est : à vous de décider s'il y reste. [tests : `ranger_lister_ouvrir_retirer`,
 `de_l_installation_au_premier_fichier_sans_terminal`]
 
-<img src="images/coffre.png" width="720" alt="Mon coffre : le cadre où glisser un fichier, la liste des fichiers rangés avec leur date et leur taille, et les boutons « Ouvrir », « Enregistrer une copie dans… » et « Retirer du coffre… ».">
+<img src="images/coffre.png" width="720" alt="Mon coffre : deux dossiers et quatre fichiers avec leur date et leur taille, deux éléments choisis, et les boutons « Copier (2) », « Enregistrer une copie dans… » et « Retirer du coffre… ».">
 
 Il se tient comme l'explorateur de fichiers de votre ordinateur :
 
