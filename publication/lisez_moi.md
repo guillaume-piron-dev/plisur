@@ -17,6 +17,12 @@ signer seulement, valable deux ans (`gpg --quick-set-expire <empreinte> 2y` pour
 publique dans `publication/cle_publique_versions.asc` (à verser au dépôt et sur le site) et rappelle les deux
 sauvegardes à faire à la main : la clé secrète sur un support hors ligne, le certificat de révocation ailleurs encore.
 
+Créée le 25/12/2026 par Guillaume, valable jusqu'au 24/12/2028. Empreinte :
+
+```text
+921D 4E87 944E 3319 8F36  850C C75C FC75 F80F 95AE
+```
+
 ## À chaque version
 
 1. Mettre la même version dans les crates (`crates/*/Cargo.toml`, `Cargo.lock`) et dans `CHANGELOG.md`, puis pousser

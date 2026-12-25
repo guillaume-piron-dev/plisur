@@ -24,7 +24,7 @@ l'historique git).
 | `svg/plisur_favicon.svg`, `svg/plisur_favicon_16.svg` | petites tailles (32 px et 16 px) |
 | `svg/plisur_banniere_github.svg` | ancienne bannière 1280 × 640 (logo plat) ; l'aperçu de partage du dépôt est désormais celui du Gardien, `communication/gardien/plisur_partage_1280x640.png` |
 | `png/` | exports PNG de tout ce qui précède, plusieurs tailles |
-| `ico/plisur.ico` | icône Windows (16 à 256 px), intégrée à `plisur-interface.exe` (`crates/plisur_interface/build.rs`) et posée sur le raccourci et dans « Programmes et fonctionnalités » par le MSI |
+| `ico/plisur.ico` | ancienne icône Windows (16 à 256 px), remplacée le 25/12/2026 par `communication/gardien/plisur_gardien.ico` ; sous AGPL, elle reste là pour une version dérivée |
 | `ico/favicon.ico` | favicon (16, 32, 48 px) |
 | `generer.py` | refait tous les SVG (`python3 generer.py svg`), textes convertis en tracés |
 

@@ -193,7 +193,8 @@ Le code est sous [AGPL-3.0-or-later](LICENSE) . Plisur
 n'est pas vendu : aucune licence commerciale (décision du 22/12/2026, [`docs/decisions.md`](docs/decisions.md)). Les contributions sont
 ouvertes, sous le Developer Certificate of Origin (`git commit -s`, [`CONTRIBUTING.md`](CONTRIBUTING.md)).
 Les images du Gardien ([`communication/gardien/`](communication/gardien/lisez_moi.md)) et celles qui en sont tirées viennent d'un tableau de
-Guillaume Piron et restent à lui : elles ne sont pas sous AGPL.
+Guillaume Piron et restent à lui : elles ne sont pas sous AGPL. L'icône de l'application en fait partie : elle circule
+librement avec Plisur, sans être modifiée ; une version dérivée prend une autre icône.
 
 ## Comment ce projet est fait
 

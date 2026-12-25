@@ -6,7 +6,10 @@ retouché par lui. Seule l'illustration retenue est ici, avec ce qui en est tir�
 dépôt.
 
 **Droits.** Ces images ne sont pas sous la licence du code (AGPL) : elles restent à Guillaume, auteur du tableau
-d'origine. Pour les reprendre ailleurs que dans ce dépôt, lui demander.
+d'origine. Chacun peut copier et redistribuer celles qui font partie de Plisur (icône, fenêtre, installeurs) avec le
+programme, sans les modifier. Une version dérivée de Plisur, sous un autre nom ou publiée par quelqu'un d'autre avec des
+changements, prend une autre icône : `marque/ico/plisur.ico` et `marque/png/`, dessinés pour le projet, sont sous AGPL
+comme le code. Pour tout autre usage, lui demander.
 
 ## Le choix (23/12/2026)
 
@@ -32,13 +35,14 @@ calme, sérieux, discrétion ; pas un jeu, pas un film.
 | `plisur_partage_1280x640.png` | aperçu de partage (GitHub, liens sur les réseaux) |
 | `plisur_banniere_1584x396.png` | bannière LinkedIn ; la photo de profil couvre le bas à gauche, rien d'utile n'y est |
 | `plisur_avatar_400.png` | avatar |
+| `plisur_gardien.ico` | icône de l'application Windows et de ses installeurs (`python3 icones.py`) : vue resserrée sur la silhouette sous 64 px, médaillon entier au-dessus ; l'icône de la fenêtre et celles du MSIX en viennent aussi |
 | `../presentation/heros_carre.png` | le médaillon de la présentation (diapositives 1 et 13) |
 
 Textes de l'aperçu et de la bannière : 46 px et plus (1280 de large) et 52 px et plus (1584 de large), pour rester
 lisibles quand l'image est réduite à la largeur d'un téléphone (règle dans `marque/lisez_moi.md`, « Lisibilité »).
 
-Le titre « LE GARDIEN » de l'illustration n'est repris nulle part : le produit s'appelle Plisur. Le
-logo reste celui de `marque/` (vectoriel, fait pour les petites tailles) ; le gardien est l'illustration.
+Le titre « LE GARDIEN » de l'illustration n'est repris nulle part : le produit s'appelle Plisur. Depuis
+le 25/12/2026, le médaillon est aussi le logo du site et l'icône de l'application (choix de Guillaume).
 
 ## Tests visuels
 
