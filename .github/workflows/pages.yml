@@ -25,9 +25,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Une version publiée déclenche ce workflow sur son étiquette, or seule la branche main peut publier le site (et son
+  # texte peut être plus récent que l'étiquette) : on le relance donc sur main.
+  relancer:
+    name: Relancer sur main après une version
+    if: ${{ github.event_name == 'release' && github.repository == 'guillaume-piron-dev/plisur' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pages.yml -R "$GITHUB_REPOSITORY" --ref main
+
   construire:
     name: Construire le site
-    if: ${{ github.repository == 'guillaume-piron-dev/plisur' && vars.PLISUR_DOMAINE != '' }}
+    if: ${{ github.event_name != 'release' && github.repository == 'guillaume-piron-dev/plisur' && vars.PLISUR_DOMAINE != '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -52,10 +66,14 @@ jobs:
           PLISUR_EMPREINTE: ${{ vars.PLISUR_EMPREINTE }}
         run: |
           mkdir -p /tmp/apt
-          if ! gh release download -R "$GITHUB_REPOSITORY" -p depot_apt.tar.gz -D /tmp/apt; then
-            echo "aucune version publiée avec depot_apt.tar.gz : le site part sans dépôt apt"
+          # Candidates comprises (« gh release download » seul les ignore), brouillons exclus.
+          etiquette=$(gh release list -R "$GITHUB_REPOSITORY" --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')
+          if [ -z "$etiquette" ]; then
+            echo "aucune version publiée : le site part sans dépôt apt"
             exit 0
           fi
+          # Une version publiée sans dépôt apt arrête tout : le site ne perd pas en silence celui qu'il servait.
+          gh release download "$etiquette" -R "$GITHUB_REPOSITORY" -p depot_apt.tar.gz -D /tmp/apt
           tar -xzf /tmp/apt/depot_apt.tar.gz -C site/public
           export GNUPGHOME=/tmp/gnupg
           mkdir -m 700 "$GNUPGHOME"
