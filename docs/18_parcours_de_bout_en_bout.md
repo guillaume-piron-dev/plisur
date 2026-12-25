@@ -85,7 +85,7 @@ Le destinataire sans compte (un cabinet, par exemple) passe par les étapes 1, 2
 
 Chaque niveau attrape ce que le précédent ne voit pas.
 
-1. **Tests unitaires et d'intégration** : 413 aujourd'hui (25/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
+1. **Tests unitaires et d'intégration** : 424 aujourd'hui (25/12). Ils prouvent la logique, pas ce que voit l'utilisateur.
 2. **Banc** : vrais OpenSSH, vrais clients SFTP, vrais paquets (`cargo xtask banc` : 216 vérifications ;
    `cargo xtask conteneur` : 22, dont les clients OpenSSH de Debian 12 et d'Ubuntu 24.04 ; `cargo xtask paquets` : 51,
    `.deb` et `.rpm` sur Debian 13, Ubuntu 26.04 et Fedora 43).
@@ -108,7 +108,7 @@ Chaque niveau attrape ce que le précédent ne voit pas.
    l'heure du poste (« 23/12/2026 15 h 40 »).
    **Images sans affichage (23/12)** : `cargo run -p plisur_interface --example rendu_ecrans -- <dossier>` dessine la vraie
    interface par le rendu logiciel de Slint, avec les polices du système, sur un poste de démonstration, sans ouvrir de
-   fenêtre (6 onglets, clair et sombre, aux tailles demandées ; par défaut 1100 × 700 à 100 % et 800 × 600 à 150 %).
+   fenêtre (tous les écrans, clair et sombre, aux tailles demandées ; par défaut 1100 × 700 à 100 % et 800 × 600 à 150 %).
    Trouvé ainsi et corrigé avant toute capture : colonnes des tableaux mal alignées (largeurs tirées du texte de chaque
    ligne), pastilles étirées en hauteur, et à 800 × 600 à 150 % la note du bas poussée hors de la fenêtre par l'onglet
    le plus haut (détail des Reçus et Clé et récupération défilent désormais). Les images publiées ont été refaites
@@ -140,6 +140,15 @@ Chaque niveau attrape ce que le précédent ne voit pas.
    lui. Sans perte d'information : chaque onglet est nommé, les flèches y mènent. **Listes remplies** (Reçus, Envoyés, Accusés),
    le même matin, sur les données de démonstration : chaque ligne lue avec sa position, Début et Fin suivis ; trouvé que
    les avertissements d'une ligne n'étaient pas lus à la flèche, corrigé (test `les_avertissements_se_disent_avec_la_ligne`).
+   **NVDA sur l'accueil et Mon coffre (25/12)**, mêmes conditions : bienvenue, kit, les deux cartes, la liste (« 1 sur
+   3 », Début et Fin suivis) et la question avant d'effacer sont dits d'eux-mêmes. **Trouvé et corrigé** : après « Garder »,
+   le focus tombait sur la fenêtre ; il revient au fichier (test `mon_coffre_liste_et_confirmation`).
+   **Le parcours de qui n'a que l'installeur (25/12)** : la 0.9.0 passait tous ces essais, et un premier utilisateur, sur
+   un poste sans outils de développement ni serveur, n'a pas pu finir la mise en route. Les essais suivaient le guide, avec
+   un serveur ; personne ne s'était demandé où aller sans lui. Depuis : `installeur\windows\sandbox\essayer.ps1 -Msi <msi>
+   -Parcours`, dans un Windows neuf sans réseau, du double-clic sur le MSI au premier fichier rangé dans Mon coffre, ouvert,
+   puis retrouvé après un nouveau lancement. **Obligatoire avant chaque version.** Règle : si l'on doit réfléchir pour
+   suivre, c'est l'écran qui a tort.
 6. **Machines propres** : machines virtuelles Hyper-V neuves (`banc/machine.ps1`). Une Debian 13 (constat C9 : identifiants systemd et réseau privé du facteur ;
    **faite le 22/12**, `banc/machine.ps1`, 11 sur 11 ; **refaite le soir sur une machine neuve, 13 sur 13, puis 14 sur 14 avec la reconnexion de l'administrateur (constat C14)**, dont la
    conservation par son service durci sous un vrai systemd). **Passage à la version suivante** (22/12 au soir,

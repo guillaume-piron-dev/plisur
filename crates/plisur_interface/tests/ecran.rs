@@ -34,6 +34,8 @@ fn fenetre(v: &Vue) -> FenetrePlisur {
     // Une vraie taille : les listes ne créent que les lignes qu'elles montrent.
     f.window().set_size(slint::LogicalSize::new(920.0, 620.0));
     montrer(&f, v);
+    // Les onglets d'Échanger ; l'accueil et Mon coffre ont leurs propres essais.
+    f.set_page(2);
     f
 }
 
@@ -176,11 +178,15 @@ fn chaque_element_actionnable_a_un_libelle_accessible() {
     for (n, v) in [sans_identite, sans_serveur, sans_contact, prete(), pleine()].into_iter().enumerate() {
         let f = fenetre(&v);
         f.set_en_cours(v.envois.iter().any(|e| !e.termine));
-        for onglet in 0..7 {
-            f.set_onglet(onglet);
+        for onglet in 0..9 {
+            // Les six onglets d'Échanger, puis l'accueil, Mon coffre et la clé.
+            f.set_page([2, 2, 2, 2, 2, 2, 0, 1, 3][onglet]);
+            f.set_onglet(i32::try_from(onglet.min(5)).unwrap());
             sans_libelle(&f, &format!("vue {n}, onglet {onglet}"));
             // Avec une ligne choisie : le détail apparaît, et ses commandes doivent être nommées aussi, champ de copie
             // ouvert compris.
+            f.set_coffre_choisi(0);
+            f.set_reprise_ouverte(true);
             f.set_recu_choisi(0);
             f.set_envoi_choisi(0);
             f.set_contact_detail(2);
@@ -203,7 +209,7 @@ fn chaque_element_actionnable_a_un_libelle_accessible() {
 #[test]
 fn les_onglets_sont_nommes() {
     let f = fenetre(&prete());
-    for titre in ["Envoyer", "Reçus", "Envoyés", "Accusés", "Contacts", "Clé et récupération", "Serveur"] {
+    for titre in ["Envoyer", "Reçus", "Envoyés", "Accusés", "Contacts", "Serveur"] {
         par_libelle(&f, titre);
     }
 }
@@ -322,17 +328,20 @@ fn envoi_coupe_repris_ou_abandonne_depuis_sa_ligne() {
 #[test]
 fn cle_et_recuperation_disent_la_protection_et_le_kit() {
     let f = fenetre(&Vue { cles_protegees: true, kit_verifie_le: None, ..pleine() });
-    f.set_onglet(5);
+    f.set_page(3);
     agrandir(&f);
     par_libelle(&f, "Votre clé ne quitte jamais ce poste");
     par_libelle(&f, "Clés protégées par Windows (DPAPI)");
-    par_libelle(&f, "Le kit est encore sur ce poste : /home/alice/.plisur/kit_de_recuperation.txt");
+    par_libelle(&f, "Le kit est encore sur ce poste : Branchez une clé USB");
     // Une copie lisible va où l'utilisateur le dit ; l'original ne s'efface qu'une fois une copie vérifiée.
     let enregistrer = par_libelle(&f, "Enregistrer une copie lisible du kit");
     assert_eq!(enregistrer.accessible_enabled(), Some(false), "pas sans dossier");
     par_libelle(&f, "Dossier où enregistrer une copie lisible du kit").set_accessible_value("/media/cle");
     assert_eq!(enregistrer.accessible_enabled(), Some(true));
-    assert_eq!(par_libelle(&f, "Effacer le kit de ce poste").accessible_enabled(), Some(false));
+    // Rien de plus à l'écran tant que cela ne sert à rien : ni effacer, ni vérifier.
+    par_libelle(&f, "Choisir la clé USB");
+    assert!(libelles(&f, "Effacer le kit").is_empty() && libelles(&f, "Vérifier que ce kit").is_empty());
+    montrer(&f, &Vue { kit_sur_le_poste: None, kit_verifie_le: None, ..pleine() });
     let verifier = par_libelle(&f, "Vérifier que ce kit est bien le vôtre");
     assert_eq!(verifier.accessible_enabled(), Some(false), "pas sans fichier");
     par_libelle(&f, "Chemin de votre copie du kit").set_accessible_value("/media/cle/kit.txt");
@@ -513,7 +522,7 @@ fn cles_pour_l_administrateur_enregistrees_de_la_fenetre() {
     std::fs::create_dir(&usb).unwrap();
     let f = fenetre(&plisur_interface::vue(&alice).unwrap());
     plisur_interface::brancher(&f, &alice);
-    f.set_onglet(6);
+    f.set_onglet(5);
     let enregistrer = par_libelle(&f, "Enregistrer mes clés publiques");
     assert_eq!(enregistrer.accessible_enabled(), Some(true), "un dossier est proposé");
     par_libelle(&f, "Dossier où écrire vos deux fichiers").set_accessible_value("");
@@ -522,7 +531,7 @@ fn cles_pour_l_administrateur_enregistrees_de_la_fenetre() {
     enregistrer.invoke_accessible_default_action();
     assert!(f.get_message_erreur() && f.get_message().contains("un dossier existant est attendu"));
     plisur_interface::fichier_depose(&f, &usb);
-    assert_eq!((f.get_onglet(), f.get_cles_vers().as_str()), (6, usb.display().to_string().as_str()));
+    assert_eq!((f.get_onglet(), f.get_cles_vers().as_str()), (5, usb.display().to_string().as_str()));
     for _ in 0..2 {
         enregistrer.invoke_accessible_default_action();
         assert!(!f.get_message_erreur(), "{}", f.get_message());
@@ -549,7 +558,7 @@ fn cle_des_accuses_ajoutee_de_la_fenetre() {
     plisur_interface::brancher(&f, &alice);
     f.set_onglet(3);
     par_libelle(&f, "Clé du facteur absente : demandez-la à l'administrateur, puis ajoutez-la dans l'onglet Serveur");
-    f.set_onglet(6);
+    f.set_onglet(5);
     agrandir(&f);
     let ajouter = par_libelle(&f, "Ajouter cette clé des accusés");
     assert_eq!(ajouter.accessible_enabled(), Some(false));
@@ -601,51 +610,131 @@ fn relever_avec_un_kit_de_la_fenetre() {
 /// La mise en route : une étape à la fois, un bouton qui y mène et y met le focus, et plus rien une fois finie.
 #[test]
 fn mise_en_route_guidee_au_clavier() {
-    use slint::platform::Key;
     let t = tempfile::tempdir().unwrap();
     let (alice, cle) = (t.path().join("alice"), t.path().join("cle"));
     std::fs::create_dir(&cle).unwrap();
     let f = fenetre(&plisur_interface::vue(&alice).unwrap());
     plisur_interface::brancher(&f, &alice);
     let respirer = || slint::platform::update_timers_and_animations();
-    par_libelle(&f, "Mise en route, étape 1 sur 3");
+    par_libelle(&f, "Mise en route, étape 1 sur 2");
     f.set_nom_nouvelle_identite("Alice".into());
     par_libelle(&f, "Créer mon identité").invoke_accessible_default_action();
     // L'identité créée, l'étape du kit s'ouvre, focus dans son premier champ : on tape sans rien chercher.
     for _ in 0..3 {
-        let _ = par_libelle(&f, "Mise en route, étape 2 sur 3");
+        let _ = par_libelle(&f, "Mise en route, étape 2 sur 2");
         respirer();
     }
-    assert_eq!((f.get_onglet(), f.get_focus_voulu().as_str()), (5, ""));
+    assert_eq!((f.get_page(), f.get_focus_voulu().as_str()), (3, ""));
+    par_libelle(&f, "Identité créée.");
     assert!(libelles(&f, "Aller à cette étape").is_empty(), "on y est déjà");
     taper(&f, "x");
     assert_eq!(f.get_kit_vers().as_str(), "x", "le champ a pris le focus");
-    // Ailleurs, le bouton ramène à l'étape.
-    f.set_onglet(0);
-    par_libelle(&f, "Aller à cette étape").invoke_accessible_default_action();
-    respirer();
-    assert_eq!(f.get_onglet(), 5);
-    f.set_kit_vers(cle.display().to_string().into());
-    f.invoke_enregistrer_kit();
-    par_libelle(&f, "Mise en route, étape 2 sur 3 : enregistrez une copie");
-    f.invoke_verifier_kit();
-    let e = par_libelle(&f, "Mise en route, étape 3 sur 3 : remettez vos clés");
-    assert_eq!(format!("{:?}", e.accessible_live_region()), "Some(Polite)", "l'étape suivante s'annonce");
-    par_libelle(&f, "Aller à cette étape").invoke_accessible_default_action();
-    respirer();
-    assert_eq!(f.get_onglet(), 6);
-    f.set_cles_vers("".into());
-    taper(&f, "y");
-    assert_eq!(f.get_cles_vers().as_str(), "y");
-    touche(&f, Key::Tab);
-    // « Plus tard » la cache ; le serveur choisi, elle disparaît d'elle-même.
+    // Ailleurs, le bouton ramène à l'étape ; « Plus tard » la cache.
+    f.invoke_aller(1);
     par_libelle(&f, "Cacher la mise en route").invoke_accessible_default_action();
     assert!(libelles(&f, "Mise en route").is_empty());
     f.set_mise_en_route_cachee(false);
+    par_libelle(&f, "Aller à cette étape").invoke_accessible_default_action();
+    respirer();
+    assert_eq!(f.get_page(), 3);
+    f.set_kit_vers(cle.display().to_string().into());
+    f.invoke_enregistrer_kit();
+    // Sur le même disque que Plisur (cet essai), une copie n'est pas une sauvegarde : l'étape reste à faire.
+    let e = par_libelle(&f, "Mise en route, étape 2 sur 2 : enregistrez une copie");
+    assert_eq!(format!("{:?}", e.accessible_live_region()), "Some(Polite)", "l'étape s'annonce");
+    assert!(f.get_message().contains("encore sur cet ordinateur"), "{}", f.get_message());
+    f.invoke_verifier_kit();
+    // Finie, sans qu'aucun serveur n'ait été demandé.
+    assert!(f.get_etape() == 0 && libelles(&f, "Mise en route, étape").is_empty() && f.get_serveur().is_empty());
+    par_libelle(&f, "Mise en route terminée").invoke_accessible_default_action();
+    assert_eq!(f.get_page(), 0);
+    // Le serveur ne se demande que dans Échanger, et « Je n'ai pas de serveur » mène au coffre.
+    f.invoke_aller(2);
+    par_libelle(&f, "Pour échanger, il faut le serveur");
+    par_libelle(&f, "Aller à cette étape").invoke_accessible_default_action();
+    respirer();
+    assert_eq!(f.get_onglet(), 5);
+    f.set_cles_vers("".into());
+    taper(&f, "y");
+    assert_eq!(f.get_cles_vers().as_str(), "y");
+    par_libelle(&f, "Je n'ai pas de serveur").invoke_accessible_default_action();
+    assert_eq!(f.get_page(), 1);
     let s = plisur_client::ssh::Serveur::nouveau("sftp.exemple.fr", 22, "alice", &format!("SHA256:{}", "A".repeat(43)));
     plisur_interface::choisir_serveur(&alice, &s.unwrap()).unwrap();
     montrer(&f, &plisur_interface::vue(&alice).unwrap());
-    assert!(f.get_etape() == 0 && libelles(&f, "Mise en route").is_empty());
+    f.invoke_aller(2);
+    assert!(libelles(&f, "Pour échanger, il faut").is_empty() && libelles(&f, "Je n'ai pas de serveur").is_empty());
+}
+
+/// L'accueil : deux usages au clavier comme à la souris ; un message ne suit pas l'utilisateur d'une page à l'autre.
+#[test]
+fn accueil_deux_usages_et_messages_a_leur_place() {
+    use slint::platform::Key;
+    let f = fenetre(&Vue { serveur: String::new(), ..prete() });
+    f.invoke_aller(0);
+    par_libelle(&f, "Échanger. Envoyer des fichiers");
+    let coffre = par_libelle(&f, "Mon coffre. Garder des fichiers chiffrés sur cet ordinateur. Sans serveur");
+    assert_eq!(coffre.accessible_role(), Some(AccessibleRole::Button));
+    coffre.invoke_accessible_default_action();
+    assert_eq!(f.get_page(), 1);
+    par_libelle(&f, "Revenir à l'accueil").invoke_accessible_default_action();
+    slint::platform::update_timers_and_animations();
+    let _ = par_libelle(&f, "Échanger. Envoyer des fichiers");
+    touche(&f, Key::Return);
+    assert_eq!(f.get_page(), 1, "de retour à l'accueil, le focus est sur la première carte");
+    f.set_message_erreur(true);
+    f.set_message("introuvable : a.txt".into());
+    f.set_message_lieu(f.get_lieu());
+    par_libelle(&f, "introuvable");
+    f.invoke_aller(2);
+    assert!(libelles(&f, "introuvable").is_empty(), "dit dans Mon coffre, pas montré ailleurs");
+}
+
+/// Mon coffre de bout en bout, tel qu'un utilisateur sans serveur s'en sert : lâcher des fichiers, voir la liste, retirer
+/// après confirmation. (Les actions longues ont leur essai dans `tests/parcours.rs`, avec la vraie boucle d'événements.)
+#[test]
+fn mon_coffre_liste_et_confirmation() {
+    let t = tempfile::tempdir().unwrap();
+    let poste = t.path().join("poste");
+    plisur_client::identite::Identite::creer(&poste, "Zoé").unwrap();
+    let fichiers: Vec<PathBuf> = ["a.txt", "b.txt"]
+        .iter()
+        .map(|n| {
+            let f = t.path().join(n);
+            std::fs::write(&f, n).unwrap();
+            f
+        })
+        .collect();
+    use plisur_interface::coffre_ecran as c;
+    assert!(c::ranger_au_coffre(&poste, &fichiers, &mut |_, _| {}).unwrap().starts_with("2 fichiers sont au coffre"));
+    let e = c::ranger_au_coffre(&poste, &[t.path().to_path_buf(), fichiers[0].clone()], &mut |_, _| {}).unwrap_err();
+    let e = e.to_string();
+    assert!(e.contains("compressez-le") && e.contains("« a.txt » est au coffre"), "{e}");
+    let v = plisur_interface::vue(&poste).unwrap();
+    assert_eq!((v.coffre.elements.len(), v.dossier_coffre.clone()), (3, poste.join("coffre")));
+    let f = fenetre(&v);
+    plisur_interface::brancher(&f, &poste);
+    f.invoke_aller(1);
+    let ligne = par_libelle(&f, "b.txt, rangé le ");
+    assert_eq!((ligne.accessible_role(), ligne.accessible_item_count()), (Some(AccessibleRole::ListItem), Some(3)));
+    ligne.invoke_accessible_default_action();
+    par_libelle(&f, "Ouvrir une copie en clair de b.txt");
+    par_libelle(&f, "Retirer b.txt du coffre").invoke_accessible_default_action();
+    par_libelle(&f, "Garder ce fichier").invoke_accessible_default_action();
+    assert_eq!(plisur_interface::vue(&poste).unwrap().coffre.elements.len(), 3, "« Garder » ne retire rien");
+    // Le bouton pressé a disparu : le focus revient à la ligne (NVDA, 25/12 : il tombait sur la fenêtre).
+    let respirer = || {
+        let _ = par_libelle(&f, "Mon coffre");
+        slint::platform::update_timers_and_animations();
+    };
+    respirer();
+    assert_eq!(f.get_coffre_focus(), f.get_coffre_choisi());
+    par_libelle(&f, "Retirer b.txt du coffre").invoke_accessible_default_action();
+    par_libelle(&f, "Effacer ce fichier du coffre pour de bon").invoke_accessible_default_action();
+    assert!(libelles(&f, "b.txt, rangé le").is_empty() && fichiers[1].exists(), "l'original reste");
+    respirer();
+    assert!(f.get_coffre_focus() >= 0, "le focus reste dans la liste");
+    assert!(!f.get_message_erreur(), "{}", f.get_message());
 }
 
 /// Choisir le serveur de la fenêtre : quatre champs, une faute dite en clair, rien d'enregistré tant qu'elle y est.
@@ -655,7 +744,7 @@ fn serveur_choisi_de_la_fenetre() {
     plisur_client::identite::Identite::creer(t.path(), "Alice").unwrap();
     let f = fenetre(&plisur_interface::vue(t.path()).unwrap());
     plisur_interface::brancher(&f, t.path());
-    f.set_onglet(6);
+    f.set_onglet(5);
     agrandir(&f);
     let enregistrer = par_libelle(&f, "Enregistrer ce serveur");
     let essayer = par_libelle(&f, "Essayer la connexion");
@@ -982,7 +1071,7 @@ fn debut_et_fin_dans_la_barre_d_onglets_et_pas_ailleurs() {
     touche(&f, Key::End);
     assert_eq!(f.get_onglet(), 1, "Fin vise sans ouvrir");
     touche(&f, Key::Space);
-    assert_eq!(f.get_onglet(), 6, "Fin vise le dernier onglet");
+    assert_eq!(f.get_onglet(), 5, "Fin vise le dernier onglet");
     touche(&f, Key::Home);
     touche(&f, Key::Space);
     assert_eq!(f.get_onglet(), 0, "Début vise le premier onglet");
@@ -990,7 +1079,7 @@ fn debut_et_fin_dans_la_barre_d_onglets_et_pas_ailleurs() {
     touche(&f, Key::End);
     touche(&f, Key::LeftArrow);
     touche(&f, Key::Space);
-    assert_eq!(f.get_onglet(), 5, "la flèche repart du dernier onglet");
+    assert_eq!(f.get_onglet(), 4, "la flèche repart du dernier onglet");
 
     // Un champ de saisie garde Début et Fin : le curseur va au bout du texte, l'onglet ne change pas.
     f.set_onglet(0);
@@ -1045,9 +1134,22 @@ fn fichier_glisse_sur_la_fenetre() {
     plisur_interface::fichier_depose(&f, std::path::Path::new("/tmp/carte_plisur_Bob.txt"));
     assert_eq!((f.get_onglet(), f.get_carte_a_ajouter().as_str()), (4, "/tmp/carte_plisur_Bob.txt"));
     assert_eq!(f.get_fichier().as_str(), "/tmp/bilan.pdf", "le fichier à envoyer ne change pas");
-    f.set_onglet(5);
+    f.set_page(3);
     plisur_interface::fichier_depose(&f, std::path::Path::new("/media/cle/kit.txt"));
-    assert_eq!((f.get_onglet(), f.get_kit_a_verifier().as_str()), (5, "/media/cle/kit.txt"));
+    assert_eq!((f.get_page(), f.get_kit_a_verifier().as_str()), (3, "/media/cle/kit.txt"));
+    // Sur l'accueil : au coffre tant qu'aucun serveur n'est choisi, à envoyer sinon.
+    let au_coffre = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let vus = au_coffre.clone();
+    f.on_deposer_au_coffre(move |c| vus.borrow_mut().push(c.to_string()));
+    f.invoke_aller(0);
+    plisur_interface::fichier_depose(&f, std::path::Path::new("/tmp/devis.pdf"));
+    assert_eq!((f.get_page(), f.get_onglet(), f.get_fichier().as_str()), (2, 0, "/tmp/devis.pdf"));
+    f.set_fichier("/tmp/bilan.pdf".into());
+    montrer(&f, &Vue { serveur: String::new(), ..prete() });
+    f.invoke_aller(0);
+    plisur_interface::fichier_depose(&f, std::path::Path::new("/tmp/photo.jpg"));
+    assert_eq!((f.get_page(), au_coffre.borrow().as_slice()), (1, ["/tmp/photo.jpg".to_owned()].as_slice()));
+    f.set_page(2);
     // Sur Reçus, champ de copie ouvert : le dossier du fichier lâché devient la destination.
     let dossier = tempfile::tempdir().unwrap();
     let dedans = dossier.path().join("note.txt");
@@ -1167,7 +1269,7 @@ fn copie_ouverture_et_kit_sur_le_poste() {
 #[test]
 fn poste_perdu_dit_dans_le_bon_ordre() {
     let f = fenetre(&pleine());
-    f.set_onglet(5);
+    f.set_page(3);
     agrandir(&f);
     let t = par_libelle(&f, "1. Poste perdu ou volé").accessible_label().unwrap().to_string();
     let ordre = [
@@ -1190,7 +1292,7 @@ fn kit_copie_verifie_puis_efface_de_l_ecran() {
     plisur_client::identite::Identite::creer(&alice, "Alice").unwrap();
     let f = fenetre(&plisur_interface::vue(&alice).unwrap());
     plisur_interface::brancher(&f, &alice);
-    f.set_onglet(5);
+    f.set_page(3);
     agrandir(&f);
     f.set_kit_vers(cle.display().to_string().into());
     f.invoke_enregistrer_kit();
@@ -1381,26 +1483,28 @@ fn refus_de_la_derniere_releve_a_mettre_de_cote() {
 #[test]
 fn le_focus_fait_defiler_jusqu_au_champ_ou_au_bouton() {
     use slint::platform::Key;
-    for (onglet, haut, bas) in [
-        (6, "Dossier où écrire vos deux fichiers", "Enregistrer ce serveur"),
-        (5, "Dossier où enregistrer une copie lisible du kit", "Vérifier que ce kit est bien le vôtre"),
+    for (page, haut, bas) in [
+        (2, "Dossier où écrire vos deux fichiers", "Enregistrer ce serveur"),
+        (3, "Dossier où enregistrer une copie lisible du kit", "Vérifier que ce kit est bien le vôtre"),
     ] {
         let f = fenetre(&pleine());
-        f.window().set_size(slint::LogicalSize::new(800.0, 400.0));
-        f.set_onglet(onglet);
+        // La page du kit montre tout l'essentiel sans défiler : il faut une fenêtre encore plus basse.
+        f.window().set_size(slint::LogicalSize::new(800.0, if page == 3 { 260.0 } else { 400.0 }));
+        f.set_page(page);
+        f.set_onglet(5);
         f.set_serveur_adresse("sftp.exemple.fr".into());
         f.set_serveur_compte("alice".into());
         f.set_serveur_empreinte("SHA256:".into());
         f.set_kit_a_verifier("kit.txt".into());
-        assert!(libelles(&f, bas).is_empty(), "onglet {onglet} : le bas est caché au départ");
+        assert!(libelles(&f, bas).is_empty(), "page {page} : le bas est caché au départ");
         let jusqu_a = |quoi: &str, k: Key| {
             (0..15).any(|_| {
                 touche(&f, k);
                 !libelles(&f, quoi).is_empty()
             })
         };
-        assert!(jusqu_a(bas, Key::Tab), "onglet {onglet} : « {bas} » se montre quand le focus y arrive");
-        assert!(jusqu_a(haut, Key::Backtab), "onglet {onglet} : « {haut} » aussi, en remontant");
+        assert!(jusqu_a(bas, Key::Tab), "page {page} : « {bas} » se montre quand le focus y arrive");
+        assert!(jusqu_a(haut, Key::Backtab), "page {page} : « {haut} » aussi, en remontant");
     }
 }
 

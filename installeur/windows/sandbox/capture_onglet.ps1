@@ -3,7 +3,8 @@
 # Chaque étape est notée, horodatée, dans <Png>.etapes.txt ; la sortie d'erreur de Plisur va dans <Png>.stderr.txt :
 # si la capture s'arrête en chemin, la dernière étape notée dit où.
 # Usage : capture_onglet.ps1 -Exe <exe> -Dossier <d> -Onglet 1 -Ligne 0 -Png <sortie.png> (onglets comptés depuis 0)
-param([string]$Exe, [string]$Dossier, [int]$Onglet, [int]$Ligne = -1, [string]$Png, [string]$Cherche = "")
+#         -Page 1 (Mon coffre) ou 3 (Clé et récupération) ; 2 (Échanger, là où sont les onglets) par défaut, 0 l'accueil.
+param([string]$Exe, [string]$Dossier, [int]$Onglet, [int]$Ligne = -1, [string]$Png, [string]$Cherche = "", [int]$Page = 2)
 $Etapes = "$Png.etapes.txt"
 function Etape([string]$t) { "$(Get-Date -Format 'HH:mm:ss.fff') $t" | Out-File -Append -Encoding utf8 $Etapes }
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Drawing
@@ -39,6 +40,16 @@ try {
   }
   if ($null -eq $fen) { throw "fenêtre « Plisur » introuvable en 20 s (titre vu : « $($p.MainWindowTitle) »)" }
   Etape "fenêtre trouvée après $($i * 250) ms"
+  # De l'accueil à la page demandée, par le bouton qu'un lecteur d'écran presse.
+  if ($Onglet -lt 0 -and $Page -eq 2) { $Page = 0 }
+  $debuts = @{ 1 = @("Mon coffre."); 2 = @("Échanger."); 3 = @("Voir ma clé", "M'occuper du kit") }[$Page]
+  for ($i = 0; $debuts -and $i -lt 40; $i++) {
+    Start-Sleep -Milliseconds 250
+    Vivant "à l'accueil"
+    $b = $fen.FindAll($T::Descendants, [System.Windows.Automation.Condition]::TrueCondition) | Where-Object { $n = $_.Current.Name; $debuts | Where-Object { $n.StartsWith($_) } } | Select-Object -First 1
+    if ($b) { $b.GetCurrentPattern([System.Windows.Automation.InvokePattern]::Pattern).Invoke(); Start-Sleep -Milliseconds 800; Etape "page $Page ouverte"; break }
+  }
+  if ($debuts -and -not $b) { throw "page $Page introuvable depuis l'accueil" }
   # AccessKit construit l'arbre d'accessibilité à la première demande : on redemande jusqu'à voir les onglets.
   $tabItems = @()
   # -Onglet -1 : pas d'onglet à choisir (premier lancement, avant l'identité) ; on attend seulement l'affichage.

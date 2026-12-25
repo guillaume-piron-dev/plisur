@@ -54,21 +54,25 @@ fn presser(f: &FenetrePlisur, bouton: &str) -> String {
     let e = element(f, bouton);
     assert_eq!(e.accessible_enabled(), Some(true), "« {bouton} » est éteint");
     e.invoke_accessible_default_action();
+    attendre(f, bouton, |f| !f.get_en_cours());
+    f.get_message().to_string()
+}
+
+/// Laisse tourner la boucle d'événements jusqu'à ce que `fini` soit vrai.
+fn attendre(f: &FenetrePlisur, quoi: &str, fini: fn(&FenetrePlisur) -> bool) {
     let (faible, debut) = (f.as_weak(), std::time::Instant::now());
     let minuterie = slint::Timer::default();
     minuterie.start(slint::TimerMode::Repeated, std::time::Duration::from_millis(10), move || {
-        let fini = !faible.upgrade().is_some_and(|f| f.get_en_cours());
-        if fini || debut.elapsed().as_secs() > 60 {
+        if faible.upgrade().is_none_or(|f| fini(&f)) || debut.elapsed().as_secs() > 60 {
             slint::quit_event_loop().unwrap();
         }
     });
     // Un arrêt demandé deux fois par la minuterie de l'action d'avant peut attendre encore dans la file (vu sur un Mac
     // lent) : la boucle rend alors la main avant la fin de celle-ci, et on la reprend.
-    while f.get_en_cours() && debut.elapsed().as_secs() <= 60 {
+    while !fini(f) && debut.elapsed().as_secs() <= 60 {
         slint::run_event_loop_until_quit().unwrap();
     }
-    assert!(!f.get_en_cours(), "« {bouton} » ne finit pas");
-    f.get_message().to_string()
+    assert!(fini(f), "« {quoi} » ne finit pas");
 }
 
 fn reussi(f: &FenetrePlisur, bouton: &str) -> String {
@@ -138,7 +142,7 @@ fn de_l_installation_au_premier_fichier_sans_terminal() {
     let f = ouvrir(&poste);
     ecrire(&f, "Votre nom", "Bureau");
     reussi(&f, "Créer mon identité");
-    assert_eq!(f.get_onglet(), 5, "l'étape du kit s'ouvre");
+    assert_eq!(f.get_page(), 3, "l'étape du kit s'ouvre");
     ecrire(&f, "Dossier où enregistrer une copie lisible du kit", &usb.display().to_string());
     reussi(&f, "Enregistrer une copie lisible du kit");
     let kit = usb.join(plisur_client::kit::FICHIER);
@@ -146,9 +150,23 @@ fn de_l_installation_au_premier_fichier_sans_terminal() {
     reussi(&f, "Vérifier que ce kit est bien le vôtre");
     reussi(&f, "Effacer le kit de ce poste");
 
+    // 1 bis. Sans serveur, tout de suite : deux fichiers lâchés ensemble sur l'accueil entrent au coffre.
+    presser(&f, "Mise en route terminée");
+    for n in ["contrat.txt", "photo été.txt"] {
+        std::fs::write(t.path().join(n), n).unwrap();
+        plisur_interface::fichier_depose(&f, &t.path().join(n));
+    }
+    assert_eq!(f.get_page(), 1, "Mon coffre s'ouvre");
+    attendre(&f, "ranger", |f| slint::Model::row_count(&f.get_coffre()) == 2 && !f.get_en_cours());
+    assert!(f.get_message().starts_with("2 fichiers sont au coffre"), "{}", f.get_message());
+    element(&f, "photo été.txt, rangé le ");
+    assert!(poste.join("coffre").join("chiffre").is_dir());
+    presser(&f, "Revenir à l'accueil");
+
     // 2. Les deux fichiers pour l'administrateur.
+    presser(&f, "Échanger. Envoyer des fichiers");
     presser(&f, "Aller à cette étape");
-    assert_eq!(f.get_onglet(), 6, "l'étape du serveur s'ouvre");
+    assert_eq!(f.get_onglet(), 5, "l'étape du serveur s'ouvre");
     ecrire(&f, "Dossier où écrire vos deux fichiers", &usb.display().to_string());
     reussi(&f, "Enregistrer mes clés publiques");
 
@@ -192,7 +210,16 @@ fn de_l_installation_au_premier_fichier_sans_terminal() {
     let f = ouvrir(&neuf);
     ecrire(&f, "Votre nom", "Bureau");
     reussi(&f, "Créer mon identité");
-    f.set_onglet(6);
+    // Le coffre de l'ancien poste, repris avec le même kit.
+    f.invoke_aller(1);
+    presser(&f, "Reprendre un ancien coffre");
+    ecrire(&f, "Dossier de l'ancien coffre", &poste.join("coffre").display().to_string());
+    ecrire(&f, "Copie du kit de récupération de l'ancien", &kit.display().to_string());
+    let m = reussi(&f, "Reprendre les fichiers de l'ancien coffre");
+    assert!(m.starts_with("2 fichier(s) repris"), "{m}");
+    element(&f, "contrat.txt, rangé le ");
+    f.invoke_aller(2);
+    f.set_onglet(5);
     ecrire(&f, "Dossier où écrire vos deux fichiers", &usb2.display().to_string());
     reussi(&f, "Enregistrer mes clés publiques");
     let attendait = "Envoyé avant la perte\n".as_bytes();

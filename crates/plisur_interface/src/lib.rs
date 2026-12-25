@@ -2,13 +2,15 @@
 //! chiffre, ne signe ni ne parle au réseau : tout passe par la bibliothèque, déjà essayée en ligne de commande et au
 //! banc. Windows, Linux et macOS (doc 19 § 4).
 //!
-//! Écrans : **Envoyer** (à un contact vérifié seulement), **Reçus** (tableau de l'historique du poste, état « Nouveau /
+//! Un **accueil** à deux cartes : **Mon coffre** (ranger, voir, ouvrir, sans serveur : [`coffre_ecran`]) et
+//! **Échanger**, dont les onglets sont **Envoyer** (à un contact vérifié seulement), **Reçus** (tableau de l'historique du poste, état « Nouveau /
 //! Ouvert », détail, « Ouvrir le fichier », « Enregistrer déchiffré dans… », bandeau « Reçu sans protection
 //! post-quantique »), **Envoyés** (les envois du poste et leur état), **Accusés** (accusés signés du facteur),
 //! **Contacts** (ajouter une carte, comparer le numéro de sécurité, marquer vérifié), **Clé et récupération**
 //! (protection de la clé, kit de récupération) ; création de l'identité au premier lancement. Heures à l'heure de ce
 //! poste.
 
+use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -26,13 +28,15 @@ use plisur_client::historique::Recu;
 use plisur_client::identite::Identite;
 use plisur_client::ssh::{Connexion, DepotServeur, Serveur};
 
+pub mod coffre_ecran;
+
 /// Code produit par Slint depuis `ui/plisur.slint`.
 #[allow(missing_docs, clippy::all, clippy::pedantic, clippy::nursery, clippy::restriction)]
 mod ui {
     slint::include_modules!();
 }
 
-pub use ui::{FenetrePlisur, LigneAccuse, LigneContact, LigneEnvoi, LigneRecu, LigneRefus};
+pub use ui::{FenetrePlisur, LigneAccuse, LigneCoffre, LigneContact, LigneEnvoi, LigneRecu, LigneRefus};
 
 /// Un envoi vu par ses accusés.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -113,6 +117,14 @@ pub struct Vue {
     pub cles_facteur: Vec<String>,
     /// Tous les contacts, par nom.
     pub contacts: Vec<ContactVu>,
+    /// Envois des reçus dont le fichier n'est plus là où il avait été écrit.
+    pub absents: BTreeSet<String>,
+    /// Ce que contient le coffre.
+    pub coffre: plisur_client::coffre::Contenu,
+    /// Dossier du coffre.
+    pub dossier_coffre: PathBuf,
+    /// Copies du coffre ouvertes, en clair, encore sur ce poste.
+    pub copies_en_clair: usize,
 }
 
 /// Le dossier où vont les fichiers reçus : `Documents/Plisur - reçus` (ou le dossier de l'utilisateur s'il n'a pas de
@@ -165,6 +177,17 @@ pub fn vue(dossier: &Path) -> Result<Vue, Erreur> {
     let h = plisur_client::historique::lire(dossier)?;
     (v.recus, v.recus_illisibles) = (h.recus, h.illisibles);
     v.ouverts = plisur_client::historique::ouverts(dossier).unwrap_or_default();
+    v.absents = v
+        .recus
+        .iter()
+        .filter(|r| std::fs::symlink_metadata(&r.chemin).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound))
+        .map(|r| r.envoi.clone())
+        .collect();
+    let coffre = coffre_ecran::coffre(dossier);
+    v.dossier_coffre = coffre.racine().to_path_buf();
+    // Un dossier de coffre absent (disque externe débranché) ne cache pas le reste de l'écran : il se montre vide.
+    v.coffre = coffre.lister(&identite).unwrap_or_default();
+    v.copies_en_clair = plisur_client::coffre::Coffre::copies_en_clair(dossier);
     let boite = dossier.join(plisur_client::ssh::DOSSIER_BOITE);
     let encore_la = |notes: Result<Vec<plisur_client::ecart::RefusNote>, Erreur>| -> Vec<_> {
         let notes = notes.unwrap_or_default().into_iter();
@@ -411,6 +434,7 @@ pub fn ligne_recu(r: &Recu, ouverts: &BTreeSet<String>) -> LigneRecu {
     let titre = r.chemin.file_name().map_or_else(|| r.chemin.display().to_string(), |n| n.to_string_lossy().into());
     LigneRecu {
         nouveau: !ouverts.contains(&r.envoi),
+        absent: false,
         ouvrable: !peut_lancer_un_programme(&titre),
         titre: titre.into(),
         de: r.de.as_str().into(),
@@ -501,6 +525,8 @@ pub fn ligne_envoi(e: &Resume, accuses: &BTreeMap<&str, &AccuseVu>, cle_accuses:
         ("Déposé", format!("Déposé, mais l'accusé est au nom d'un autre compte ({}) : voir Accusés.", a.destinataire))
     } else if let Some(a) = a {
         ("Déposé", format!("Déposé ; {} dépôt(s) sur {} remis d'après les accusés signés.", a.remis, a.deposes))
+    } else if e.compte.is_none() {
+        ("Déposé", "Déposé dans un dossier, pas sur un serveur : la remise ne se prouve pas.".to_owned())
     } else if cle_accuses {
         let t =
             "Déposé sur le serveur. La remise se prouve par les accusés : « Relever les accusés » (onglet Accusés).";
@@ -680,6 +706,44 @@ pub fn ranger_accuses(dossier: &Path, jours: &str) -> Result<String, Erreur> {
         r.accuses,
         r.envois.len()
     ))
+}
+
+/// Vrai si `a` et `b` sont sur le même disque, ou si on ne sait pas le dire.
+fn meme_disque(a: &Path, b: &Path) -> bool {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt as _;
+        match (std::fs::metadata(a), std::fs::metadata(b)) {
+            (Ok(a), Ok(b)) => a.dev() == b.dev(),
+            _ => true,
+        }
+    }
+    #[cfg(not(unix))]
+    match (std::fs::canonicalize(a), std::fs::canonicalize(b)) {
+        (Ok(a), Ok(b)) => a.components().next() == b.components().next(),
+        _ => true,
+    }
+}
+
+/// Enregistre une copie lisible du kit dans `vers`. Sur un autre disque que celui de Plisur (une clé USB), elle est
+/// aussitôt relue et vérifiée : il ne reste qu'à la ranger. Sur le même disque, elle se perdrait avec l'ordinateur : la
+/// vérification reste à demander, une fois la copie ailleurs. Rend son chemin et ce qu'il faut dire.
+pub fn enregistrer_kit(dossier: &Path, vers: &Path) -> Result<(PathBuf, String), Erreur> {
+    let c = plisur_client::kit::enregistrer_copie(dossier, vers)?;
+    let ou = c.display().to_string();
+    if meme_disque(dossier, &c) {
+        let t = format!(
+            "Copie du kit : {ou}. Elle est encore sur cet ordinateur : mettez-la sur une clé USB ou imprimez-la, puis \
+             vérifiez-la. Elle est en clair : qui la lit peut ouvrir vos fichiers."
+        );
+        return Ok((c, t));
+    }
+    plisur_client::kit::verifier_copie(dossier, &c, maintenant())?;
+    let t = format!(
+        "Copie du kit enregistrée et vérifiée : {ou}. Elle est en clair : rangez-la loin de cet ordinateur, puis effacez \
+         le kit d'ici."
+    );
+    Ok((c, t))
 }
 
 /// Vérifie que le kit de récupération `fichier` est bien celui de l'identité de ce poste.
@@ -948,8 +1012,13 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
         f.set_contact_choisi(if v.verifies.is_empty() { -1 } else { 0 });
     }
     // Reçus : le plus récent en haut.
-    f.set_recus(modele(v.recus.iter().rev().map(|r| ligne_recu(r, &v.ouverts)).collect()));
-    let nouveaux = v.recus.iter().filter(|r| !v.ouverts.contains(&r.envoi)).count();
+    let ligne = |r: &Recu| {
+        let absent = v.absents.contains(&r.envoi);
+        let l = ligne_recu(r, &v.ouverts);
+        LigneRecu { absent, nouveau: l.nouveau && !absent, ..l }
+    };
+    f.set_recus(modele(v.recus.iter().rev().map(ligne).collect()));
+    let nouveaux = v.recus.iter().filter(|r| !v.ouverts.contains(&r.envoi) && !v.absents.contains(&r.envoi)).count();
     f.set_recus_nouveaux(i32::try_from(nouveaux).unwrap_or(i32::MAX));
     f.set_recus_illisibles(i32::try_from(v.recus_illisibles).unwrap_or(i32::MAX));
     f.set_refus(modele(v.refus.iter().map(ligne_refus).collect()));
@@ -978,13 +1047,32 @@ pub fn montrer(f: &FenetrePlisur, v: &Vue) {
     f.set_cles_facteur(modele(v.cles_facteur.iter().map(|c| c.as_str().into()).collect()));
     f.set_accuses_illisibles(v.accuses_illisibles.as_str().into());
     f.set_contacts(modele(v.contacts.iter().map(ligne_contact).collect()));
+    f.set_coffre(modele(v.coffre.elements.iter().map(ligne_coffre).collect()));
+    f.set_coffre_illisibles(i32::try_from(v.coffre.illisibles).unwrap_or(i32::MAX));
+    f.set_coffre_dossier(v.dossier_coffre.display().to_string().into());
+    f.set_copies_en_clair(i32::try_from(v.copies_en_clair).unwrap_or(i32::MAX));
+    if usize::try_from(f.get_coffre_choisi()).is_ok_and(|i| i >= v.coffre.elements.len()) {
+        f.set_coffre_choisi(i32::try_from(v.coffre.elements.len()).unwrap_or(0).saturating_sub(1));
+    }
+}
+
+/// La ligne de Mon coffre pour un élément.
+pub fn ligne_coffre(e: &plisur_client::coffre::Element) -> LigneCoffre {
+    LigneCoffre {
+        id: e.id.as_str().into(),
+        nom: plisur_client::nom::affichable(&e.nom).into(),
+        quand: date(e.range_le).into(),
+        taille: taille(e.taille).into(),
+    }
 }
 
 fn maintenant() -> u64 {
     std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
+/// Un message se montre là où l'on est quand il arrive, et pas sur les autres pages.
 fn dire(f: &FenetrePlisur, r: Result<String, Erreur>) {
+    f.set_message_lieu(f.get_lieu());
     match r {
         Ok(m) => {
             f.set_message_erreur(false);
@@ -1062,20 +1150,37 @@ fn dossier_de(chemin: &Path) -> slint::SharedString {
     d.display().to_string().into()
 }
 
-/// Un fichier glissé sur la fenêtre : sur l'onglet Contacts, une carte à ajouter ; sur Clé et récupération, la copie du
-/// kit à vérifier ; sur Reçus (champ du kit ouvert), le kit ; sur Reçus (champ de copie ouvert) et Accusés (champ
+/// Un fichier glissé sur la fenêtre. Dans Mon coffre (et à l'accueil, tant qu'aucun serveur n'est choisi), il est rangé
+/// au coffre : une copie chiffrée, sur ce poste. Ailleurs il remplit un champ : sur l'onglet Contacts, une carte à
+/// ajouter ; sur Clé et récupération, la copie du kit à vérifier ; sur Reçus (champ du kit ouvert), le kit ; sur Reçus (champ de copie ouvert) et Accusés (champ
 /// d'export ouvert), le dossier où écrire (celui du fichier si c'est un fichier) ; sur Serveur, la clé des accusés, ou
-/// le dossier où écrire vos clés publiques ; ailleurs, le fichier à envoyer (l'onglet Envoyer s'affiche). Rien n'est lu
-/// ni envoyé tant que l'utilisateur n'a pas cliqué.
+/// le dossier où écrire vos clés publiques ; ailleurs, le fichier à envoyer (l'onglet Envoyer s'affiche). Rien ne part
+/// tant que l'utilisateur n'a pas cliqué.
 pub fn fichier_depose(f: &FenetrePlisur, chemin: &Path) {
     let texte: slint::SharedString = chemin.display().to_string().into();
+    f.set_survol(false);
+    if !f.get_identite_presente() {
+        return;
+    }
+    match f.get_page() {
+        1 => return f.invoke_deposer_au_coffre(texte),
+        0 if f.get_serveur().is_empty() => {
+            f.invoke_aller(1);
+            return f.invoke_deposer_au_coffre(texte);
+        }
+        0 => {
+            f.invoke_aller(2);
+            f.set_onglet(0);
+        }
+        3 => return f.set_kit_a_verifier(texte),
+        _ => {}
+    }
     match f.get_onglet() {
         4 => f.set_carte_a_ajouter(texte),
-        5 => f.set_kit_a_verifier(texte),
         1 if f.get_reception_kit_ouverte() => f.set_kit_de_reception(texte),
         1 if f.get_enregistrement_ouvert() => f.set_destination(dossier_de(chemin)),
-        6 if chemin.is_dir() => f.set_cles_vers(texte),
-        6 => f.set_cle_accuses_a_ajouter(texte),
+        5 if chemin.is_dir() => f.set_cles_vers(texte),
+        5 => f.set_cle_accuses_a_ajouter(texte),
         3 if f.get_export_ouvert() => f.set_export_vers(dossier_de(chemin)),
         _ => {
             f.set_onglet(0);
@@ -1118,7 +1223,7 @@ pub fn tenir_a_l_ecran(ecran: Cadre, fenetre: Cadre, barre: i32) -> Option<Cadre
 }
 
 /// Nombre d'onglets de la fenêtre (`ui/plisur.slint`).
-const ONGLETS: usize = 7;
+const ONGLETS: usize = 6;
 
 /// Début (`dernier` faux) ou Fin (vrai) dans la barre d'onglets : autant de flèches qu'il en faut pour aller au bout,
 /// où la barre s'arrête d'elle-même. Le `TabWidget` de Slint garde pour lui l'onglet visé ; passer par ses flèches
@@ -1143,8 +1248,156 @@ fn serveur_saisi(f: &FenetrePlisur) -> Result<Serveur, Erreur> {
     )
 }
 
+/// L'avancement d'un rangement au coffre.
+fn suivi_coffre(f: &FenetrePlisur) -> impl FnMut(u64, u64) + Send + 'static {
+    let faible = f.as_weak();
+    move |faits, total| {
+        #[allow(clippy::cast_precision_loss)] // une barre d'avancement : la précision d'un f32 suffit
+        let p = if total == 0 { 1.0 } else { faits as f32 / total as f32 };
+        let _ = faible.upgrade_in_event_loop(move |f| f.set_progression(p));
+    }
+}
+
+/// Range `sources` au coffre, hors de la fenêtre ; le plus récent est ensuite choisi dans la liste.
+fn ranger(f: &FenetrePlisur, dossier: &Path, sources: Vec<PathBuf>) {
+    let mut suivi = suivi_coffre(f);
+    en_arriere_plan_puis(
+        f,
+        dossier.to_path_buf(),
+        move |d| coffre_ecran::ranger_au_coffre(d, &sources, &mut suivi),
+        |f| f.set_coffre_choisi(0),
+    );
+}
+
+/// Range ce qui a été lâché sur la fenêtre. Plusieurs fichiers lâchés ensemble arrivent un par un : on les attend un
+/// instant, et on attend aussi la fin de l'action en cours.
+fn ranger_les_deposes(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, attente: Rc<RefCell<Vec<PathBuf>>>) {
+    slint::Timer::single_shot(std::time::Duration::from_millis(150), move || {
+        let Some(f) = faible.upgrade() else { return };
+        if f.get_en_cours() {
+            return ranger_les_deposes(faible, dossier, attente);
+        }
+        ranger(&f, &dossier, attente.take());
+    });
+}
+
+/// Où commence la fenêtre de choix : le dossier qui contient les reçus et le coffre, c'est-à-dire Documents.
+fn depart(dossier: &Path) -> Option<PathBuf> {
+    dossier_recus(dossier).parent().filter(|d| d.is_dir()).map(Path::to_path_buf)
+}
+
+/// Ouvre la fenêtre de choix du système pour `usage`, puis remplit le champ ou fait l'action. Annulé : rien ne change.
+async fn choisir(faible: slint::Weak<FenetrePlisur>, dossier: PathBuf, usage: String) {
+    use slint::winit_030::WinitWindowAccessor as _;
+    let Some(f) = faible.upgrade() else { return };
+    // Part des Documents (sinon Windows ouvre le dossier du programme), sauf pour une clé USB : là, de l'ordinateur.
+    let mut dialogue = rfd::AsyncFileDialog::new().add_filter("Tous les fichiers", &["*"]);
+    if let Some(depart) = depart(&dossier).filter(|_| usage != "kit-vers") {
+        dialogue = dialogue.set_directory(depart);
+    }
+    if let Ok(w) = f.window().winit_window().await {
+        dialogue = dialogue.set_parent(w.as_ref());
+    }
+    if usage == "coffre" {
+        let Some(choix) = dialogue.set_title("Ranger au coffre").pick_files().await else { return };
+        return ranger(&f, &dossier, choix.iter().map(|c| c.path().to_path_buf()).collect());
+    }
+    let (titre, un_dossier) = match usage.as_str() {
+        "coffre-copie" => ("Où enregistrer la copie ?", true),
+        "coffre-dossier" => ("Dossier du coffre", true),
+        "reprise-dossier" => ("Dossier de l'ancien coffre", true),
+        "kit-vers" => ("Choisissez votre clé USB : la copie du kit y sera enregistrée", true),
+        "cles-vers" => ("Où écrire vos clés publiques ?", true),
+        "carte" => ("Carte reçue", false),
+        "kit-a-verifier" | "reprise-kit" => ("Copie du kit de récupération", false),
+        "cle-accuses" => ("Clé des accusés", false),
+        _ => ("Fichier à envoyer", false),
+    };
+    let dialogue = dialogue.set_title(titre);
+    let choix = if un_dossier { dialogue.pick_folder().await } else { dialogue.pick_file().await };
+    let Some(choix) = choix.map(|c| c.path().to_path_buf()) else { return };
+    let texte: slint::SharedString = choix.display().to_string().into();
+    match usage.as_str() {
+        "coffre-copie" => {
+            let i = usize::try_from(f.get_coffre_choisi()).ok();
+            let Some(l) = i.and_then(|i| slint::Model::row_data(&f.get_coffre(), i)) else { return };
+            en_arriere_plan(&f, dossier, move |d| coffre_ecran::sortir_du_coffre(d, &l.id, &choix));
+        }
+        "coffre-dossier" => {
+            let r = coffre_ecran::choisir_coffre(&dossier, &choix);
+            sur_le_poste(&f, &dossier, r);
+        }
+        "reprise-dossier" => f.set_reprise_dossier(texte),
+        "reprise-kit" => f.set_reprise_kit(texte),
+        // Choisir la clé USB suffit : la copie y est écrite, relue et vérifiée.
+        "kit-vers" => {
+            f.set_kit_vers(texte);
+            f.invoke_enregistrer_kit();
+        }
+        "kit-a-verifier" => f.set_kit_a_verifier(texte),
+        "cles-vers" => f.set_cles_vers(texte),
+        "carte" => f.set_carte_a_ajouter(texte),
+        "cle-accuses" => f.set_cle_accuses_a_ajouter(texte),
+        _ => f.set_fichier(texte),
+    }
+}
+
+/// Branche Mon coffre et les boutons « Choisir… ».
+fn brancher_le_coffre(f: &FenetrePlisur, dossier: &Path) {
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_choisir(move |usage| {
+        // Une erreur ici ne peut venir que d'une fenêtre qui se ferme.
+        let _ = slint::spawn_local(choisir(faible.clone(), d.clone(), usage.to_string()));
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    let attente = Rc::new(RefCell::new(Vec::new()));
+    f.on_deposer_au_coffre(move |chemin| {
+        let premier = attente.borrow().is_empty();
+        attente.borrow_mut().push(PathBuf::from(chemin.as_str()));
+        if premier {
+            ranger_les_deposes(faible.clone(), d.clone(), attente.clone());
+        }
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_ouvrir_du_coffre(move |id| {
+        let Some(f) = faible.upgrade() else { return };
+        en_arriere_plan(&f, d.clone(), move |d| coffre_ecran::ouvrir_du_coffre(d, &id));
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_retirer_du_coffre(move |id| {
+        let Some(f) = faible.upgrade() else { return };
+        let r = coffre_ecran::retirer_du_coffre(&d, &id);
+        sur_le_poste(&f, &d, r);
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_effacer_copies(move || {
+        let Some(f) = faible.upgrade() else { return };
+        en_arriere_plan(&f, d.clone(), coffre_ecran::effacer_copies);
+    });
+    let d = dossier.to_path_buf();
+    let faible = f.as_weak();
+    f.on_reprendre_coffre(move || {
+        let Some(f) = faible.upgrade() else { return };
+        let ancien = PathBuf::from(f.get_reprise_dossier().trim());
+        let kit = PathBuf::from(f.get_reprise_kit().trim());
+        let mut suivi = suivi_coffre(&f);
+        en_arriere_plan_puis(
+            &f,
+            d.clone(),
+            move |d| coffre_ecran::reprendre_coffre(d, &ancien, &kit, &mut suivi),
+            |f| f.set_reprise_ouverte(false),
+        );
+    });
+}
+
 /// Branche les actions de la fenêtre sur la bibliothèque, pour le dossier du client `dossier`.
 pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
+    brancher_le_coffre(f, dossier);
     let faible = f.as_weak();
     f.on_viser_onglet_du_bout(move |dernier| {
         if let Some(f) = faible.upgrade() {
@@ -1164,6 +1417,7 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
         sur_le_poste(&f, &d, r);
         if creee {
             f.invoke_etape_suivante();
+            f.set_message_lieu(f.get_lieu());
         }
     });
     let d = dossier.to_path_buf();
@@ -1393,13 +1647,9 @@ pub fn brancher(f: &FenetrePlisur, dossier: &Path) {
     let faible = f.as_weak();
     f.on_enregistrer_kit(move || {
         let Some(f) = faible.upgrade() else { return };
-        let r = plisur_client::kit::enregistrer_copie(&d, Path::new(f.get_kit_vers().trim())).map(|c| {
+        let r = enregistrer_kit(&d, Path::new(f.get_kit_vers().trim())).map(|(c, message)| {
             f.set_kit_a_verifier(c.display().to_string().into());
-            format!(
-                "Copie du kit : {}. Elle est en clair : qui la lit peut ouvrir vos fichiers. Imprimez-la ou rangez-la \
-                 loin de ce poste, puis vérifiez-la.",
-                c.display()
-            )
+            message
         });
         sur_le_poste(&f, &d, r);
     });

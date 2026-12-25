@@ -44,5 +44,9 @@ tokio = { version = "1", default-features = false, features = ["rt", "net", "tim
 # Messages JSON-RPC du serveur MCP (déjà dans l'arbre par plisur_admin).
 serde_json = "1"
 
+[build-dependencies]
+# Nom, version et éditeur dans les programmes Windows (Propriétés > Détails) ; rien ailleurs.
+winresource = "0.1"
+
 [dev-dependencies]
 tempfile = "3"
