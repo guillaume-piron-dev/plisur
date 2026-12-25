@@ -1,6 +1,6 @@
 [package]
 name = "plisur_facteur"
-version = "0.9.0"
+version = "0.9.1"
 description = "Programme plisur-facteur : remise des chiffrés des boîtes de sortie vers les boîtes d'entrée, accusés signés, journal chaîné"
 edition.workspace = true
 rust-version.workspace = true

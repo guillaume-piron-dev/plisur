@@ -1,6 +1,6 @@
 [package]
 name = "plisur_stockage"
-version = "0.9.0"
+version = "0.9.1"
 description = "Stockage sur disque de Plisur : chiffrement à la réception vers des clés age post-quantiques, sans clair sur disque"
 edition.workspace = true
 rust-version.workspace = true

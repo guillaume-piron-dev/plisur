@@ -151,6 +151,9 @@ fi
 %license /usr/share/licenses/plisur/LICENSE
 
 %changelog
+* Fri Dec 25 2026 Guillaume Piron (Untelec) <untelec.pro@gmail.com> - 0.9.1-1
+- Mon coffre sans serveur, mise en route refaite : voir CHANGELOG.md.
+
 * Fri Dec 25 2026 Guillaume Piron (Untelec) <untelec.pro@gmail.com> - 0.9.0-1
 - Première version à essayer, avant tout audit : voir CHANGELOG.md.
 

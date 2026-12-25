@@ -1,6 +1,6 @@
 [package]
 name = "plisur_protocole"
-version = "0.9.0"
+version = "0.9.1"
 description = "Lecture et écriture bornées des paquets SFTP version 3"
 edition.workspace = true
 rust-version.workspace = true

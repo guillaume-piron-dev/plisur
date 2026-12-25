@@ -3,7 +3,11 @@
 Ce qui change pour qui installe ou utilise Plisur. Le détail de chaque choix est dans
 [`docs/decisions.md`](docs/decisions.md). Les versions suivront [SemVer](https://semver.org/lang/fr/).
 
-## 0.9.1, en préparation
+## 0.9.1, version stable
+
+« Stable » : celle à installer, à la place de la 0.9.0. Elle n'est **pas auditée** par un tiers : gardez une autre copie de ce
+que vous y mettez, et pas de vrais documents confidentiels avant la 1.0. Elle se met à jour par-dessus la 0.9.0, sans perdre
+identité, contacts, reçus ni coffre.
 
 Un premier utilisateur, sur un poste sans outils de développement, n'a pas pu finir la mise en route de la 0.9.0 : elle
 demandait un serveur, et rien à l'écran ne disait où aller sans lui. Cette version refait ce parcours.
