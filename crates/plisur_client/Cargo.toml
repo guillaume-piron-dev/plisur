@@ -38,7 +38,7 @@ sha2 = "0.11"
 zeroize = "1.8"
 # SSH côté client (doc 04, D3) : échange post-quantique mlkem768x25519-sha256 seulement, clé d'hôte épinglée ;
 # indépendant de l'OpenSSH du système. Sans les fonctions par défaut : ni RSA, ni DH, ni ECDH, ni SHA-1.
-russh = { version = "0.66.2", default-features = false, features = ["aws-lc-rs", "kex-mlkem", "cipher-aes-gcm"] }
+russh = { version = "0.67.1", default-features = false, features = ["aws-lc-rs", "kex-mlkem", "cipher-aes-gcm"] }
 russh-sftp = "4.0.0"
 tokio = { version = "1", default-features = false, features = ["rt", "net", "time", "io-util"] }
 # Messages JSON-RPC du serveur MCP (déjà dans l'arbre par plisur_admin).
